@@ -1,0 +1,342 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\AppNotification;
+use App\Models\Favorite;
+use App\Models\Offer;
+use App\Models\Review;
+use App\Models\SupportTicket;
+use App\Models\Voucher;
+use App\Services\AuditLogger;
+use App\Services\ClaimPolicyService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class MemberVoucherController extends Controller
+{
+    public function __construct(private readonly ClaimPolicyService $claimPolicyService)
+    {
+    }
+
+    public function claim(Request $request, Offer $offer): JsonResponse
+    {
+        $validated = $request->validate([
+            'branch_id' => ['nullable', 'integer', 'exists:partner_branches,id'],
+            'reservation_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'reservation_slot' => ['nullable', 'string', 'max:60'],
+            'party_size' => ['nullable', 'integer', 'min:1', 'max:10'],
+        ]);
+
+        $voucher = $this->claimPolicyService->claim($request->user(), $offer, $validated);
+
+        return response()->json([
+            'message' => $voucher->status === 'pending'
+                ? 'Permintaan reservasi berhasil dikirim dan menunggu konfirmasi mitra.'
+                : 'Voucher berhasil diklaim! Tunjukkan kode atau QR ke kasir mitra.',
+            'voucher' => $voucher,
+        ], 201);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $tab = $request->query('tab', 'active');
+        $query = Voucher::with([
+            'offer:id,category_id,partner_id,title,slug,benefit_label,badge_text,image_url,requires_purchase,duration_minutes,terms',
+            'offer.category:id,slug,name,accent_color',
+            'partner:id,name,slug,business_type,rating,phone',
+            'branch:id,partner_id,name,branch_code,address,city,distance_km,operating_hours,latitude,longitude',
+            'review:id,voucher_id,rating,comment',
+        ])->where('user_id', $request->user()->id);
+
+        if ($tab === 'active') {
+            $query->whereIn('status', ['pending', 'active']);
+        } elseif ($tab === 'history') {
+            $query->whereIn('status', ['used', 'expired', 'cancelled', 'no_show']);
+        }
+
+        $vouchers = $query->latest('claimed_at')->get();
+
+        $activeCount = Voucher::where('user_id', $request->user()->id)
+            ->whereIn('status', ['pending', 'active'])
+            ->count();
+        $historyCount = Voucher::where('user_id', $request->user()->id)
+            ->whereIn('status', ['used', 'expired', 'cancelled', 'no_show'])
+            ->count();
+
+        return response()->json([
+            'vouchers' => $vouchers,
+            'counts' => [
+                'active' => $activeCount,
+                'history' => $historyCount,
+            ],
+        ]);
+    }
+
+    public function show(Request $request, Voucher $voucher): JsonResponse
+    {
+        if ($voucher->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
+            abort(403, 'Anda tidak memiliki akses ke voucher ini.');
+        }
+
+        return response()->json([
+            'voucher' => $voucher->load([
+                'offer.category',
+                'partner',
+                'branch',
+                'review',
+            ]),
+        ]);
+    }
+
+    public function refreshQr(Request $request, Voucher $voucher): JsonResponse
+    {
+        if ($voucher->user_id !== $request->user()->id) {
+            abort(403, 'Voucher ini bukan milik akun Anda.');
+        }
+
+        if (! in_array($voucher->status, ['active', 'pending'], true)) {
+            throw ValidationException::withMessages([
+                'voucher' => ['QR dinamis hanya tersedia untuk voucher berstatus aktif atau pending.'],
+            ]);
+        }
+
+        $voucher->update([
+            'qr_token' => 'QR-' . Str::upper(Str::random(16)),
+            'qr_expires_at' => now()->addMinutes(5),
+        ]);
+
+        return response()->json([
+            'message' => 'QR verifikasi diperbarui.',
+            'qr_token' => $voucher->qr_token,
+            'qr_expires_at' => $voucher->qr_expires_at,
+        ]);
+    }
+
+    public function cancel(Request $request, Voucher $voucher): JsonResponse
+    {
+        if ($voucher->user_id !== $request->user()->id) {
+            abort(403, 'Voucher ini bukan milik akun Anda.');
+        }
+
+        if (! in_array($voucher->status, ['pending', 'active'], true)) {
+            throw ValidationException::withMessages([
+                'voucher' => ['Hanya voucher aktif atau menunggu konfirmasi yang dapat dibatalkan.'],
+            ]);
+        }
+
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($voucher, $validated, $request) {
+            $oldStatus = $voucher->status;
+            $voucher->update([
+                'status' => 'cancelled',
+                'cancellation_reason' => $validated['reason'] ?? 'Dibatalkan oleh member.',
+            ]);
+
+            $offer = Offer::lockForUpdate()->find($voucher->offer_id);
+            if ($offer) {
+                $offer->quota_remaining = min($offer->quota_total, $offer->quota_remaining + 1);
+                if ($voucher->customer_segment === 'new_customer' && $offer->claimed_new_count > 0) {
+                    $offer->claimed_new_count -= 1;
+                } elseif ($voucher->customer_segment === 'returning_customer' && $offer->claimed_returning_count > 0) {
+                    $offer->claimed_returning_count -= 1;
+                }
+                if ($offer->status === 'fully_claimed' && $offer->quota_remaining > 0) {
+                    $offer->status = 'active';
+                }
+                $offer->save();
+            }
+
+            AuditLogger::log(
+                $request->user()->id,
+                'voucher',
+                $voucher->id,
+                'voucher_cancelled',
+                $oldStatus,
+                'cancelled',
+                $validated['reason'] ?? 'Pembatalan mandiri oleh member'
+            );
+        });
+
+        return response()->json([
+            'message' => 'Voucher berhasil dibatalkan dan kuota dikembalikan.',
+            'voucher' => $voucher->fresh(['offer.category', 'partner', 'branch']),
+        ]);
+    }
+
+    public function review(Request $request, Voucher $voucher): JsonResponse
+    {
+        if ($voucher->user_id !== $request->user()->id) {
+            abort(403, 'Anda hanya dapat menilai voucher milik sendiri.');
+        }
+
+        if ($voucher->status !== 'used') {
+            throw ValidationException::withMessages([
+                'voucher' => ['Penilaian hanya dapat diberikan setelah manfaat voucher digunakan.'],
+            ]);
+        }
+
+        if ($voucher->review()->exists()) {
+            throw ValidationException::withMessages([
+                'voucher' => ['Anda sudah memberikan penilaian untuk transaksi ini.'],
+            ]);
+        }
+
+        $validated = $request->validate([
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'comment' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $review = Review::create([
+            'voucher_id' => $voucher->id,
+            'user_id' => $request->user()->id,
+            'partner_id' => $voucher->partner_id,
+            'offer_id' => $voucher->offer_id,
+            'rating' => $validated['rating'],
+            'comment' => $validated['comment'] ?? null,
+        ]);
+
+        // Refresh partner aggregate rating cleanly
+        $partner = $voucher->partner;
+        if ($partner) {
+            $newCount = $partner->review_count + 1;
+            $newAvg = round((($partner->rating * $partner->review_count) + $validated['rating']) / max(1, $newCount), 2);
+            $partner->update([
+                'review_count' => $newCount,
+                'rating' => $newAvg,
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'Terima kasih atas ulasan Anda!',
+            'review' => $review,
+        ], 201);
+    }
+
+    public function favorites(Request $request): JsonResponse
+    {
+        $offers = Offer::with([
+            'category:id,slug,name,accent_color,status',
+            'partner:id,name,slug,business_type,rating,review_count',
+            'branches:id,partner_id,name,city,distance_km,address',
+        ])
+            ->whereIn('id', Favorite::where('user_id', $request->user()->id)->pluck('offer_id'))
+            ->get()
+            ->map(function (Offer $offer) {
+                $arr = $offer->toArray();
+                $arr['is_favorited'] = true;
+                $arr['primary_branch'] = $offer->branches->first();
+
+                return $arr;
+            });
+
+        return response()->json([
+            'favorites' => $offers,
+        ]);
+    }
+
+    public function toggleFavorite(Request $request, Offer $offer): JsonResponse
+    {
+        $existing = Favorite::where('user_id', $request->user()->id)
+            ->where('offer_id', $offer->id)
+            ->first();
+
+        if ($existing) {
+            $existing->delete();
+
+            return response()->json([
+                'is_favorited' => false,
+                'message' => 'Dihapus dari favorit.',
+            ]);
+        }
+
+        Favorite::create([
+            'user_id' => $request->user()->id,
+            'offer_id' => $offer->id,
+        ]);
+
+        return response()->json([
+            'is_favorited' => true,
+            'message' => 'Ditambahkan ke favorit.',
+        ]);
+    }
+
+    public function notifications(Request $request): JsonResponse
+    {
+        $type = $request->query('type');
+        $query = AppNotification::where('user_id', $request->user()->id)->latest();
+        if ($type && $type !== 'all') {
+            $query->where('type', $type);
+        }
+
+        return response()->json([
+            'notifications' => $query->get(),
+            'unread_count' => AppNotification::where('user_id', $request->user()->id)->whereNull('read_at')->count(),
+        ]);
+    }
+
+    public function markNotificationRead(Request $request, AppNotification $notification): JsonResponse
+    {
+        if ($notification->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        if (! $notification->read_at) {
+            $notification->update(['read_at' => now()]);
+        }
+
+        return response()->json(['notification' => $notification]);
+    }
+
+    public function markAllNotificationsRead(Request $request): JsonResponse
+    {
+        AppNotification::where('user_id', $request->user()->id)
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return response()->json(['message' => 'Semua notifikasi ditandai sudah dibaca.']);
+    }
+
+    public function tickets(Request $request): JsonResponse
+    {
+        $tickets = SupportTicket::with(['partner:id,name', 'voucher:id,voucher_code'])
+            ->where('user_id', $request->user()->id)
+            ->latest()
+            ->get();
+
+        return response()->json(['tickets' => $tickets]);
+    }
+
+    public function createTicket(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'partner_id' => ['nullable', 'integer', 'exists:partners,id'],
+            'voucher_id' => ['nullable', 'integer', 'exists:vouchers,id'],
+            'category' => ['nullable', 'string', 'max:60'],
+            'subject' => ['required', 'string', 'max:150'],
+            'message' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $ticket = SupportTicket::create([
+            'user_id' => $request->user()->id,
+            'partner_id' => $validated['partner_id'] ?? null,
+            'voucher_id' => $validated['voucher_id'] ?? null,
+            'category' => $validated['category'] ?? 'general',
+            'subject' => $validated['subject'],
+            'message' => $validated['message'],
+            'status' => 'open',
+        ]);
+
+        return response()->json([
+            'message' => 'Laporan/pertanyaan Anda telah dikirim ke tim GRATOZ.',
+            'ticket' => $ticket,
+        ], 201);
+    }
+}

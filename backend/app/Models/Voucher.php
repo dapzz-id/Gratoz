@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class Voucher extends Model
+{
+    protected $fillable = [
+        'offer_id',
+        'user_id',
+        'partner_id',
+        'branch_id',
+        'voucher_code',
+        'qr_token',
+        'qr_expires_at',
+        'customer_segment',
+        'status',
+        'reservation_date',
+        'reservation_slot',
+        'party_size',
+        'claimed_at',
+        'expires_at',
+        'verified_at',
+        'verified_by_user_id',
+        'voluntary_upsell_amount',
+        'cancellation_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'qr_expires_at' => 'datetime',
+            'reservation_date' => 'date',
+            'claimed_at' => 'datetime',
+            'expires_at' => 'datetime',
+            'verified_at' => 'datetime',
+        ];
+    }
+
+    public function offer(): BelongsTo
+    {
+        return $this->belongsTo(Offer::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function partner(): BelongsTo
+    {
+        return $this->belongsTo(Partner::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(PartnerBranch::class, 'branch_id');
+    }
+
+    public function verifiedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by_user_id');
+    }
+
+    public function review(): HasOne
+    {
+        return $this->hasOne(Review::class);
+    }
+}

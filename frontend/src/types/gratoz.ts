@@ -1,0 +1,277 @@
+export type UserRole = 'member' | 'partner_owner' | 'partner_staff' | 'admin';
+
+export interface PartnerSummary {
+  id: number;
+  owner_id?: number;
+  name: string;
+  slug: string;
+  category_focus?: string;
+  business_type: string;
+  description?: string;
+  phone?: string;
+  rating: number;
+  review_count: number;
+  logo_url?: string | null;
+  cover_url?: string;
+  status?: string;
+  branches?: PartnerBranch[];
+}
+
+export interface PartnerBranch {
+  id: number;
+  partner_id: number;
+  name: string;
+  branch_code: string;
+  address: string;
+  city: string;
+  district?: string;
+  latitude: number | null;
+  longitude: number | null;
+  distance_km: number;
+  operating_hours: string;
+  phone?: string;
+  is_active: boolean;
+  partner?: { id: number; name: string };
+}
+
+export interface StaffAssignment {
+  id: number;
+  partner_id: number;
+  branch_id: number | null;
+  role_label: string;
+  can_manage_offers: boolean;
+  can_verify_vouchers: boolean;
+  partner?: { id: number; name: string };
+  branch?: { id: number; name: string; branch_code: string };
+}
+
+export interface User {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  role: UserRole;
+  city: string;
+  avatar_url?: string | null;
+  is_verified: boolean;
+  privacy_consent_at?: string | null;
+  owned_partners?: PartnerSummary[];
+  staff_assignment?: StaffAssignment | null;
+}
+
+export interface Category {
+  id: number;
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  icon_key: string;
+  accent_color: string;
+  status: 'active' | 'coming_soon';
+  sort_order: number;
+  active_offers_count?: number;
+}
+
+export interface OfferReview {
+  id: number;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  user?: { id: number; name: string };
+}
+
+export interface Offer {
+  id: number;
+  partner_id: number;
+  category_id: number;
+  subcategory: string;
+  title: string;
+  slug: string;
+  benefit_type: 'free_product' | 'free_service' | 'bonus' | 'discount' | 'paid_voucher' | 'upgrade';
+  benefit_label: string;
+  badge_text: string;
+  requires_purchase: boolean;
+  purchase_requirement_note: string | null;
+  admin_fee_amount: number;
+  optional_upsell_note: string | null;
+  min_purchase_label: string;
+  description: string;
+  terms: string[];
+  image_url: string;
+  quota_total: number;
+  quota_remaining: number;
+  quota_new_customer: number;
+  quota_returning_customer: number;
+  claimed_new_count: number;
+  claimed_returning_count: number;
+  target_audience: 'all' | 'new_customer' | 'returning_customer';
+  claim_limit_per_member: number;
+  claim_limit_per_partner_period: number;
+  reservation_mode: 'none' | 'auto' | 'approval';
+  duration_minutes: number | null;
+  slot_capacity: number | null;
+  time_window_label: string | null;
+  operating_days: string | null;
+  available_slots: string[] | null;
+  no_show_policy: string | null;
+  cancellation_policy: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  status: string;
+  review_note: string | null;
+  is_featured: boolean;
+  is_favorited?: boolean;
+  category: {
+    id: number;
+    slug: 'food' | 'fun' | string;
+    name: string;
+    accent_color: string;
+    status: string;
+  };
+  partner: PartnerSummary;
+  branches: PartnerBranch[];
+  primary_branch?: PartnerBranch;
+  reviews?: OfferReview[];
+}
+
+export interface EligibilityInfo {
+  eligible: boolean;
+  reason: string | null;
+  customer_segment: 'new_customer' | 'returning_customer';
+  requires_login?: boolean;
+}
+
+export interface SlotAvailability {
+  slot: string;
+  capacity: number;
+  booked: number;
+  remaining: number;
+}
+
+export interface Voucher {
+  id: number;
+  offer_id: number;
+  user_id: number;
+  partner_id: number;
+  branch_id: number;
+  voucher_code: string;
+  qr_token: string;
+  qr_expires_at: string;
+  customer_segment: 'new_customer' | 'returning_customer';
+  status: 'pending' | 'active' | 'used' | 'expired' | 'cancelled' | 'no_show';
+  reservation_date: string | null;
+  reservation_slot: string | null;
+  party_size: number;
+  claimed_at: string;
+  expires_at: string;
+  verified_at: string | null;
+  voluntary_upsell_amount: number;
+  cancellation_reason: string | null;
+  offer: Offer;
+  partner: PartnerSummary;
+  branch: PartnerBranch;
+  review?: { id: number; rating: number; comment: string | null } | null;
+}
+
+export interface AppNotification {
+  id: number;
+  type: 'transaction' | 'promo' | 'system';
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface SupportTicket {
+  id: number;
+  category: string;
+  subject: string;
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved';
+  response_note: string | null;
+  created_at: string;
+  user?: { id: number; name: string; role: string };
+  partner?: { id: number; name: string } | null;
+  voucher?: { id: number; voucher_code: string } | null;
+}
+
+export interface PartnerClaim {
+  id: number;
+  voucher_code: string;
+  status: 'pending' | 'active' | 'used' | 'expired' | 'cancelled' | 'no_show';
+  customer_segment: 'new_customer' | 'returning_customer';
+  member_name: string;
+  offer_id: number;
+  offer_title: string;
+  offer_image_url?: string | null;
+  benefit_label: string;
+  category_slug: string;
+  partner_name: string;
+  branch_id: number;
+  branch_name: string;
+  branch_code: string;
+  reservation_date: string | null;
+  reservation_slot: string | null;
+  party_size: number;
+  claimed_at: string;
+  expires_at: string;
+  verified_at: string | null;
+  voluntary_upsell_amount: number;
+}
+
+export interface BusinessDashboardResponse {
+  partners: PartnerSummary[];
+  scoped_partner_id?: number | null;
+  scoped_branch_id: number | null;
+  permissions: {
+    is_staff: boolean;
+    can_manage_offers: boolean;
+    can_verify_vouchers: boolean;
+  };
+  kpi: {
+    total_claims: number;
+    redeemed_count: number;
+    redemption_rate: number;
+    active_vouchers_count: number;
+    pending_reservations_count: number;
+    no_show_count: number;
+    new_customer_redeemed: number;
+    returning_customer_redeemed: number;
+    voluntary_upsell_total: number;
+    active_offers_count: number;
+  };
+  active_offers: Offer[];
+  recent_claims: PartnerClaim[];
+}
+
+export interface AdminOverviewResponse {
+  kpi: {
+    total_members: number;
+    active_partners: number;
+    active_offers: number;
+    pending_review_offers: number;
+    total_claims: number;
+    redeemed_count: number;
+    redemption_rate: number;
+    no_show_count: number;
+    food_claims: number;
+    fun_claims: number;
+    new_segment_claims: number;
+    returning_segment_claims: number;
+    voluntary_upsell_total: number;
+    open_tickets_count: number;
+  };
+}
+
+export interface AuditLogEntry {
+  id: number;
+  entity_type: string;
+  entity_id: number | null;
+  action: string;
+  from_status: string | null;
+  to_status: string | null;
+  reason: string | null;
+  created_at: string;
+  actor?: { id: number; name: string; role: string } | null;
+}

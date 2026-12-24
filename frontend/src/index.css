@@ -1,0 +1,211 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-gratoz-green: #0B7A4B;
+  --color-gratoz-green-dark: #065F3B;
+  --color-gratoz-green-light: #E8F5EE;
+  --color-gratoz-fun: #7C3AED;
+  --color-gratoz-fun-dark: #5B21B6;
+  --color-gratoz-fun-light: #F3EEFF;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    background-color: #F5F7F6;
+    color: #111827;
+  }
+
+  button:not(:disabled) {
+    transition:
+      scale 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms ease,
+      opacity 160ms ease;
+  }
+
+  button:not(:disabled):active {
+    scale: 0.965;
+  }
+
+  .leaflet-container button:active {
+    scale: 1;
+  }
+}
+
+/* Motion keyframes for popups, page transitions, dropdowns & micro-interactions */
+@keyframes gratoz-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gratoz-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.93);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gratoz-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes gratoz-dropdown-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gratoz-dropdown-up-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gratoz-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gratoz-heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.32);
+  }
+  75% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes gratoz-nav-pop {
+  0% {
+    transform: scale(0.82) translateY(3px);
+  }
+  55% {
+    transform: scale(1.16) translateY(-3px);
+  }
+  100% {
+    transform: scale(1.06) translateY(-1px);
+  }
+}
+
+.gratoz-page-enter {
+  animation: gratoz-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gratoz-pop {
+  animation: gratoz-pop-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gratoz-backdrop {
+  animation: gratoz-backdrop-in 180ms ease-out;
+}
+
+.gratoz-dropdown {
+  transform-origin: top right;
+  animation: gratoz-dropdown-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gratoz-dropdown-left {
+  transform-origin: top left;
+  animation: gratoz-dropdown-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gratoz-dropdown-up {
+  transform-origin: bottom left;
+  animation: gratoz-dropdown-up-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gratoz-toast {
+  animation: gratoz-toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gratoz-heart-pop {
+  animation: gratoz-heart-pop 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gratoz-nav-pop {
+  animation: gratoz-nav-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gratoz-press {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background-color 160ms ease;
+}
+
+.gratoz-press:active {
+  scale: 0.98;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gratoz-page-enter,
+  .gratoz-pop,
+  .gratoz-backdrop,
+  .gratoz-dropdown,
+  .gratoz-toast,
+  .gratoz-heart-pop,
+  .gratoz-nav-pop {
+    animation: none !important;
+  }
+  button:not(:disabled):active,
+  .gratoz-press:active {
+    scale: 1 !important;
+  }
+}
+
+/* Custom subtle scrollbars for horizontal chips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Keep Leaflet map tiles crisp over Tailwind CSS v4 preflight */
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal !important;
+}

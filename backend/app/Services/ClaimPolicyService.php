@@ -1,0 +1,294 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AppNotification;
+use App\Models\Offer;
+use App\Models\User;
+use App\Models\Voucher;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class ClaimPolicyService
+{
+    /**
+     * Determine whether user is a new_customer or returning_customer for a partner.
+     */
+    public function resolveCustomerSegment(User $user, int $partnerId): string
+    {
+        $hasRedeemedAtPartner = Voucher::where('user_id', $user->id)
+            ->where('partner_id', $partnerId)
+            ->where('status', 'used')
+            ->exists();
+
+        return $hasRedeemedAtPartner ? 'returning_customer' : 'new_customer';
+    }
+
+    /**
+     * Evaluate eligibility for displaying on offer detail screen.
+     */
+    public function evaluateEligibility(?User $user, Offer $offer): array
+    {
+        $offer->loadMissing(['category', 'partner']);
+
+        if (! $offer->category || $offer->category->status !== 'active') {
+            return [
+                'eligible' => false,
+                'reason' => 'Kategori ini masih Segera Hadir dan belum dapat diklaim.',
+                'customer_segment' => 'new_customer',
+            ];
+        }
+
+        if ($offer->status !== 'active') {
+            return [
+                'eligible' => false,
+                'reason' => 'Penawaran ini sedang tidak aktif atau kuota sudah habis.',
+                'customer_segment' => 'new_customer',
+            ];
+        }
+
+        if ($offer->quota_remaining <= 0) {
+            return [
+                'eligible' => false,
+                'reason' => 'Kuota penawaran ini telah habis.',
+                'customer_segment' => 'new_customer',
+            ];
+        }
+
+        if ($offer->ends_at && $offer->ends_at->isPast()) {
+            return [
+                'eligible' => false,
+                'reason' => 'Masa berlaku penawaran ini telah berakhir.',
+                'customer_segment' => 'new_customer',
+            ];
+        }
+
+        if (! $user) {
+            return [
+                'eligible' => true,
+                'reason' => null,
+                'customer_segment' => 'new_customer',
+                'requires_login' => true,
+            ];
+        }
+
+        $segment = $this->resolveCustomerSegment($user, $offer->partner_id);
+
+        if ($offer->target_audience !== 'all' && $offer->target_audience !== $segment) {
+            $label = $offer->target_audience === 'new_customer' ? 'pelanggan baru' : 'pelanggan lama';
+
+            return [
+                'eligible' => false,
+                'reason' => "Program ini khusus untuk {$label} mitra {$offer->partner->name}.",
+                'customer_segment' => $segment,
+            ];
+        }
+
+        if ($segment === 'new_customer' && $offer->quota_new_customer > 0 && $offer->claimed_new_count >= $offer->quota_new_customer) {
+            return [
+                'eligible' => false,
+                'reason' => 'Kuota alokasi untuk pelanggan baru pada penawaran ini sudah penuh.',
+                'customer_segment' => $segment,
+            ];
+        }
+
+        if ($segment === 'returning_customer' && $offer->quota_returning_customer > 0 && $offer->claimed_returning_count >= $offer->quota_returning_customer) {
+            return [
+                'eligible' => false,
+                'reason' => 'Kuota alokasi untuk pelanggan lama pada penawaran ini sudah penuh.',
+                'customer_segment' => $segment,
+            ];
+        }
+
+        $offerClaimsByMember = Voucher::where('user_id', $user->id)
+            ->where('offer_id', $offer->id)
+            ->whereIn('status', ['pending', 'active', 'used'])
+            ->count();
+
+        if ($offerClaimsByMember >= $offer->claim_limit_per_member) {
+            return [
+                'eligible' => false,
+                'reason' => "Anda sudah mencapai batas klaim ({$offer->claim_limit_per_member}x) untuk program ini.",
+                'customer_segment' => $segment,
+            ];
+        }
+
+        $partnerClaimsThisPeriod = Voucher::where('user_id', $user->id)
+            ->where('partner_id', $offer->partner_id)
+            ->whereIn('status', ['pending', 'active', 'used'])
+            ->where('claimed_at', '>=', now()->subDays(30))
+            ->count();
+
+        if ($partnerClaimsThisPeriod >= $offer->claim_limit_per_partner_period) {
+            return [
+                'eligible' => false,
+                'reason' => "Anda sudah mencapai batas klaim periode 30 hari di mitra {$offer->partner->name}.",
+                'customer_segment' => $segment,
+            ];
+        }
+
+        return [
+            'eligible' => true,
+            'reason' => null,
+            'customer_segment' => $segment,
+            'requires_login' => false,
+        ];
+    }
+
+    /**
+     * Atomically claim an offer and issue a voucher/reservation.
+     */
+    public function claim(User $user, Offer $offer, array $payload): Voucher
+    {
+        return DB::transaction(function () use ($user, $offer, $payload) {
+            /** @var Offer $lockedOffer */
+            $lockedOffer = Offer::with(['category', 'partner', 'branches'])
+                ->lockForUpdate()
+                ->findOrFail($offer->id);
+
+            $eligibility = $this->evaluateEligibility($user, $lockedOffer);
+            if (! $eligibility['eligible']) {
+                throw ValidationException::withMessages([
+                    'offer' => [$eligibility['reason'] ?? 'Penawaran tidak dapat diklaim.'],
+                ]);
+            }
+
+            $branchId = $payload['branch_id'] ?? null;
+            if ($branchId) {
+                $branchValid = $lockedOffer->branches()->where('partner_branches.id', $branchId)->exists();
+                if (! $branchValid) {
+                    throw ValidationException::withMessages([
+                        'branch_id' => ['Cabang yang dipilih tidak tersedia untuk penawaran ini.'],
+                    ]);
+                }
+            } else {
+                $firstBranch = $lockedOffer->branches()->where('is_active', true)->first();
+                if (! $firstBranch) {
+                    throw ValidationException::withMessages([
+                        'branch_id' => ['Mitra belum memiliki cabang aktif untuk penawaran ini.'],
+                    ]);
+                }
+                $branchId = $firstBranch->id;
+            }
+
+            $reservationDate = $payload['reservation_date'] ?? null;
+            $reservationSlot = $payload['reservation_slot'] ?? null;
+            $partySize = (int) ($payload['party_size'] ?? 1);
+
+            if ($lockedOffer->reservation_mode !== 'none') {
+                if (! $reservationDate || ! $reservationSlot) {
+                    throw ValidationException::withMessages([
+                        'reservation_slot' => ['Penawaran ini memerlukan pemilihan tanggal dan slot waktu kunjungan.'],
+                    ]);
+                }
+
+                $allowedSlots = $lockedOffer->available_slots ?? [];
+                if (! empty($allowedSlots) && ! in_array($reservationSlot, $allowedSlots, true)) {
+                    throw ValidationException::withMessages([
+                        'reservation_slot' => ['Slot waktu yang dipilih tidak tersedia pada program ini.'],
+                    ]);
+                }
+
+                // Prevent double-booking conflicting slot by the same member across active/pending reservations
+                $hasConflict = Voucher::where('user_id', $user->id)
+                    ->whereDate('reservation_date', $reservationDate)
+                    ->where('reservation_slot', $reservationSlot)
+                    ->whereIn('status', ['pending', 'active'])
+                    ->exists();
+
+                if ($hasConflict) {
+                    throw ValidationException::withMessages([
+                        'reservation_slot' => ['Anda sudah memiliki reservasi aktif pada tanggal dan slot jam yang sama.'],
+                    ]);
+                }
+
+                // Check slot capacity
+                if ($lockedOffer->slot_capacity) {
+                    $bookedInSlot = Voucher::where('offer_id', $lockedOffer->id)
+                        ->whereDate('reservation_date', $reservationDate)
+                        ->where('reservation_slot', $reservationSlot)
+                        ->whereIn('status', ['pending', 'active', 'used'])
+                        ->count();
+
+                    if ($bookedInSlot >= $lockedOffer->slot_capacity) {
+                        throw ValidationException::withMessages([
+                            'reservation_slot' => ['Kapasitas slot pada jam tersebut sudah penuh. Silakan pilih slot waktu lain.'],
+                        ]);
+                    }
+                }
+            }
+
+            $segment = $eligibility['customer_segment'];
+            $suffix = $lockedOffer->category->slug === 'fun' ? 'FN' : 'FD';
+            $voucherCode = 'GRZ-' . random_int(1000, 9999) . '-' . $suffix . Str::upper(Str::random(1));
+            while (Voucher::where('voucher_code', $voucherCode)->exists()) {
+                $voucherCode = 'GRZ-' . random_int(1000, 9999) . '-' . $suffix . Str::upper(Str::random(1));
+            }
+
+            $status = $lockedOffer->reservation_mode === 'approval' ? 'pending' : 'active';
+            $expiresAt = $lockedOffer->ends_at && $lockedOffer->ends_at->isFuture()
+                ? $lockedOffer->ends_at
+                : now()->addDays(14);
+
+            $voucher = Voucher::create([
+                'offer_id' => $lockedOffer->id,
+                'user_id' => $user->id,
+                'partner_id' => $lockedOffer->partner_id,
+                'branch_id' => $branchId,
+                'voucher_code' => $voucherCode,
+                'qr_token' => 'QR-' . Str::upper(Str::random(16)),
+                'qr_expires_at' => now()->addMinutes(5),
+                'customer_segment' => $segment,
+                'status' => $status,
+                'reservation_date' => $reservationDate,
+                'reservation_slot' => $reservationSlot,
+                'party_size' => $partySize,
+                'claimed_at' => now(),
+                'expires_at' => $expiresAt,
+            ]);
+
+            $lockedOffer->quota_remaining = max(0, $lockedOffer->quota_remaining - 1);
+            if ($segment === 'new_customer') {
+                $lockedOffer->claimed_new_count += 1;
+            } else {
+                $lockedOffer->claimed_returning_count += 1;
+            }
+            if ($lockedOffer->quota_remaining === 0) {
+                $lockedOffer->status = 'fully_claimed';
+            }
+            $lockedOffer->save();
+
+            AppNotification::create([
+                'user_id' => $user->id,
+                'type' => 'transaction',
+                'title' => $status === 'pending' ? 'Permintaan reservasi terkirim' : 'Voucher berhasil diklaim',
+                'body' => $status === 'pending'
+                    ? "{$lockedOffer->title} ({$voucherCode}) menunggu persetujuan kapasitas dari {$lockedOffer->partner->name}."
+                    : "{$lockedOffer->title} ({$voucherCode}) siap digunakan di {$lockedOffer->partner->name}.",
+                'data' => [
+                    'voucher_id' => $voucher->id,
+                    'offer_id' => $lockedOffer->id,
+                    'voucher_code' => $voucherCode,
+                ],
+            ]);
+
+            AuditLogger::log(
+                $user->id,
+                'voucher',
+                $voucher->id,
+                'voucher_claimed',
+                null,
+                $status,
+                'Klaim penawaran oleh member',
+                [
+                    'offer_id' => $lockedOffer->id,
+                    'segment' => $segment,
+                    'branch_id' => $branchId,
+                ]
+            );
+
+            return $voucher->load(['offer.category', 'partner', 'branch']);
+        });
+    }
+}

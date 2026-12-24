@@ -1,0 +1,629 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Bell,
+  Building2,
+  ChevronDown,
+  Compass,
+  Grid2x2,
+  Heart,
+  Home,
+  LayoutGrid,
+  LogOut,
+  Monitor,
+  Search,
+  ShieldCheck,
+  Smartphone,
+  Ticket,
+  User as UserIcon,
+} from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { FoodGlyph, FunTicketsGlyph } from './CategoryIcon';
+import { CityDropdown } from './CustomSelect';
+import { GratozLogo } from './GratozLogo';
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const {
+    user,
+    unreadNotifications,
+    mobilePreviewMode,
+    setMobilePreviewMode,
+    isMobileView,
+    logout,
+  } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const isPortalRoute =
+    location.pathname.startsWith('/business') ||
+    location.pathname.startsWith('/admin');
+
+  const isPartnerAuthorized =
+    Boolean(user) &&
+    (user?.role === 'partner_owner' ||
+      user?.role === 'partner_staff' ||
+      user?.role === 'admin');
+  const isAdminAuthorized = user?.role === 'admin';
+  const isFullBleedMobileAuth =
+    isMobileView &&
+    (location.pathname === '/login' ||
+      location.pathname === '/register' ||
+      (location.pathname.startsWith('/business') && !isPartnerAuthorized) ||
+      (location.pathname.startsWith('/admin') && !isAdminAuthorized));
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchTerm.trim();
+    navigate(q ? `/category/food?q=${encodeURIComponent(q)}` : '/categories');
+  };
+
+  const isActivePath = (path: string) => {
+    if (path === '/') return location.pathname === '/';
+    if (path === '/categories') return location.pathname.startsWith('/categor');
+    return location.pathname.startsWith(path);
+  };
+
+  // Portal routes (/business, /admin) render clean portal header on Desktop Web
+  if (isPortalRoute && !isMobileView && !mobilePreviewMode) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F5F7F6]">
+        <header className="sticky top-0 z-40 bg-white border-b border-slate-200/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Link to="/" className="shrink-0">
+                <GratozLogo
+                  compact
+                  subtitle={
+                    location.pathname.startsWith('/admin')
+                      ? 'Admin Operasional'
+                      : 'GRATOZ Business'
+                  }
+                />
+              </Link>
+              <nav className="hidden md:flex items-center gap-1 ml-2">
+                <Link
+                  to="/"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Katalog Publik
+                </Link>
+                <Link
+                  to="/business"
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                    location.pathname.startsWith('/business')
+                      ? 'bg-[#E8F5EE] text-[#0B7A4B]'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  GRATOZ Business
+                </Link>
+                <Link
+                  to="/admin"
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                    location.pathname.startsWith('/admin')
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Admin GRATOZ
+                </Link>
+              </nav>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMobilePreviewMode(true)}
+                title="Pratinjau Tampilan Mobile"
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                <span>Mobile</span>
+              </button>
+              <Link
+                to="/account"
+                className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-bold text-slate-800"
+              >
+                <span className="w-6 h-6 rounded-full bg-[#0B7A4B] text-white flex items-center justify-center text-[11px] overflow-hidden shrink-0">
+                  {user?.avatar_url ? (
+                    <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
+                  ) : (
+                    user?.name?.charAt(0).toUpperCase() || 'G'
+                  )}
+                </span>
+                <span className="hidden sm:inline max-w-[130px] truncate">
+                  {user ? user.name : 'Masuk'}
+                </span>
+              </Link>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 flex flex-col">
+          <div key={location.pathname} className="gratoz-page-enter flex-1 flex flex-col w-full">
+            {children}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // Mobile App Shell (for <1024px screens OR desktop Mobile Preview Mode)
+  if (isMobileView) {
+    const mobileContent = (
+      <div
+        className={`relative flex flex-col overflow-x-clip ${
+          isFullBleedMobileAuth ? 'bg-slate-950' : 'bg-[#F5F7F6]'
+        } ${
+          mobilePreviewMode
+            ? 'h-[min(740px,calc(100vh-120px))] min-h-[540px] overflow-hidden'
+            : 'min-h-screen'
+        }`}
+      >
+        {!isFullBleedMobileAuth && (
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 px-3 h-14 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              <Link to="/" className="leading-none shrink-0 flex items-center">
+                <GratozLogo mini />
+              </Link>
+
+              <CityDropdown compact />
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Link
+                to="/business"
+                title="GRATOZ Business"
+                className="h-7 px-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] text-[11px] font-bold flex items-center gap-1 transition"
+              >
+                <Building2 className="w-3.5 h-3.5 shrink-0" />
+                Mitra
+              </Link>
+              <Link
+                to="/notifications"
+                className="relative w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200/75 text-slate-700 flex items-center justify-center transition"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadNotifications > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                    {unreadNotifications}
+                  </span>
+                )}
+              </Link>
+              <Link
+                to={user ? '/account' : '/login'}
+                className="w-8 h-8 rounded-full bg-[#0B7A4B] text-white font-bold text-xs flex items-center justify-center shadow-xs overflow-hidden shrink-0"
+              >
+                {user?.avatar_url ? (
+                  <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
+                ) : (
+                  user?.name?.charAt(0).toUpperCase() || <UserIcon className="w-4 h-4" />
+                )}
+              </Link>
+            </div>
+          </header>
+        )}
+
+        <main
+          className={`flex-1 flex flex-col overflow-x-clip ${
+            mobilePreviewMode ? 'min-h-0 overflow-y-auto no-scrollbar' : ''
+          } ${isFullBleedMobileAuth ? '' : 'pb-24'}`}
+        >
+          <div
+            key={location.pathname}
+            className="gratoz-page-enter flex-1 flex flex-col w-full"
+          >
+            {children}
+          </div>
+        </main>
+
+        {!isFullBleedMobileAuth && (() => {
+          const navItems = [
+            { to: '/', label: 'Beranda', icon: Home },
+            { to: '/categories', label: 'Kategori', icon: Grid2x2 },
+            { to: '/vouchers', label: 'Voucher', icon: Ticket },
+            { to: '/favorites', label: 'Favorit', icon: Heart },
+            { to: '/account', label: 'Akun', icon: UserIcon },
+          ];
+          const matchedIdx = navItems.findIndex((item) => isActivePath(item.to));
+          const activeIndex = matchedIdx >= 0 ? matchedIdx : 0;
+          const ActiveIcon = navItems[activeIndex].icon;
+
+          return (
+            <nav
+              aria-label="Navigasi Utama Mobile"
+              className={`${
+                mobilePreviewMode ? 'absolute' : 'fixed'
+              } inset-x-0 bottom-0 z-40 px-3 pb-3 pt-6 bg-gradient-to-t from-[#F5F7F6]/90 via-[#F5F7F6]/40 to-transparent pointer-events-none`}
+            >
+              <div
+                className="relative max-w-md mx-auto w-full h-[64px] pointer-events-auto select-none"
+                style={{ filter: 'drop-shadow(0 10px 24px rgba(15, 23, 42, 0.14))' }}
+              >
+                {/* Layer 1: Smooth Sliding Symmetrical SVG Notch Inside Rounded Pill */}
+                <div className="absolute inset-0 rounded-[22px] overflow-hidden pointer-events-none">
+                  <div className="relative h-full mx-3.5">
+                    <div
+                      className="absolute inset-y-0 left-0 w-1/5 transition-transform duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      style={{ transform: `translateX(${activeIndex * 100}%)` }}
+                    >
+                      <div className="absolute top-0 left-1/2 -translate-x-1/2 flex items-stretch h-[64px]">
+                        <div className="w-[520px] shrink-0 bg-white border-y border-slate-200/80" />
+                        <svg
+                          width="84"
+                          height="64"
+                          viewBox="0 0 84 64"
+                          fill="none"
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="w-[84px] h-[64px] -mx-[1px] shrink-0"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M 0 0 L 4 0 C 19 0, 17 32, 42 32 C 67 32, 65 0, 80 0 L 84 0 L 84 64 L 0 64 Z"
+                            fill="#FFFFFF"
+                          />
+                          <path
+                            d="M 0 0.5 L 4 0.5 C 19 0.5, 17 32.5, 42 32.5 C 67 32.5, 65 0.5, 80 0.5 L 84 0.5"
+                            stroke="#E2E8F0"
+                            strokeOpacity="0.85"
+                            strokeWidth="1"
+                          />
+                          <path
+                            d="M 0 63.5 L 84 63.5"
+                            stroke="#E2E8F0"
+                            strokeOpacity="0.85"
+                            strokeWidth="1"
+                          />
+                        </svg>
+                        <div className="w-[520px] shrink-0 bg-white border-y border-slate-200/80" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Layer 2: Floating Orb Gliding Smoothly to Active Tab */}
+                <div className="absolute inset-y-0 left-3.5 right-3.5 pointer-events-none z-10">
+                  <div
+                    className="absolute inset-y-0 left-0 w-1/5 transition-transform duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{ transform: `translateX(${activeIndex * 100}%)` }}
+                  >
+                    <div className="absolute left-1/2 -translate-x-1/2 -top-[21px]">
+                      <div className="w-[46px] h-[46px] rounded-full bg-gradient-to-br from-[#10B981] via-[#0B7A4B] to-[#065F3B] text-white flex items-center justify-center shadow-[0_10px_22px_-3px_rgba(11,122,75,0.55)] ring-4 ring-white">
+                        <ActiveIcon key={navItems[activeIndex].to} className="w-5 h-5 gratoz-nav-pop stroke-[2.3]" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Layer 3: 5 Evenly Spaced Tab Links */}
+                <div className="relative z-20 px-3.5 grid grid-cols-5 h-full items-end">
+                  {navItems.map((item, idx) => {
+                    const Icon = item.icon;
+                    const active = idx === activeIndex;
+
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        className="gratoz-press h-full flex flex-col items-center justify-end pb-2 group"
+                      >
+                        <span
+                          className={`transition-all duration-200 ${
+                            active
+                              ? 'opacity-0 scale-50 pointer-events-none h-[18px]'
+                              : 'opacity-100 scale-100 text-slate-400 group-hover:text-slate-700 h-[18px] flex items-center justify-center'
+                          }`}
+                        >
+                          <Icon className="w-[18px] h-[18px]" />
+                        </span>
+                        <span
+                          className={`text-[10px] leading-none mt-1 transition-all duration-200 ${
+                            active
+                              ? 'font-extrabold text-[#0B7A4B] translate-y-0'
+                              : 'font-semibold text-slate-400 group-hover:text-slate-700'
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            </nav>
+          );
+        })()}
+      </div>
+    );
+
+    if (mobilePreviewMode) {
+      return (
+        <div className="min-h-screen bg-slate-900 py-5 px-4 flex flex-col items-center">
+          <div className="mb-3.5 flex items-center gap-3 bg-white/10 backdrop-blur-md px-4 py-2 rounded-full border border-white/15 text-white text-xs">
+            <Smartphone className="w-4 h-4 text-emerald-400" />
+            <span className="font-semibold">Mode Pratinjau Mobile GRATOZ</span>
+            <button
+              type="button"
+              onClick={() => setMobilePreviewMode(false)}
+              className="ml-1 px-3 py-1 rounded-full bg-white text-slate-900 font-bold hover:bg-emerald-50 cursor-pointer flex items-center gap-1.5"
+            >
+              <Monitor className="w-3.5 h-3.5" />
+              Buka Versi Web Desktop
+            </button>
+          </div>
+          <div
+            className={`w-[412px] max-w-full rounded-[42px] border-[10px] border-slate-800 shadow-2xl overflow-hidden ring-1 ring-white/20 ${
+              isFullBleedMobileAuth ? 'bg-slate-950' : 'bg-white'
+            }`}
+          >
+            <div className="bg-slate-950 text-white text-[11px] font-semibold px-6 py-1.5 flex items-center justify-between">
+              <span>9:41</span>
+              <span className="w-20 h-3.5 rounded-full bg-slate-800 inline-block" />
+              <span>5G • 100%</span>
+            </div>
+            {mobileContent}
+          </div>
+        </div>
+      );
+    }
+
+    return mobileContent;
+  }
+
+  // Clean, Airy Single-Row Desktop Web Header
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F5F7F6]">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-6 h-[68px] flex items-center justify-between gap-6">
+          {/* Left: Clean Brand Logo + Minimal City Selector */}
+          <div className="flex items-center gap-4 shrink-0">
+            <Link to="/">
+              <GratozLogo compact />
+            </Link>
+
+            <div className="h-5 w-px bg-slate-200" />
+
+            <CityDropdown />
+          </div>
+
+          {/* Center: Spacious Readable Search Bar */}
+          <form onSubmit={handleSearchSubmit} className="flex-1 max-w-md relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Cari penawaran makanan atau hiburan gratis..."
+              className="w-full pl-10 pr-4 py-2 rounded-full bg-slate-100/90 border border-transparent focus:border-[#0B7A4B] focus:bg-white text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition"
+            />
+          </form>
+
+          {/* Right: Streamlined Primary Navigation */}
+          <nav className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/category/food"
+              className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition ${
+                isActivePath('/category/food')
+                  ? 'bg-[#E8F5EE] text-[#0B7A4B]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <span className="w-4 h-4 rounded-full bg-[#0B7A4B] text-white flex items-center justify-center shrink-0">
+                <FoodGlyph className="w-2.5 h-2.5" />
+              </span>
+              FOOD
+            </Link>
+
+            <Link
+              to="/category/fun"
+              className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition ${
+                isActivePath('/category/fun')
+                  ? 'bg-violet-100 text-violet-700'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <span className="w-4 h-4 rounded-full bg-gradient-to-br from-[#A855F7] to-[#6D28D9] text-white flex items-center justify-center shrink-0">
+                <FunTicketsGlyph className="w-2.5 h-2.5" cutoutColor="#7C3AED" />
+              </span>
+              FUN
+            </Link>
+
+            <Link
+              to="/categories"
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                isActivePath('/categories')
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              Kategori
+            </Link>
+
+            <Link
+              to="/vouchers"
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition ${
+                isActivePath('/vouchers')
+                  ? 'bg-[#0B7A4B] text-white'
+                  : 'bg-[#E8F5EE] text-[#0B7A4B] hover:bg-emerald-100'
+              }`}
+            >
+              <Ticket className="w-3.5 h-3.5" />
+              Voucher
+            </Link>
+
+            <Link
+              to="/notifications"
+              className="relative p-2 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition"
+              title="Notifikasi"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadNotifications > 0 && (
+                <span className="absolute top-1 right-1 min-w-[14px] h-3.5 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
+                  {unreadNotifications}
+                </span>
+              )}
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobilePreviewMode(true)}
+              title="Pratinjau Tampilan Mobile"
+              className="p-2 rounded-full text-slate-500 hover:text-[#0B7A4B] hover:bg-slate-100 transition cursor-pointer"
+            >
+              <Smartphone className="w-4 h-4" />
+            </button>
+
+            {/* Clean Account & Ecosystem Dropdown */}
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-slate-200 hover:border-slate-300 bg-white text-xs font-bold text-slate-800 transition cursor-pointer"
+              >
+                <span className="w-6 h-6 rounded-full bg-[#0B7A4B] text-white flex items-center justify-center text-[11px] overflow-hidden shrink-0">
+                  {user?.avatar_url ? (
+                    <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
+                  ) : (
+                    user?.name?.charAt(0).toUpperCase() || <Compass className="w-3.5 h-3.5" />
+                  )}
+                </span>
+                <span className="max-w-[100px] truncate">
+                  {user ? user.name.split(' ')[0] : 'Masuk'}
+                </span>
+                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${menuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {menuOpen && (
+                <div className="gratoz-dropdown absolute right-0 mt-2 w-60 bg-white/95 backdrop-blur-xl rounded-2xl border border-slate-200/90 shadow-[0_18px_42px_-12px_rgba(15,23,42,0.22)] py-2 z-50 text-xs">
+                  {user ? (
+                    <div className="px-4 py-2 border-b border-slate-100 mb-1">
+                      <p className="font-extrabold text-slate-900 truncate">{user.name}</p>
+                      <p className="text-[11px] text-slate-400 truncate">{user.email || user.phone}</p>
+                    </div>
+                  ) : (
+                    <Link
+                      to="/login"
+                      onClick={() => setMenuOpen(false)}
+                      className="mx-2 mb-1.5 py-2 px-3 rounded-xl bg-[#0B7A4B] text-white font-bold text-center block hover:bg-[#065F3B]"
+                    >
+                      Masuk / Daftar Member
+                    </Link>
+                  )}
+
+                  <Link
+                    to="/account"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-semibold"
+                  >
+                    <UserIcon className="w-3.5 h-3.5 text-slate-400" />
+                    Profil & Pusat Bantuan
+                  </Link>
+                  <Link
+                    to="/favorites"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-semibold"
+                  >
+                    <Heart className="w-3.5 h-3.5 text-slate-400" />
+                    Penawaran Favorit
+                  </Link>
+                  <Link
+                    to="/welcome"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-semibold"
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5 text-slate-400" />
+                    Tentang GRATOZ
+                  </Link>
+
+                  <div className="my-1.5 border-t border-slate-100" />
+                  <p className="px-4 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Portal Mitra & Operasional
+                  </p>
+                  <Link
+                    to="/business"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-2 hover:bg-emerald-50 flex items-center gap-2.5 text-[#0B7A4B] font-bold"
+                  >
+                    <Building2 className="w-3.5 h-3.5" />
+                    GRATOZ Business
+                  </Link>
+                  <Link
+                    to="/admin"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-semibold"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+                    Admin GRATOZ
+                  </Link>
+
+                  {user && (
+                    <>
+                      <div className="my-1.5 border-t border-slate-100" />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setMenuOpen(false);
+                          await logout();
+                          navigate('/');
+                        }}
+                        className="w-full px-4 py-2 hover:bg-rose-50 flex items-center gap-2.5 text-rose-600 font-bold cursor-pointer text-left"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        Keluar
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </nav>
+        </div>
+      </header>
+
+      <main className="flex-1 flex flex-col">
+        <div key={location.pathname} className="gratoz-page-enter flex-1 flex flex-col w-full">
+          {children}
+        </div>
+      </main>
+
+      <footer className="bg-white border-t border-slate-200 mt-14">
+        <div className="max-w-7xl mx-auto px-6 py-10 grid grid-cols-1 md:grid-cols-4 gap-8 text-sm">
+          <div className="md:col-span-2 space-y-2.5">
+            <GratozLogo subtitle="Manfaat Nyata. Peluang Bersama." />
+            <p className="text-xs text-slate-500 max-w-md leading-relaxed">
+              Platform manfaat konsumen dan peluang mitra lintas gerai makanan (<strong>GRATOZ FOOD</strong>) dan hiburan (<strong>GRATOZ FUN</strong>). Transparan, ringan tanpa wajib unggah KTP, serta gratis tanpa kewajiban pembelian tersembunyi.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Kategori Aktif</h4>
+            <ul className="space-y-1.5 text-xs text-slate-600">
+              <li><Link to="/category/food" className="hover:text-[#0B7A4B]">GRATOZ FOOD (Makanan & Minuman)</Link></li>
+              <li><Link to="/category/fun" className="hover:text-violet-700">GRATOZ FUN (Karaoke, Biliar, Wahana)</Link></li>
+              <li><Link to="/categories" className="hover:text-slate-900">Kategori Segera Hadir (5)</Link></li>
+            </ul>
+          </div>
+          <div className="space-y-2">
+            <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Ekosistem</h4>
+            <ul className="space-y-1.5 text-xs text-slate-600">
+              <li><Link to="/business" className="hover:text-[#0B7A4B]">GRATOZ Business (Portal Mitra & Kasir)</Link></li>
+              <li><Link to="/admin" className="hover:text-[#0B7A4B]">Admin Operasional & Moderasi</Link></li>
+              <li><Link to="/vouchers" className="hover:text-[#0B7A4B]">Voucher Saya & QR Dinamis</Link></li>
+              <li><Link to="/account" className="hover:text-[#0B7A4B]">Pusat Bantuan & Privasi</Link></li>
+            </ul>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
