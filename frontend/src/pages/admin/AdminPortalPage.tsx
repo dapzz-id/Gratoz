@@ -15,6 +15,7 @@ import {
   Gift,
   Handshake,
   Home,
+  Images,
   Layers,
   Lock,
   Mail,
@@ -54,6 +55,7 @@ import { AdminAuditLogView } from '../../components/admin/AdminAuditLogView';
 import { AdminOfferReviewView } from '../../components/admin/AdminOfferReviewView';
 import { AdminSupportTicketsView } from '../../components/admin/AdminSupportTicketsView';
 import { AdminCategoryManagementView } from '../../components/admin/AdminCategoryManagementView';
+import { AdminBannerManagementView } from '../../components/admin/AdminBannerManagementView';
 import {
   AdminVoucherMonitoringView,
   type AdminMonitorVoucherRow,
@@ -98,7 +100,7 @@ type AdminTab =
   | 'laporan';
 
 type VerifikasiSubTab = 'offers' | 'tickets' | 'feedbacks';
-type ProgramSubTab = 'offers' | 'categories';
+type ProgramSubTab = 'offers' | 'categories' | 'banners';
 type TransaksiSubTab = 'transactions' | 'members';
 type LaporanSubTab = 'summary' | 'audit' | 'roles' | 'settings';
 
@@ -1458,6 +1460,18 @@ export function AdminPortalPage() {
                   <Layers className="w-3.5 h-3.5" />
                   Aktivasi Kategori ({categories.filter((c) => c.status === 'active').length}/{categories.length})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setProgramSub('banners')}
+                  className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    programSub === 'banners'
+                      ? 'bg-[#044B2F] text-white shadow-xs'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <Images className="w-3.5 h-3.5" />
+                  Banner Beranda
+                </button>
               </div>
 
               {programSub === 'offers' ? (
@@ -1469,13 +1483,15 @@ export function AdminPortalPage() {
                   onReload={loadAll}
                   onModerate={moderate}
                 />
-              ) : (
+              ) : programSub === 'categories' ? (
                 <AdminCategoryManagementView
                   categories={categories}
                   categoryPartnerCounts={overview?.category_partner_counts || []}
                   auditLogs={auditLogs}
                   onToggleCategory={toggleCategoryStatus}
                 />
+              ) : (
+                <AdminBannerManagementView />
               )}
             </div>
           )}
@@ -1792,6 +1808,18 @@ export function AdminPortalPage() {
                 >
                   <Users className="w-4 h-4 text-slate-400" />
                   Manajemen Member
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProgramSub('banners');
+                    setTab('program');
+                    setDrawerOpen(false);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  <Images className="w-4 h-4 text-slate-400" />
+                  Banner Beranda
                 </button>
                 <button
                   type="button"

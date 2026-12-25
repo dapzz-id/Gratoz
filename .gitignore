@@ -7,3 +7,4 @@ Thumbs.db
 !**/.env.example
 .phpunit.result.cache
 backend/public/uploads/*
+!backend/public/uploads/.htaccess

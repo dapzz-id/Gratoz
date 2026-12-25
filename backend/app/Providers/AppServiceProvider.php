@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,48 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        RateLimiter::for('auth-login', function (Request $request) {
+            $idKey = strtolower(trim((string) $request->input('identifier', '')));
+            return [
+                Limit::perMinute(10)->by($request->ip() . '|' . hash('sha256', $idKey)),
+                Limit::perMinute(25)->by('login-ip|' . $request->ip()),
+            ];
+        });
+
+        RateLimiter::for('auth-register', function (Request $request) {
+            return Limit::perMinute(5)->by('register|' . $request->ip());
+        });
+
+        RateLimiter::for('auth-otp-request', function (Request $request) {
+            $idKey = strtolower(trim((string) $request->input('identifier', '')));
+            return [
+                Limit::perMinute(3)->by('otp-id|' . hash('sha256', $idKey)),
+                Limit::perMinute(10)->by('otp-ip|' . $request->ip()),
+            ];
+        });
+
+        RateLimiter::for('auth-otp-verify', function (Request $request) {
+            $idKey = strtolower(trim((string) $request->input('identifier', '')));
+            return [
+                Limit::perMinute(8)->by('otp-verify-id|' . hash('sha256', $idKey)),
+                Limit::perMinute(15)->by('otp-verify-ip|' . $request->ip()),
+            ];
+        });
+
+        RateLimiter::for('feedback', function (Request $request) {
+            return Limit::perMinute(10)->by('feedback|' . ($request->user()?->id ?: $request->ip()));
+        });
+
+        RateLimiter::for('voucher-claim', function (Request $request) {
+            return Limit::perMinute(20)->by('claim|' . ($request->user()?->id ?: $request->ip()));
+        });
+
+        RateLimiter::for('voucher-verify', function (Request $request) {
+            return Limit::perMinute(30)->by('verify|' . ($request->user()?->id ?: $request->ip()));
+        });
+
+        RateLimiter::for('media-upload', function (Request $request) {
+            return Limit::perMinute(20)->by('upload|' . ($request->user()?->id ?: $request->ip()));
+        });
     }
 }

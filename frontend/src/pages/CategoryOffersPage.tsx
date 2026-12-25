@@ -14,6 +14,7 @@ import {
   Mic2,
   Search,
   SlidersHorizontal,
+  Soup,
   Store,
   Utensils,
   X,
@@ -22,8 +23,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import {
   BlueprintCategoryIcon,
-  CategoryIcon,
   FoodGlyph,
+  FunDualTicketEmblem,
+  FunTicketsGlyph,
   SpaLotusGlyph,
   WahanaFerrisGlyph,
 } from '../components/CategoryIcon';
@@ -34,11 +36,11 @@ import { useToast } from '../context/ToastContext';
 import type { Offer } from '../types/gratoz';
 
 const SUBCATEGORIES: Record<string, string[]> = {
-  food: ['Semua', 'Restoran', 'Kafe', 'Minuman'],
+  food: ['Semua', 'Makanan', 'Minuman', 'Camilan', 'Restoran', 'Kafe'],
   fun: ['Semua', 'Karaoke', 'Biliar', 'Wahana', 'Spa & Relaksasi'],
 };
 
-type FoodQuickChip = 'semua' | 'menu_gratis' | 'minuman' | 'camilan' | 'lainnya';
+type FoodQuickChip = 'semua' | 'menu_gratis' | 'makanan' | 'minuman' | 'camilan' | 'lainnya';
 
 const FOOD_CHIPS: {
   id: FoodQuickChip;
@@ -48,10 +50,18 @@ const FOOD_CHIPS: {
 }[] = [
   { id: 'semua', label: 'Semua', icon: null, iconColor: '' },
   { id: 'menu_gratis', label: 'Menu Gratis', icon: Utensils, iconColor: 'text-[#F5B700]' },
+  { id: 'makanan', label: 'Makanan', icon: Soup, iconColor: 'text-orange-500' },
   { id: 'minuman', label: 'Minuman', icon: CupSoda, iconColor: 'text-amber-500' },
   { id: 'camilan', label: 'Camilan', icon: Cookie, iconColor: 'text-amber-500' },
   { id: 'lainnya', label: 'Lainnya', icon: Leaf, iconColor: 'text-[#10B981]' },
 ];
+
+function classifyFoodOffer(offer: Offer): { isDrink: boolean; isSnack: boolean; isMainFood: boolean } {
+  const menuText = `${offer.subcategory} ${offer.title} ${offer.partner?.name || ''}`.toLowerCase();
+  const isDrink = /minum|kopi|teh|kafe|matcha|jus|es |cold brew/.test(menuText);
+  const isSnack = /camil|dimsum|roti|bakery|kue|martabak|burger|kentang|snack|dessert|pisang/.test(menuText);
+  return { isDrink, isSnack, isMainFood: !isDrink && !isSnack };
+}
 
 type PlaceTypeFilter = 'semua' | 'restoran' | 'kafe' | 'warung' | 'lainnya';
 type MenuTypeFilter = 'semua' | 'makanan' | 'minuman' | 'camilan';
@@ -106,13 +116,11 @@ function matchesFoodFilters(
   if (f.placeType === 'warung' && !isWarung) return false;
   if (f.placeType === 'lainnya' && (isResto || isKafe || isWarung)) return false;
 
-  const menuText = `${offer.subcategory} ${offer.title} ${offer.partner?.name || ''}`.toLowerCase();
-  const isDrink = /minum|kopi|teh|kafe|matcha|jus|es /.test(menuText);
-  const isSnack = /camil|dimsum|roti|bakery|kue|martabak|burger|kentang|snack|dessert|pisang/.test(menuText);
+  const { isDrink, isSnack, isMainFood } = classifyFoodOffer(offer);
 
   if (f.menuType === 'minuman' && !isDrink) return false;
   if (f.menuType === 'camilan' && !isSnack) return false;
-  if (f.menuType === 'makanan' && (isDrink || isSnack)) return false;
+  if (f.menuType === 'makanan' && !isMainFood) return false;
 
   if (f.quota === 'banyak' && offer.quota_remaining <= 20) return false;
   if (f.quota === 'terbatas' && (offer.quota_remaining <= 0 || offer.quota_remaining > 20)) return false;
@@ -144,32 +152,239 @@ function matchesFoodFilters(
   return true;
 }
 
-function FunSubIcon({ name }: { name: string }) {
-  if (name === 'Karaoke') {
-    return (
-      <span className="w-8 h-8 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
-        <Mic2 className="w-4 h-4" />
-      </span>
-    );
+type FunQuickChip = 'semua' | 'karaoke' | 'biliar' | 'wahana' | 'spa';
+
+const FUN_CHIPS: { id: FunQuickChip; label: string }[] = [
+  { id: 'semua', label: 'Semua' },
+  { id: 'karaoke', label: 'Karaoke' },
+  { id: 'biliar', label: 'Biliar' },
+  { id: 'wahana', label: 'Wahana' },
+  { id: 'spa', label: 'Spa & Relaksasi' },
+];
+
+function classifyFunOffer(offer: Offer): Exclude<FunQuickChip, 'semua'> {
+  const hay = `${offer.subcategory} ${offer.title} ${offer.partner?.name || ''}`.toLowerCase();
+  if (/karaoke|nyanyi|ktv|musik/.test(hay)) return 'karaoke';
+  if (/biliar|billiard|pool/.test(hay)) return 'biliar';
+  if (/wahana|taman|waterpark|splash|main|bioskop|tiket/.test(hay)) return 'wahana';
+  if (/spa|relaksasi|pijat|massage|salon/.test(hay)) return 'spa';
+  return 'karaoke';
+}
+
+function getFunHeroPhoto(chip: FunQuickChip | string): string {
+  const key = chip.toLowerCase();
+  if (key.includes('biliar')) return '/images/biliar-fun.jpg';
+  if (key.includes('wahana')) return '/images/wahana-fun.jpg';
+  if (key.includes('spa')) return '/images/spa-lounge.jpg';
+  return '/images/karaoke-fun.jpg';
+}
+
+function FunChipIcon({ chip, active }: { chip: FunQuickChip; active: boolean }) {
+  if (chip === 'karaoke') {
+    return <Mic2 className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#FDE047]' : 'text-violet-600'}`} />;
   }
-  if (name === 'Biliar') {
+  if (chip === 'biliar') {
     return (
-      <span className="w-8 h-8 rounded-full bg-slate-800 text-white flex items-center justify-center text-[11px] font-extrabold shrink-0">
+      <span
+        className={`w-3.5 h-3.5 rounded-full text-[8.5px] font-black flex items-center justify-center shrink-0 ${
+          active ? 'bg-white text-violet-800' : 'bg-slate-900 text-white'
+        }`}
+      >
         8
       </span>
     );
   }
-  if (name === 'Wahana') {
+  if (chip === 'wahana') {
     return (
-      <span className="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-        <WahanaFerrisGlyph className="w-4 h-4" />
-      </span>
+      <WahanaFerrisGlyph
+        className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#FDE047]' : 'text-amber-500'}`}
+      />
     );
   }
   return (
-    <span className="w-8 h-8 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
-      <SpaLotusGlyph className="w-4 h-4" />
-    </span>
+    <SpaLotusGlyph
+      className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#FDE047]' : 'text-teal-600'}`}
+    />
+  );
+}
+
+interface FunFilterState {
+  location: string;
+  activity: FunQuickChip;
+  quota: QuotaFilter;
+  period: PeriodFilter;
+  customDate: string;
+}
+
+const DEFAULT_FUN_FILTER: FunFilterState = {
+  location: 'Semua Kota',
+  activity: 'semua',
+  quota: 'semua',
+  period: 'semua',
+  customDate: '',
+};
+
+function matchesFunFilters(
+  offer: Offer,
+  f: FunFilterState,
+  searchQuery: string,
+  ignoreLocation = false
+): boolean {
+  if (searchQuery.trim()) {
+    const q = searchQuery.trim().toLowerCase();
+    const hay = `${offer.title} ${offer.partner?.name || ''} ${offer.subcategory} ${offer.benefit_label} ${(offer.branches || []).map((b) => `${b.city} ${b.district || ''} ${b.address}`).join(' ')}`.toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+
+  if (!ignoreLocation && f.location !== 'Semua Kota' && f.location !== '__gps__') {
+    const needle = f.location.toLowerCase();
+    const hasBranch = (offer.branches || []).some((b) =>
+      `${b.city} ${b.district || ''} ${b.address}`.toLowerCase().includes(needle)
+    );
+    if (!hasBranch) return false;
+  }
+
+  if (f.activity !== 'semua' && classifyFunOffer(offer) !== f.activity) {
+    return false;
+  }
+
+  if (f.quota === 'banyak' && offer.quota_remaining <= 20) return false;
+  if (f.quota === 'terbatas' && (offer.quota_remaining <= 0 || offer.quota_remaining > 20)) return false;
+  if (f.quota === 'hampir_habis' && (offer.quota_remaining <= 0 || offer.quota_remaining > 10)) return false;
+
+  if (f.period !== 'semua') {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const endsAt = offer.ends_at ? new Date(offer.ends_at) : null;
+    if (!endsAt) return false;
+    endsAt.setHours(23, 59, 59, 999);
+
+    if (f.period === 'hari_ini') {
+      if (endsAt < today) return false;
+    } else if (f.period === '7_hari') {
+      const nextWeek = new Date(today);
+      nextWeek.setDate(today.getDate() + 7);
+      nextWeek.setHours(23, 59, 59, 999);
+      if (endsAt < today || endsAt > nextWeek) return false;
+    } else if (f.period === 'tanggal' && f.customDate) {
+      const target = new Date(f.customDate);
+      target.setHours(12, 0, 0, 0);
+      const startsAt = offer.starts_at ? new Date(offer.starts_at) : null;
+      if (startsAt) startsAt.setHours(0, 0, 0, 0);
+      if (endsAt < target || (startsAt && startsAt > target)) return false;
+    }
+  }
+
+  return true;
+}
+
+function FunHeroBanner({
+  compact = false,
+  activeChip = 'semua',
+}: {
+  compact?: boolean;
+  activeChip?: FunQuickChip | string;
+}) {
+  const heroPhoto = getFunHeroPhoto(activeChip);
+  return (
+    <div
+      className={`relative overflow-hidden rounded-3xl text-white flex items-center justify-between shadow-md ${
+        compact ? 'px-4 py-4 min-h-[144px]' : 'px-7 py-6 min-h-[168px]'
+      }`}
+      style={{
+        background: 'linear-gradient(125deg, #3B0764 0%, #5B21B6 52%, #7C3AED 100%)',
+      }}
+    >
+      {/* Layered purple/lavender wave ribbons mirroring FOOD hero silhouette */}
+      <svg
+        viewBox="0 0 380 150"
+        fill="none"
+        preserveAspectRatio="none"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        aria-hidden="true"
+      >
+        <circle cx="46" cy="24" r="56" fill="#C084FC" fillOpacity="0.16" />
+        <path
+          d="M145 150C215 136 278 106 336 58C354 43 368 28 380 14V150H145Z"
+          fill="#9333EA"
+          fillOpacity="0.92"
+        />
+        <path
+          d="M206 150C268 135 326 105 380 62V150H206Z"
+          fill="#C084FC"
+          fillOpacity="0.82"
+        />
+        <path
+          d="M268 150C314 136 352 118 380 96V150H268Z"
+          fill="#E9D5FF"
+          fillOpacity="0.45"
+        />
+      </svg>
+
+      {/* Subtle decorative ticket/sparkle silhouette behind left headline */}
+      <svg
+        width="36"
+        height="36"
+        viewBox="0 0 24 24"
+        fill="none"
+        className="absolute bottom-2 left-2 text-white/10 -rotate-12 pointer-events-none"
+        aria-hidden="true"
+      >
+        <path
+          d="M9 18V5l12-2v13M9 18c0 1.657-1.343 3-3 3s-3-1.343-3-3 1.343-3 3-3 3 1.343 3 3zm12-2c0 1.657-1.343 3-3 3s-3-1.343-3-3 1.343-3 3-3 3 1.343 3 3z"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+
+      {/* Left copy matching reference FOOD banner structure */}
+      <div className={`relative z-10 ${compact ? 'w-[57%] space-y-1.5' : 'max-w-md space-y-2'}`}>
+        <h2
+          className={`font-extrabold leading-[1.15] tracking-tight ${
+            compact ? 'text-[17px]' : 'text-2xl'
+          }`}
+        >
+          Temukan
+          <br />
+          Hiburan &amp; Rekreasi
+          <br />
+          <span className="text-[#FDE047]">Gratis</span> di Sekitarmu
+        </h2>
+        <p className={`text-violet-100/95 leading-snug ${compact ? 'text-[10px]' : 'text-xs sm:text-sm'}`}>
+          Berbagai aktivitas pilihan dari mitra karaoke, biliar, wahana, &amp; spa GRATOZ.
+        </p>
+      </div>
+
+      {/* Right circular FUN photo + bright sparkle burst */}
+      <div className={`relative z-10 shrink-0 flex items-center justify-end ${compact ? 'w-[43%]' : 'w-56'}`}>
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          className="absolute -top-2 left-0 text-[#FDE047] pointer-events-none"
+          aria-hidden="true"
+        >
+          <path d="M12 3V9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M5 7L9.5 11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M18.5 5.5L15 10" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" />
+        </svg>
+
+        <div
+          className={`rounded-full overflow-hidden border-[3px] border-white/90 shadow-[0_14px_26px_-8px_rgba(46,16,101,0.65)] bg-violet-950 ${
+            compact ? 'w-[126px] h-[108px] translate-x-2 translate-y-1' : 'w-[168px] h-[138px]'
+          }`}
+        >
+          <img
+            src={heroPhoto}
+            alt="Hiburan dan rekreasi gratis GRATOZ FUN"
+            className="w-full h-full object-cover transition-all duration-300"
+          />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -269,10 +484,14 @@ export function CategoryOffersPage() {
   const isFood = slug === 'food';
   const [subcategory, setSubcategory] = useState('Semua');
   const [foodChip, setFoodChip] = useState<FoodQuickChip>('semua');
+  const [funChip, setFunChip] = useState<FunQuickChip>('semua');
   const [appliedFilters, setAppliedFilters] = useState<FoodFilterState>(DEFAULT_FOOD_FILTER);
   const [draftFilters, setDraftFilters] = useState<FoodFilterState>(DEFAULT_FOOD_FILTER);
+  const [appliedFunFilters, setAppliedFunFilters] = useState<FunFilterState>(DEFAULT_FUN_FILTER);
+  const [draftFunFilters, setDraftFunFilters] = useState<FunFilterState>(DEFAULT_FUN_FILTER);
   const [cityOptions, setCityOptions] = useState<string[]>([]);
   const [allFoodPool, setAllFoodPool] = useState<Offer[]>([]);
+  const [allFunPool, setAllFunPool] = useState<Offer[]>([]);
   const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
   const [sort, setSort] = useState<'featured' | 'nearest' | 'popular' | 'newest'>(() =>
@@ -284,24 +503,29 @@ export function CategoryOffersPage() {
   useEffect(() => {
     setSubcategory('Semua');
     setFoodChip('semua');
+    setFunChip('semua');
     setAppliedFilters({
       ...DEFAULT_FOOD_FILTER,
+      location: isRealtimeActive ? '__gps__' : effectiveCity,
+    });
+    setAppliedFunFilters({
+      ...DEFAULT_FUN_FILTER,
       location: isRealtimeActive ? '__gps__' : effectiveCity,
     });
     setShowFilterPanel(false);
   }, [slug]);
 
   useEffect(() => {
-    if (!isFood) return;
+    if (!isFood && !isFun) return;
     apiRequest<{ cities: { name: string }[] }>('/cities')
       .then((res) => setCityOptions(res.cities.map((c) => c.name)))
       .catch(() => {});
-  }, [isFood]);
+  }, [isFood, isFun]);
 
   useEffect(() => {
-    if (!isFood) return;
+    if (!isFood && !isFun) return;
     const qs = new URLSearchParams();
-    qs.set('category', 'food');
+    qs.set('category', isFun ? 'fun' : 'food');
     qs.set('city', 'Semua Kota');
     qs.set('sort', sort);
     if (userCoords) {
@@ -309,9 +533,12 @@ export function CategoryOffersPage() {
       qs.set('lng', String(userCoords.lng));
     }
     apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`)
-      .then((res) => setAllFoodPool(res.offers))
+      .then((res) => {
+        if (isFun) setAllFunPool(res.offers);
+        else setAllFoodPool(res.offers);
+      })
       .catch(() => {});
-  }, [isFood, sort, userCoords]);
+  }, [isFood, isFun, sort, userCoords]);
 
   useEffect(() => {
     if (isRealtimeActive) {
@@ -332,8 +559,11 @@ export function CategoryOffersPage() {
           qs.set('lat', String(userCoords.lat));
           qs.set('lng', String(userCoords.lng));
         }
-        if (!isFood && subcategory !== 'Semua') qs.set('subcategory', subcategory);
-        if (isFood && !isMobileView && subcategory !== 'Semua') qs.set('subcategory', subcategory);
+        if (!isFood && !isFun && subcategory !== 'Semua') qs.set('subcategory', subcategory);
+        if (isFun && !isMobileView && subcategory !== 'Semua') qs.set('subcategory', subcategory);
+        if (isFood && !isMobileView && !['Semua', 'Makanan', 'Camilan'].includes(subcategory)) {
+          qs.set('subcategory', subcategory);
+        }
         if (search.trim()) qs.set('search', search.trim());
 
         const res = await apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`);
@@ -355,19 +585,67 @@ export function CategoryOffersPage() {
     return offers.filter((o) => {
       if (!matchesFoodFilters(o, appliedFilters, '', true)) return false;
 
-      if (foodChip === 'semua') return true;
-      const text = `${o.subcategory} ${o.title} ${o.partner?.name}`.toLowerCase();
-      const isDrink = /minum|kopi|teh|kafe|matcha|jus|es /.test(text);
-      const isSnack = /camil|dimsum|roti|bakery|kue|martabak|burger|kentang|snack|dessert|pisang/.test(text);
+      const { isDrink, isSnack, isMainFood } = classifyFoodOffer(o);
 
+      if (!isMobileView) {
+        if (subcategory === 'Makanan') return isMainFood;
+        if (subcategory === 'Camilan') return isSnack;
+        return true;
+      }
+
+      if (foodChip === 'semua') return true;
       if (foodChip === 'menu_gratis') {
         return !o.requires_purchase && o.benefit_type === 'free_product' && !isDrink;
       }
+      if (foodChip === 'makanan') return isMainFood;
       if (foodChip === 'minuman') return isDrink;
       if (foodChip === 'camilan') return isSnack;
-      return !isDrink && !isSnack;
+      return Boolean(o.requires_purchase) || o.benefit_type !== 'free_product';
     });
-  }, [offers, isFood, foodChip, appliedFilters]);
+  }, [offers, isFood, isMobileView, subcategory, foodChip, appliedFilters]);
+
+  const filteredFunOffers = useMemo(() => {
+    if (!isFun) return offers;
+    return offers.filter((o) => {
+      if (!matchesFunFilters(o, appliedFunFilters, '', true)) return false;
+      if (!isMobileView) return true;
+      if (funChip === 'semua') return true;
+      return classifyFunOffer(o) === funChip;
+    });
+  }, [offers, isFun, isMobileView, funChip, appliedFunFilters]);
+
+  const draftFunPreviewCount = useMemo(() => {
+    if (!isFun) return 0;
+    const source = allFunPool.length > 0 ? allFunPool : offers;
+    return source.filter((o) => matchesFunFilters(o, draftFunFilters, search)).length;
+  }, [isFun, allFunPool, offers, draftFunFilters, search]);
+
+  const openFunFilterPanel = () => {
+    if (showFilterPanel) {
+      setShowFilterPanel(false);
+      return;
+    }
+    setDraftFunFilters({
+      ...appliedFunFilters,
+      location: isRealtimeActive ? '__gps__' : effectiveCity,
+    });
+    setShowFilterPanel(true);
+  };
+
+  const applyDraftFunFilters = () => {
+    setAppliedFunFilters(draftFunFilters);
+    if (draftFunFilters.location === '__gps__') {
+      enableRealtimeLocation();
+    } else if (draftFunFilters.location !== effectiveCity || isRealtimeActive) {
+      setCity(draftFunFilters.location);
+    }
+    setFunChip(draftFunFilters.activity);
+    setShowFilterPanel(false);
+  };
+
+  const resetDraftFunFilters = () => {
+    setDraftFunFilters({ ...DEFAULT_FUN_FILTER });
+  };
 
   const draftPreviewCount = useMemo(() => {
     if (!isFood) return 0;
@@ -430,6 +708,382 @@ export function CategoryOffersPage() {
         <Link to="/categories" className="gratoz-press inline-flex items-center justify-center px-6 py-3 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-sm font-bold shadow-sm">
           Kembali ke Kategori
         </Link>
+      </div>
+    );
+  }
+
+  // Dedicated Blueprint Mobile FUN Experience mirroring FOOD layout in purple theme
+  if (isFun && isMobileView) {
+    const locationTitle = isRealtimeActive
+      ? locationLabel
+      : city === 'Semua Kota'
+      ? 'Semua Tempat'
+      : city;
+    const sortLabel =
+      sort === 'nearest'
+        ? 'Terdekat'
+        : sort === 'popular'
+        ? 'Terpopuler'
+        : sort === 'newest'
+        ? 'Terbaru'
+        : 'Unggulan';
+    const hasExtraFilter =
+      appliedFunFilters.activity !== 'semua' ||
+      appliedFunFilters.quota !== 'semua' ||
+      appliedFunFilters.period !== 'semua';
+
+    const funPillCls = (active: boolean) =>
+      `px-2.5 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap transition cursor-pointer ${
+        active
+          ? 'bg-violet-700 text-white shadow-2xs'
+          : 'bg-[#F3F0F9] text-slate-700 hover:bg-violet-100/70'
+      }`;
+
+    return (
+      <div className="flex-1 bg-[#F7F5FB]">
+        {/* Custom clean mobile FUN header replacing global GRATOZ header */}
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-violet-100/80 px-3 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Link
+              to="/"
+              aria-label="Kembali ke Beranda"
+              className="w-8 h-8 rounded-full hover:bg-violet-50 flex items-center justify-center text-[#4C1D95] shrink-0"
+            >
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+            </Link>
+            <FunDualTicketEmblem className="w-8 h-8 shrink-0" />
+            <div className="min-w-0 leading-tight">
+              <h1 className="text-[15px] font-extrabold text-[#4C1D95] tracking-tight">FUN</h1>
+              <p className="text-[9.5px] font-medium text-slate-500 truncate">
+                Hiburan dan Rekreasi Gratis
+              </p>
+            </div>
+          </div>
+
+          <CityDropdown compact accent="violet" />
+        </header>
+
+        <div className="px-3.5 py-3 space-y-3">
+          <FunHeroBanner compact activeChip={funChip} />
+
+          {/* Search bar + Filter button */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari hiburan, nama mitra, atau lokasi..."
+                className="w-full pl-9 pr-7 py-2.5 rounded-2xl bg-white border border-slate-200/90 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-violet-600"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={openFunFilterPanel}
+              className={`gratoz-press px-3 py-2.5 rounded-2xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition ${
+                showFilterPanel || hasExtraFilter
+                  ? 'bg-violet-50 border-violet-500/50 text-violet-700'
+                  : 'bg-white border-slate-200/90 text-slate-700'
+              }`}
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span>Filter</span>
+            </button>
+          </div>
+
+          {/* Filter Penawaran Panel (Purple FUN theme) */}
+          {showFilterPanel && (
+            <div className="gratoz-pop bg-[#F8F5FD] rounded-3xl border border-violet-200/80 p-3.5 space-y-3 shadow-lg">
+              <div className="flex items-center justify-between px-0.5">
+                <div className="flex items-center gap-2">
+                  <SlidersHorizontal className="w-4 h-4 text-violet-700" />
+                  <h2 className="text-[14px] font-extrabold text-slate-900">Filter Penawaran</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetDraftFunFilters}
+                  className="text-xs font-bold text-violet-700 underline underline-offset-2 cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-violet-100 p-3 space-y-3">
+                {/* 1. Lokasi */}
+                <div className="flex items-center gap-2.5">
+                  <span className="w-[82px] shrink-0 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 leading-tight">
+                    <MapPin className="w-3.5 h-3.5 text-[#4C1D95] shrink-0" />
+                    <span>Lokasi</span>
+                  </span>
+                  <div className="relative flex-1 min-w-0">
+                    <select
+                      value={draftFunFilters.location}
+                      onChange={(e) =>
+                        setDraftFunFilters((prev) => ({ ...prev, location: e.target.value }))
+                      }
+                      aria-label="Pilih lokasi"
+                      className="w-full appearance-none pl-3.5 pr-8 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-violet-600"
+                    >
+                      <option value="Semua Kota">Semua Lokasi</option>
+                      <option value="__gps__">Terdekat (GPS Real-Time)</option>
+                      {cityOptions.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                {/* 2. Jenis Aktivitas */}
+                <div className="flex items-start gap-2.5">
+                  <span className="w-[82px] shrink-0 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 leading-tight pt-1.5">
+                    <FunTicketsGlyph className="w-3.5 h-3.5 text-[#4C1D95] shrink-0" cutoutColor="#FFFFFF" />
+                    <span>Aktivitas</span>
+                  </span>
+                  <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
+                    {FUN_CHIPS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setDraftFunFilters((prev) => ({ ...prev, activity: opt.id }))
+                        }
+                        className={funPillCls(draftFunFilters.activity === opt.id)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 3. Ketersediaan Kuota */}
+                <div className="flex items-start gap-2.5">
+                  <span className="w-[82px] shrink-0 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 leading-tight pt-1">
+                    <Layers className="w-3.5 h-3.5 text-[#4C1D95] shrink-0" />
+                    <span>Ketersediaan Kuota</span>
+                  </span>
+                  <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'semua', label: 'Semua' },
+                        { id: 'banyak', label: 'Masih Banyak' },
+                        { id: 'terbatas', label: 'Terbatas (≤ 20)' },
+                        { id: 'hampir_habis', label: 'Hampir Habis' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setDraftFunFilters((prev) => ({ ...prev, quota: opt.id }))
+                        }
+                        className={funPillCls(draftFunFilters.quota === opt.id)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 4. Periode Berlaku */}
+                <div className="flex items-start gap-2.5">
+                  <span className="w-[82px] shrink-0 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 leading-tight pt-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#4C1D95] shrink-0" />
+                    <span>Periode Berlaku</span>
+                  </span>
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <div className="relative">
+                      <select
+                        value={draftFunFilters.period}
+                        onChange={(e) =>
+                          setDraftFunFilters((prev) => ({
+                            ...prev,
+                            period: e.target.value as PeriodFilter,
+                          }))
+                        }
+                        aria-label="Pilih periode berlaku"
+                        className="w-full appearance-none pl-3.5 pr-8 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-violet-600"
+                      >
+                        <option value="semua">Semua Periode</option>
+                        <option value="hari_ini">Hari Ini</option>
+                        <option value="7_hari">7 Hari ke Depan</option>
+                        <option value="tanggal">Pilih Tanggal</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftFunFilters((prev) => ({ ...prev, period: 'hari_ini' }))
+                        }
+                        className={funPillCls(draftFunFilters.period === 'hari_ini')}
+                      >
+                        Hari Ini
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftFunFilters((prev) => ({ ...prev, period: '7_hari' }))
+                        }
+                        className={funPillCls(draftFunFilters.period === '7_hari')}
+                      >
+                        7 Hari ke Depan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftFunFilters((prev) => ({ ...prev, period: 'tanggal' }))
+                        }
+                        className={`${funPillCls(draftFunFilters.period === 'tanggal')} inline-flex items-center gap-1`}
+                      >
+                        <span>Pilih Tanggal</span>
+                        <Calendar className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    {draftFunFilters.period === 'tanggal' && (
+                      <input
+                        type="date"
+                        value={draftFunFilters.customDate}
+                        onChange={(e) =>
+                          setDraftFunFilters((prev) => ({ ...prev, customDate: e.target.value }))
+                        }
+                        className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-violet-600"
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={applyDraftFunFilters}
+                className="gratoz-press w-full py-3 px-4 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] hover:from-[#6D28D9] hover:to-[#5B21B6] text-white font-extrabold text-[13px] shadow-sm flex items-center justify-center gap-2 cursor-pointer transition"
+              >
+                <span className="w-5 h-5 rounded-full bg-white text-violet-700 flex items-center justify-center shrink-0">
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                </span>
+                <span>Terapkan Filter ({draftFunPreviewCount} Penawaran)</span>
+              </button>
+            </div>
+          )}
+
+          {/* Colorful Horizontal FUN Subcategory Chips */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-3.5 px-3.5">
+            {FUN_CHIPS.map((chip) => {
+              const active = funChip === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setFunChip(chip.id)}
+                  className={`gratoz-press px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
+                    active
+                      ? 'bg-violet-700 text-white shadow-xs'
+                      : 'bg-white border border-slate-200/85 text-slate-800 hover:bg-violet-50/70'
+                  }`}
+                >
+                  {chip.id !== 'semua' && <FunChipIcon chip={chip.id} active={active} />}
+                  <span>{chip.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Count + Sort row */}
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <p className="text-[11.5px] font-bold text-slate-800 truncate min-w-0">
+              <span className="text-violet-700 font-extrabold">{filteredFunOffers.length}</span>{' '}
+              Penawaran FUN di {locationTitle}
+            </p>
+            <div className="relative shrink-0 flex items-center gap-1 text-[11px]">
+              <span className="text-slate-500 font-medium">Urutkan:</span>
+              <select
+                value={sort}
+                onChange={(e) =>
+                  setSort(e.target.value as 'featured' | 'nearest' | 'popular' | 'newest')
+                }
+                aria-label="Urutkan penawaran FUN"
+                className="appearance-none bg-transparent pr-4 font-extrabold text-violet-700 cursor-pointer focus:outline-none"
+              >
+                <option value="nearest">Terdekat</option>
+                <option value="featured">Unggulan</option>
+                <option value="popular">Terpopuler</option>
+                <option value="newest">Terbaru</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-violet-700 absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <span className="sr-only">{sortLabel}</span>
+            </div>
+          </div>
+
+          {/* Full-bleed left-photo FUN offer cards (matching FOOD layout, purple theme) */}
+          {loading ? (
+            <div className="space-y-2.5">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-[114px] rounded-2xl bg-white border border-violet-100 animate-pulse" />
+              ))}
+            </div>
+          ) : filteredFunOffers.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-violet-200/70 p-6 text-center space-y-2.5">
+              <div className="w-11 h-11 rounded-2xl bg-violet-50 text-violet-700 flex items-center justify-center mx-auto">
+                <FunTicketsGlyph className="w-6 h-6" cutoutColor="#F5F3FF" />
+              </div>
+              <p className="font-bold text-sm text-slate-900">Penawaran FUN tidak ditemukan</p>
+              <p className="text-xs text-slate-500">
+                Coba pilih chip <strong>Semua</strong> atau tampilkan <strong>Semua Tempat</strong>.
+              </p>
+              <div className="flex justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFunChip('semua');
+                    setAppliedFunFilters({ ...DEFAULT_FUN_FILTER });
+                    setSearch('');
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-violet-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Reset Filter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCity('Semua Kota')}
+                  className="px-3.5 py-1.5 rounded-full border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  Semua Tempat
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div
+              key={`fun-${funChip}-${appliedFunFilters.activity}-${appliedFunFilters.quota}-${appliedFunFilters.period}-${sort}`}
+              className="gratoz-page-enter space-y-2.5"
+            >
+              {filteredFunOffers.map((offer) => (
+                <OfferCard
+                  key={offer.id}
+                  offer={offer}
+                  layout="food_list"
+                  onToggleFavorite={handleToggleFavorite}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -862,41 +1516,7 @@ export function CategoryOffersPage() {
       {isFood ? (
         <FoodHeroBanner />
       ) : (
-        <div
-          className={`text-white shadow-md flex ${isMobileView ? 'rounded-2xl p-4 flex-col gap-3.5' : 'rounded-3xl p-6 flex-row items-center justify-between gap-4'} bg-gradient-to-r from-[#3B0764] via-[#6D28D9] to-[#7C3AED]`}
-        >
-          <div className="space-y-1.5">
-            <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white">
-              <ArrowLeft className="w-4 h-4" />
-              Beranda
-            </Link>
-            <div className="flex items-center gap-3">
-              <CategoryIcon slug={slug} size={40} />
-              <div>
-                <h1 className={`${isMobileView ? 'text-xl' : 'text-3xl'} font-extrabold`}>GRATOZ {slug.toUpperCase()}</h1>
-                <p className="text-xs text-white/85">
-                  Nonton, nyanyi, main biliar, hingga wahana gratis.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {isFun && (
-            <div className={isMobileView ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-2'}>
-              {['Karaoke', 'Biliar', 'Wahana', 'Spa & Relaksasi'].map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setSubcategory(item)}
-                  className="px-2.5 py-1.5 rounded-xl bg-white text-slate-800 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
-                >
-                  <FunSubIcon name={item} />
-                  <span className="truncate">{item}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <FunHeroBanner activeChip={subcategory} />
       )}
 
       {/* Filter & Search Bar */}
@@ -928,7 +1548,7 @@ export function CategoryOffersPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={`Cari di ${slug.toUpperCase()}...`}
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
+              className={`w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none ${isFun ? 'focus:border-violet-600' : 'focus:border-[#0B7A4B]'}`}
             />
           </div>
           <CustomSelect
@@ -956,11 +1576,15 @@ export function CategoryOffersPage() {
             <div key={i} className="h-52 rounded-2xl bg-white border border-slate-100 animate-pulse" />
           ))}
         </div>
-      ) : offers.length === 0 ? (
+      ) : (isFood ? filteredFoodOffers : offers).length === 0 ? (
         <div className="flex-1 flex items-center justify-center py-6">
           <div className="gratoz-pop w-full max-w-md bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-2.5 shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-              <FoodGlyph className="w-6 h-6" />
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto ${isFun ? 'bg-violet-50 text-violet-600' : 'bg-slate-100 text-slate-400'}`}>
+              {isFun ? (
+                <FunTicketsGlyph className="w-6 h-6" cutoutColor="#F5F3FF" />
+              ) : (
+                <FoodGlyph className="w-6 h-6" />
+              )}
             </div>
             <p className="font-bold text-slate-800">Penawaran tidak ditemukan</p>
             <p className="text-xs text-slate-500">Coba ubah filter subkategori atau kata kunci pencarian.</p>
@@ -968,7 +1592,7 @@ export function CategoryOffersPage() {
         </div>
       ) : (
         <div key={`${slug}-${subcategory}-${sort}`} className={`gratoz-page-enter grid gap-3.5 ${isMobileView ? 'grid-cols-1' : 'grid-cols-3'}`}>
-          {offers.map((offer) => (
+          {(isFood ? filteredFoodOffers : offers).map((offer) => (
             <OfferCard
               key={offer.id}
               offer={offer}

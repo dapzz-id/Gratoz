@@ -328,6 +328,15 @@ class MemberVoucherController extends Controller
             'message' => ['required', 'string', 'max:1000'],
         ]);
 
+        if (! empty($validated['voucher_id'])) {
+            $ownsVoucher = Voucher::where('id', (int) $validated['voucher_id'])
+                ->where('user_id', $request->user()->id)
+                ->exists();
+            if (! $ownsVoucher) {
+                abort(403, 'Voucher yang dipilih bukan milik akun Anda.');
+            }
+        }
+
         $ticket = SupportTicket::create([
             'user_id' => $request->user()->id,
             'partner_id' => $validated['partner_id'] ?? null,

@@ -491,7 +491,7 @@ export function PartnerProfileSection({
                     <a
                       href={waHref}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="px-2.5 py-1 rounded-full bg-[#E6F5EE] hover:bg-[#D5EEE2] text-[#044B2F] text-[10px] font-extrabold inline-flex items-center gap-1 shrink-0"
                     >
                       <MessageCircle className="w-3 h-3" />

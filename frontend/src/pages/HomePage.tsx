@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BarChart3,
@@ -39,7 +39,7 @@ import { GratozLogo } from '../components/GratozLogo';
 import { OfferCard } from '../components/OfferCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import type { Category, Offer } from '../types/gratoz';
+import type { Category, HomeBanner, Offer } from '../types/gratoz';
 
 interface HeroBannerItem {
   id: 'main' | 'food' | 'fun' | 'drink';
@@ -106,6 +106,112 @@ const MOBILE_BANNERS: HeroBannerItem[] = [
 ];
 
 const DESKTOP_BANNERS: HeroBannerItem[] = [MOBILE_BANNERS[1], MOBILE_BANNERS[2]];
+
+function splitTitleTwoLines(title: string, highlight?: string | null): [string, string] {
+  const clean = (title || '').trim();
+  if (!clean) return ['Nikmati Berbagai', 'Manfaat Gratis'];
+  if (highlight && clean.includes(highlight)) {
+    const idx = clean.indexOf(highlight);
+    const before = clean.slice(0, idx).trim();
+    const rest = clean.slice(idx).trim();
+    if (before && rest) return [before, rest];
+  }
+  const words = clean.split(/\s+/);
+  if (words.length <= 2) return [clean, ''];
+  const mid = Math.ceil(words.length / 2);
+  return [words.slice(0, mid).join(' '), words.slice(mid).join(' ')];
+}
+
+function dbBannerToHeroItem(b: HomeBanner): HeroBannerItem {
+  const themeMap: Record<HomeBanner['theme_color'], { base: string; grad: string; dot: string }> = {
+    emerald: {
+      base: '#044B2F',
+      grad: 'linear-gradient(90deg, #044B2F 0%, #065B39 42%, rgba(6, 91, 57, 0.85) 56%, rgba(6, 91, 57, 0.16) 84%, rgba(6, 91, 57, 0) 100%)',
+      dot: 'bg-[#0B7A4B]',
+    },
+    purple: {
+      base: '#120642',
+      grad: 'linear-gradient(90deg, #120642 0%, #1C0A5E 44%, rgba(28, 10, 94, 0.84) 58%, rgba(28, 10, 94, 0.18) 86%, rgba(28, 10, 94, 0) 100%)',
+      dot: 'bg-[#2B127C]',
+    },
+    amber: {
+      base: '#78350F',
+      grad: 'linear-gradient(90deg, #78350F 0%, #92400E 42%, rgba(146, 64, 14, 0.84) 58%, rgba(146, 64, 14, 0.18) 86%, rgba(146, 64, 14, 0) 100%)',
+      dot: 'bg-[#D97706]',
+    },
+    blue: {
+      base: '#0C4A6E',
+      grad: 'linear-gradient(90deg, #0C4A6E 0%, #0369A1 42%, rgba(3, 105, 161, 0.84) 58%, rgba(3, 105, 161, 0.18) 86%, rgba(3, 105, 161, 0) 100%)',
+      dot: 'bg-[#0284C7]',
+    },
+  };
+  const theme = themeMap[b.theme_color] || themeMap.emerald;
+  return {
+    id: b.template_key === 'main' ? 'main' : b.template_key === 'fun' ? 'fun' : 'food',
+    badgeType: b.template_key === 'fun' ? 'fun' : b.badge_text ? 'pill' : undefined,
+    badgeText: b.badge_text || undefined,
+    titleLines: splitTitleTwoLines(b.title, b.highlight_text),
+    subtitle: b.subtitle || '',
+    ctaLabel: b.cta_label || 'Lihat Penawaran',
+    ctaTextColor: 'text-[#0B7A4B]',
+    to: b.link_url || '/categories',
+    imageUrl: b.image_url || '/images/ayam-geprek.jpg',
+    imageAlt: b.title,
+    baseColor: theme.base,
+    gradientCss: theme.grad,
+    dotColor: theme.dot,
+  };
+}
+
+function BannerLinkWrapper({
+  url,
+  className,
+  children,
+}: {
+  url: string;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const trimmed = (url || '').trim();
+  const isExternal = /^https?:\/\//i.test(trimmed);
+  const isSafeRelative = trimmed.startsWith('/') && !trimmed.startsWith('//');
+  if (isExternal) {
+    return (
+      <a href={trimmed} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={isSafeRelative ? trimmed : '/categories'} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+function UploadedImageBanner({
+  banner,
+  variant,
+}: {
+  banner: HomeBanner;
+  variant: 'mobile' | 'member' | 'desktop';
+}) {
+  const cls =
+    variant === 'member'
+      ? 'relative overflow-hidden w-full h-[112px] shrink-0 block bg-slate-100'
+      : variant === 'mobile'
+      ? 'relative overflow-hidden w-full h-[164px] shrink-0 block bg-slate-100'
+      : 'relative overflow-hidden rounded-3xl shadow-lg h-[214px] block bg-slate-100';
+  return (
+    <BannerLinkWrapper url={banner.link_url || '/categories'} className={cls}>
+      <img
+        src={banner.image_url || '/images/ayam-geprek.jpg'}
+        alt={banner.title}
+        className="w-full h-full object-cover object-center"
+      />
+    </BannerLinkWrapper>
+  );
+}
 
 const SHORT_CATEGORY_LABEL: Record<string, string> = {
   food: 'Food',
@@ -411,15 +517,20 @@ const MEMBER_CAT_LABEL: Record<string, string> = {
   'learn-events': 'LEARN & EVENTS',
 };
 
-function MemberPromoHeroBanner() {
+function MemberPromoHeroBanner({ banner }: { banner?: HomeBanner }) {
+  const imgUrl = banner?.image_url || '/images/member-promo-food.jpg';
+  const linkUrl = banner?.link_url || '/category/food';
+  const title = banner?.title || 'Nikmati Berbagai Penawaran Gratis';
+  const hl = banner?.highlight_text || 'Gratis';
+  const mainTitle = hl && title.includes(hl) ? title.replace(hl, '').trim() : title;
   return (
-    <Link
-      to="/category/food"
+    <BannerLinkWrapper
+      url={linkUrl}
       className="relative overflow-hidden text-white flex items-center w-full h-[112px] shrink-0 px-3.5 bg-[#044B2F]"
     >
       <img
-        src="/images/member-promo-food.jpg"
-        alt="Nikmati berbagai penawaran gratis makanan dan minuman"
+        src={imgUrl}
+        alt={title}
         className="absolute inset-0 w-full h-full object-cover object-[100%_68%] pointer-events-none select-none"
       />
       <div
@@ -430,30 +541,29 @@ function MemberPromoHeroBanner() {
         }}
       />
       <div className="relative z-10 w-[44%] space-y-0.5 leading-[1.08]">
-        <p className="text-[13.5px] font-extrabold tracking-tight text-white">
-          Nikmati
-          <br />
-          Berbagai
-          <br />
-          Penawaran
+        <p className="text-[13.5px] font-extrabold tracking-tight text-white line-clamp-3">
+          {mainTitle}
         </p>
         <span className="inline-block mt-1 px-2.5 py-0.5 rounded-lg bg-[#FFD23F] text-[#044B2F] text-[13px] font-black -rotate-2 shadow-xs">
-          Gratis
+          {hl}
         </span>
       </div>
-    </Link>
+    </BannerLinkWrapper>
   );
 }
 
-function MemberFoodCompactBanner() {
+function MemberFoodCompactBanner({ banner }: { banner?: HomeBanner }) {
+  const imgUrl = banner?.image_url || '/images/ayam-geprek.jpg';
+  const linkUrl = banner?.link_url || '/offers/nasi-ayam-geprek-spesial';
+  const lines = splitTitleTwoLines(banner?.title || 'Makan Gratis Nasi Ayam Geprek', banner?.highlight_text);
   return (
-    <Link
-      to="/offers/nasi-ayam-geprek-spesial"
+    <BannerLinkWrapper
+      url={linkUrl}
       className="relative overflow-hidden text-white flex items-center w-full h-[112px] shrink-0 px-3.5 bg-[#044B2F]"
     >
       <img
-        src="/images/ayam-geprek.jpg"
-        alt="Makan Gratis Nasi Ayam Geprek"
+        src={imgUrl}
+        alt={banner?.title || 'Makan Gratis Nasi Ayam Geprek'}
         className="absolute inset-y-0 right-0 h-full w-[60%] object-cover object-center pointer-events-none select-none"
       />
       <div
@@ -465,31 +575,38 @@ function MemberFoodCompactBanner() {
       />
       <div className="relative z-10 w-[62%] space-y-1">
         <span className="inline-block px-2 py-0.5 rounded-md bg-[#FFD23F] text-[#044B2F] text-[8.5px] font-black tracking-wide">
-          FOOD • GRATIS
+          {banner?.badge_text || 'FOOD • GRATIS'}
         </span>
         <p className="text-[14.5px] font-extrabold leading-[1.12] tracking-tight text-white">
-          Makan Gratis
-          <br />
-          Nasi Ayam Geprek
+          {lines[0]}
+          {lines[1] && (
+            <>
+              <br />
+              {lines[1]}
+            </>
+          )}
         </p>
         <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#FFD23F]">
-          Lihat Penawaran
+          {banner?.cta_label || 'Lihat Penawaran'}
           <ChevronRight className="w-3 h-3" />
         </span>
       </div>
-    </Link>
+    </BannerLinkWrapper>
   );
 }
 
-function MemberFunCompactBanner() {
+function MemberFunCompactBanner({ banner }: { banner?: HomeBanner }) {
+  const imgUrl = banner?.image_url || '/images/karaoke-fun.jpg';
+  const linkUrl = banner?.link_url || '/category/fun';
+  const lines = splitTitleTwoLines(banner?.title || 'Nyanyi & Main, Semua Gratis!', banner?.highlight_text);
   return (
-    <Link
-      to="/category/fun"
+    <BannerLinkWrapper
+      url={linkUrl}
       className="relative overflow-hidden text-white flex items-center w-full h-[112px] shrink-0 px-3.5 bg-[#120642]"
     >
       <img
-        src="/images/karaoke-fun.jpg"
-        alt="Hiburan GRATOZ FUN Gratis"
+        src={imgUrl}
+        alt={banner?.title || 'Hiburan GRATOZ FUN Gratis'}
         className="absolute inset-y-0 right-0 h-full w-[60%] object-cover object-center pointer-events-none select-none"
       />
       <div
@@ -502,19 +619,23 @@ function MemberFunCompactBanner() {
       <div className="relative z-10 w-[62%] space-y-1">
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-[#190854] text-[9px] font-black tracking-wider">
           <FunTicketsGlyph className="w-3 h-3" cutoutColor="#FFFFFF" />
-          FUN
+          {banner?.badge_text || 'FUN'}
         </span>
         <p className="text-[14.5px] font-extrabold leading-[1.12] tracking-tight text-white">
-          Nyanyi &amp; Main,
-          <br />
-          Semua Gratis!
+          {lines[0]}
+          {lines[1] && (
+            <>
+              <br />
+              {lines[1]}
+            </>
+          )}
         </p>
         <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#FFD23F]">
-          Lihat Semua
+          {banner?.cta_label || 'Lihat Semua'}
           <ChevronRight className="w-3 h-3" />
         </span>
       </div>
-    </Link>
+    </BannerLinkWrapper>
   );
 }
 
@@ -538,6 +659,8 @@ export function HomePage() {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [homeBanners, setHomeBanners] = useState<HomeBanner[]>([]);
+  const [bannersLoaded, setBannersLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeFeedTab, setActiveFeedTab] = useState<'all' | 'food' | 'fun'>('all');
   const [feedPage, setFeedPage] = useState(1);
@@ -589,16 +712,131 @@ export function HomePage() {
     setFeedPage(1);
   }, [effectiveCity, activeFeedTab, isRealtimeActive, isMobileView]);
 
+  const activeMobileSlides = useMemo<HomeBanner[]>(() => {
+    if (!bannersLoaded) {
+      return MOBILE_BANNERS.map((b, i) => ({
+        id: -(i + 1),
+        title: b.titleLines.join(' '),
+        highlight_text: null,
+        subtitle: b.subtitle,
+        badge_text: b.badgeText || null,
+        cta_label: b.ctaLabel,
+        link_url: b.to,
+        display_mode: 'template' as const,
+        template_key: b.id === 'main' ? 'main' : b.id === 'fun' ? 'fun' : 'food',
+        theme_color: b.id === 'fun' ? 'purple' : 'emerald',
+        image_url: b.imageUrl,
+        sort_order: i + 1,
+        is_active: true,
+        show_on_mobile: true,
+        show_on_member_mobile: b.id !== 'main',
+        show_on_desktop: b.id !== 'main',
+      }));
+    }
+    return homeBanners.filter((b) => b.is_active && b.show_on_mobile);
+  }, [bannersLoaded, homeBanners]);
+
+  const activeMemberMobileSlides = useMemo<HomeBanner[]>(() => {
+    if (!bannersLoaded) {
+      return [
+        {
+          id: -100,
+          title: 'Nikmati Berbagai Penawaran Gratis',
+          highlight_text: 'Gratis',
+          subtitle: 'Penawaran gratis pilihan untuk member GRATOZ.',
+          badge_text: 'MEMBER',
+          cta_label: 'Lihat Penawaran',
+          link_url: '/category/food',
+          display_mode: 'template' as const,
+          template_key: 'member_main' as const,
+          theme_color: 'emerald' as const,
+          image_url: '/images/member-promo-food.jpg',
+          sort_order: 0,
+          is_active: true,
+          show_on_mobile: false,
+          show_on_member_mobile: true,
+          show_on_desktop: false,
+        },
+        ...MOBILE_BANNERS.filter((b) => b.id !== 'main').map((b, i) => ({
+          id: -(i + 20),
+          title: b.titleLines.join(' '),
+          highlight_text: null,
+          subtitle: b.subtitle,
+          badge_text: b.badgeText || null,
+          cta_label: b.ctaLabel,
+          link_url: b.to,
+          display_mode: 'template' as const,
+          template_key: (b.id === 'fun' ? 'fun' : 'food') as HomeBanner['template_key'],
+          theme_color: (b.id === 'fun' ? 'purple' : 'emerald') as HomeBanner['theme_color'],
+          image_url: b.imageUrl,
+          sort_order: i + 1,
+          is_active: true,
+          show_on_mobile: true,
+          show_on_member_mobile: true,
+          show_on_desktop: true,
+        })),
+      ];
+    }
+    return homeBanners.filter((b) => b.is_active && b.show_on_member_mobile);
+  }, [bannersLoaded, homeBanners]);
+
+  const activeDesktopSlides = useMemo<HomeBanner[]>(() => {
+    if (!bannersLoaded) {
+      return DESKTOP_BANNERS.map((b, i) => ({
+        id: -(i + 10),
+        title: b.titleLines.join(' '),
+        highlight_text: null,
+        subtitle: b.subtitle,
+        badge_text: b.badgeText || null,
+        cta_label: b.ctaLabel,
+        link_url: b.to,
+        display_mode: 'template' as const,
+        template_key: b.id === 'fun' ? 'fun' : 'food',
+        theme_color: b.id === 'fun' ? 'purple' : 'emerald',
+        image_url: b.imageUrl,
+        sort_order: i + 1,
+        is_active: true,
+        show_on_mobile: true,
+        show_on_member_mobile: true,
+        show_on_desktop: true,
+      }));
+    }
+    return homeBanners.filter((b) => b.is_active && b.show_on_desktop);
+  }, [bannersLoaded, homeBanners]);
+
+  const safeMobileBannerIdx =
+    activeMobileSlides.length > 0 ? mobileBannerIndex % activeMobileSlides.length : 0;
+  const safeMemberBannerIdx =
+    activeMemberMobileSlides.length > 0 ? mobileBannerIndex % activeMemberMobileSlides.length : 0;
+  const currentCarouselCount = user ? activeMemberMobileSlides.length : activeMobileSlides.length;
+
   useEffect(() => {
-    if (!isMobileView || bannerPaused) return;
+    if (!isMobileView || bannerPaused || currentCarouselCount <= 1) return;
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
     const timer = window.setInterval(() => {
-      setMobileBannerIndex((prev) => (prev + 1) % MOBILE_BANNERS.length);
+      setMobileBannerIndex((prev) => (prev + 1) % currentCarouselCount);
     }, 4200);
     return () => window.clearInterval(timer);
-  }, [isMobileView, bannerPaused]);
+  }, [isMobileView, bannerPaused, currentCarouselCount]);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<{ banners: HomeBanner[] }>('/banners')
+      .then((res) => {
+        if (active) {
+          setHomeBanners(res.banners || []);
+          setBannersLoaded(true);
+        }
+      })
+      .catch(() => {
+        // Keep fallback static banners if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1354,9 +1592,10 @@ export function HomePage() {
                   const endX = e.changedTouches[0]?.clientX;
                   if (startX !== null && endX !== undefined) {
                     const diff = startX - endX;
-                    if (Math.abs(diff) > 36) {
+                    if (Math.abs(diff) > 36 && activeMemberMobileSlides.length > 1) {
+                      const total = activeMemberMobileSlides.length;
                       setMobileBannerIndex((prev) =>
-                        diff > 0 ? (prev + 1) % 3 : (prev - 1 + 3) % 3
+                        diff > 0 ? (prev + 1) % total : (prev - 1 + total) % total
                       );
                     }
                   }
@@ -1366,27 +1605,45 @@ export function HomePage() {
               >
                 <div
                   className="flex h-[112px] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{ transform: `translateX(-${mobileBannerIndex * 100}%)` }}
+                  style={{ transform: `translateX(-${safeMemberBannerIdx * 100}%)` }}
                 >
-                  <MemberPromoHeroBanner />
-                  <MemberFoodCompactBanner />
-                  <MemberFunCompactBanner />
+                  {activeMemberMobileSlides.map((slide) => {
+                    if (slide.display_mode === 'image' && slide.image_url) {
+                      return <UploadedImageBanner key={slide.id} banner={slide} variant="member" />;
+                    }
+                    if (slide.template_key === 'member_main' || slide.template_key === 'main') {
+                      return <MemberPromoHeroBanner key={slide.id} banner={slide} />;
+                    }
+                    if (slide.template_key === 'food') {
+                      return <MemberFoodCompactBanner key={slide.id} banner={slide} />;
+                    }
+                    if (slide.template_key === 'fun') {
+                      return <MemberFunCompactBanner key={slide.id} banner={slide} />;
+                    }
+                    return (
+                      <div key={slide.id} className="w-full h-[112px] shrink-0">
+                        <BlendedHeroBanner banner={dbBannerToHeroItem(slide)} variant="mobile" />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="flex justify-center gap-1.5">
-                {[0, 1, 2].map((idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    aria-label={`Banner ${idx + 1}`}
-                    onClick={() => setMobileBannerIndex(idx)}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      mobileBannerIndex === idx ? 'w-1.5 bg-[#044B2F]' : 'w-1.5 bg-slate-300'
-                    }`}
-                  />
-                ))}
-              </div>
+              {activeMemberMobileSlides.length > 1 && (
+                <div className="flex justify-center gap-1.5">
+                  {activeMemberMobileSlides.map((slide, idx) => (
+                    <button
+                      key={slide.id}
+                      type="button"
+                      aria-label={`Banner ${idx + 1}`}
+                      onClick={() => setMobileBannerIndex(idx)}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        safeMemberBannerIdx === idx ? 'w-1.5 bg-[#044B2F]' : 'w-1.5 bg-slate-300'
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Jelajahi Kategori — Single Horizontal Row Strip */}
@@ -1630,8 +1887,8 @@ export function HomePage() {
               const endX = e.changedTouches[0]?.clientX;
               if (startX !== null && endX !== undefined) {
                 const diff = startX - endX;
-                if (Math.abs(diff) > 36) {
-                  const total = MOBILE_BANNERS.length;
+                if (Math.abs(diff) > 36 && activeMobileSlides.length > 1) {
+                  const total = activeMobileSlides.length;
                   setMobileBannerIndex((prev) =>
                     diff > 0 ? (prev + 1) % total : (prev - 1 + total) % total
                   );
@@ -1643,31 +1900,44 @@ export function HomePage() {
           >
             <div
               className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{ transform: `translateX(-${mobileBannerIndex * 100}%)` }}
+              style={{ transform: `translateX(-${safeMobileBannerIdx * 100}%)` }}
             >
-              {MOBILE_BANNERS.map((banner) =>
-                banner.id === 'main' ? (
-                  <MainBlueprintHeroBanner key={banner.id} />
-                ) : (
-                  <BlendedHeroBanner key={banner.id} banner={banner} variant="mobile" />
-                )
-              )}
+              {activeMobileSlides.map((slide) => {
+                if (slide.display_mode === 'image' && slide.image_url) {
+                  return <UploadedImageBanner key={slide.id} banner={slide} variant="mobile" />;
+                }
+                if (slide.template_key === 'main') {
+                  return <MainBlueprintHeroBanner key={slide.id} />;
+                }
+                return (
+                  <BlendedHeroBanner
+                    key={slide.id}
+                    banner={dbBannerToHeroItem(slide)}
+                    variant="mobile"
+                  />
+                );
+              })}
             </div>
           </div>
 
-          <div className="flex justify-center gap-1.5">
-            {MOBILE_BANNERS.map((banner, idx) => (
-              <button
-                key={banner.id}
-                type="button"
-                aria-label={`Banner ${idx + 1}`}
-                onClick={() => setMobileBannerIndex(idx)}
-                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                  mobileBannerIndex === idx ? `w-1.5 ${banner.dotColor}` : 'w-1.5 bg-slate-300'
-                }`}
-              />
-            ))}
-          </div>
+          {activeMobileSlides.length > 1 && (
+            <div className="flex justify-center gap-1.5">
+              {activeMobileSlides.map((slide, idx) => {
+                const item = dbBannerToHeroItem(slide);
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    aria-label={`Banner ${idx + 1}`}
+                    onClick={() => setMobileBannerIndex(idx)}
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      safeMobileBannerIdx === idx ? `w-1.5 ${item.dotColor}` : 'w-1.5 bg-slate-300'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Pilih Kategori Manfaat (4 + 3 colorful icon grid matching Image 1) */}
@@ -1855,12 +2125,18 @@ export function HomePage() {
         </section>
       )}
 
-      {/* Dual Hero Banners (Desktop: 2 Banners matching Blended Style) */}
-      <section className="grid grid-cols-2 gap-5">
-        {DESKTOP_BANNERS.map((banner) => (
-          <BlendedHeroBanner key={banner.id} banner={banner} variant="desktop" />
-        ))}
-      </section>
+      {/* Hero Banners (Desktop: Dynamic from Admin Banner Manager) */}
+      {activeDesktopSlides.length > 0 && (
+        <section className={`grid gap-5 ${activeDesktopSlides.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          {activeDesktopSlides.map((slide) =>
+            slide.display_mode === 'image' && slide.image_url ? (
+              <UploadedImageBanner key={slide.id} banner={slide} variant="desktop" />
+            ) : (
+              <BlendedHeroBanner key={slide.id} banner={dbBannerToHeroItem(slide)} variant="desktop" />
+            )
+          )}
+        </section>
+      )}
 
       {/* 7 Categories Grid */}
       <section className="space-y-3.5">

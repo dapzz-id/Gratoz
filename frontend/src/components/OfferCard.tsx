@@ -177,8 +177,12 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
       /kopi|teh|matcha|jus|es /i.test(offer.title || '');
 
     return (
-      <div className="gratoz-press bg-white rounded-2xl border border-slate-200/85 shadow-xs hover:shadow-md hover:border-emerald-200 transition overflow-hidden flex items-stretch group">
-        {/* Full-height left photo */}
+      <div
+        className={`gratoz-press bg-white rounded-2xl border border-slate-200/85 shadow-xs hover:shadow-md transition overflow-hidden flex items-stretch min-h-[114px] group ${
+          isFun ? 'hover:border-violet-200' : 'hover:border-emerald-200'
+        }`}
+      >
+        {/* Full-height left photo locked to card content height (prevents portrait photos stretching card) */}
         <Link
           to={`/offers/${offer.slug}`}
           className="relative w-[132px] shrink-0 bg-slate-100 overflow-hidden block"
@@ -189,14 +193,18 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
             onError={(e) => {
               e.currentTarget.src = getOfferFallbackSvg(offer.category?.slug, offer.title);
             }}
-            className="w-full h-full min-h-[108px] object-cover group-hover:scale-105 transition duration-300"
+            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-300"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-black/15 pointer-events-none" />
 
           {/* Top-left Gratis / Bonus badge */}
           <span
             className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-extrabold shadow-xs ${
-              isBonus ? 'bg-amber-500 text-white' : 'bg-[#0B7A4B] text-white'
+              isBonus
+                ? 'bg-amber-500 text-white'
+                : isFun
+                ? 'bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] text-white'
+                : 'bg-[#0B7A4B] text-white'
             }`}
           >
             {formatBadgeTitle(offer.badge_text)}
@@ -224,17 +232,23 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
           )}
         </Link>
 
-        {/* Right details matching Reference FOOD UI */}
+        {/* Right details matching Reference FOOD/FUN UI */}
         <Link
           to={`/offers/${offer.slug}`}
           className="flex-1 min-w-0 p-2.5 flex flex-col justify-between gap-1.5"
         >
           <div className="space-y-0.5 min-w-0">
-            <h3 className="font-extrabold text-slate-900 text-[13px] leading-snug group-hover:text-[#0B7A4B] truncate">
+            <h3
+              className={`font-extrabold text-slate-900 text-[13px] leading-snug truncate ${
+                isFun ? 'group-hover:text-violet-700' : 'group-hover:text-[#0B7A4B]'
+              }`}
+            >
               {offer.title}
             </h3>
             <p className="flex items-center gap-1 text-[10.5px] text-slate-600 min-w-0">
-              <MapPin className="w-3 h-3 text-[#0B7A4B] shrink-0" />
+              <MapPin
+                className={`w-3 h-3 shrink-0 ${isFun ? 'text-violet-600' : 'text-[#0B7A4B]'}`}
+              />
               <span className="truncate">{locationText}</span>
             </p>
             {showStrikeFree && (
@@ -242,17 +256,36 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
                 <span className="text-[10.5px] font-semibold text-slate-400 line-through">
                   {formatRupiah(originalPrice)}
                 </span>
-                <span className="text-[12.5px] font-extrabold text-[#0B7A4B]">Rp 0</span>
+                <span
+                  className={`text-[12.5px] font-extrabold ${
+                    isFun ? 'text-violet-700' : 'text-[#0B7A4B]'
+                  }`}
+                >
+                  Rp 0
+                </span>
               </div>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[9.5px] pt-0.5 border-t border-slate-100">
             <span className="inline-flex items-center gap-1 text-slate-600 font-medium min-w-0">
-              <FoodGlyph className={`w-3 h-3 shrink-0 ${isDrink ? 'text-teal-600' : 'text-[#0B7A4B]'}`} />
+              {isFun ? (
+                <FunTicketsGlyph
+                  className="w-3.5 h-3.5 shrink-0 text-violet-600"
+                  cutoutColor="#FFFFFF"
+                />
+              ) : (
+                <FoodGlyph
+                  className={`w-3 h-3 shrink-0 ${isDrink ? 'text-teal-600' : 'text-[#0B7A4B]'}`}
+                />
+              )}
               <span className="truncate">{offer.quota_total} kuota</span>
             </span>
-            <span className="inline-flex items-center gap-1 font-bold text-[#0B7A4B] min-w-0">
+            <span
+              className={`inline-flex items-center gap-1 font-bold min-w-0 ${
+                isFun ? 'text-violet-700' : 'text-[#0B7A4B]'
+              }`}
+            >
               <span className="w-2.5 h-2.5 rounded-full bg-[#F5B700] ring-1 ring-amber-300 shrink-0" />
               <span className="truncate">Tersisa {offer.quota_remaining}</span>
             </span>

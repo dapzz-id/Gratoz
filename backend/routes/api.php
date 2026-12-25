@@ -16,33 +16,37 @@ Route::prefix('v1')->group(function () {
         'status' => 'ok',
     ]));
 
-    // Auth (OTP without KTP + password login + partner registration)
-    Route::post('/auth/otp/request', [AuthController::class, 'requestOtp']);
-    Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp']);
-    Route::post('/auth/login', [AuthController::class, 'login']);
-    Route::post('/auth/register', [AuthController::class, 'register']);
+    // Auth (OTP without KTP + password login + partner registration) with strict rate limiting
+    Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware('throttle:auth-otp-request');
+    Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:auth-otp-verify');
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
+    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
 
     // Public Catalog (FOOD & FUN active; others Coming Soon)
-    Route::get('/categories', [CatalogController::class, 'categories']);
-    Route::get('/cities', [CatalogController::class, 'cities']);
-    Route::get('/offers', [CatalogController::class, 'offers']);
-    Route::get('/offers/{slugOrId}', [CatalogController::class, 'showOffer']);
-    Route::get('/partners', [CatalogController::class, 'partners']);
-    Route::get('/partners/{slugOrId}', [CatalogController::class, 'showPartner']);
-    Route::post('/feedback', [FeedbackController::class, 'store']);
+    Route::middleware('throttle:120,1')->group(function () {
+        Route::get('/categories', [CatalogController::class, 'categories']);
+        Route::get('/banners', [CatalogController::class, 'banners']);
+        Route::get('/cities', [CatalogController::class, 'cities']);
+        Route::get('/offers', [CatalogController::class, 'offers']);
+        Route::get('/offers/{slugOrId}', [CatalogController::class, 'showOffer']);
+        Route::get('/partners', [CatalogController::class, 'partners']);
+        Route::get('/partners/{slugOrId}', [CatalogController::class, 'showPartner']);
+    });
 
-    // Authenticated endpoints
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:feedback');
+
+    // Authenticated endpoints (enforces active non-suspended account)
+    Route::middleware(['auth:sanctum', 'active_account'])->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::patch('/auth/me', [AuthController::class, 'updateProfile']);
-        Route::post('/auth/avatar', [AuthController::class, 'uploadAvatar']);
+        Route::post('/auth/avatar', [AuthController::class, 'uploadAvatar'])->middleware('throttle:media-upload');
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
         // Member claims, vouchers, dynamic QR, reviews, favorites, notifications, support
-        Route::post('/offers/{offer}/claim', [MemberVoucherController::class, 'claim']);
+        Route::post('/offers/{offer}/claim', [MemberVoucherController::class, 'claim'])->middleware('throttle:voucher-claim');
         Route::get('/vouchers', [MemberVoucherController::class, 'index']);
         Route::get('/vouchers/{voucher}', [MemberVoucherController::class, 'show']);
-        Route::post('/vouchers/{voucher}/refresh-qr', [MemberVoucherController::class, 'refreshQr']);
+        Route::post('/vouchers/{voucher}/refresh-qr', [MemberVoucherController::class, 'refreshQr'])->middleware('throttle:voucher-verify');
         Route::post('/vouchers/{voucher}/cancel', [MemberVoucherController::class, 'cancel']);
         Route::post('/vouchers/{voucher}/review', [MemberVoucherController::class, 'review']);
 
@@ -54,24 +58,24 @@ Route::prefix('v1')->group(function () {
         Route::post('/notifications/read-all', [MemberVoucherController::class, 'markAllNotificationsRead']);
 
         Route::get('/support-tickets', [MemberVoucherController::class, 'tickets']);
-        Route::post('/support-tickets', [MemberVoucherController::class, 'createTicket']);
+        Route::post('/support-tickets', [MemberVoucherController::class, 'createTicket'])->middleware('throttle:feedback');
         Route::get('/feedback/mine', [FeedbackController::class, 'mine']);
 
-        // GRATOZ Business (Partner Owner & Branch Staff)
-        Route::prefix('business')->group(function () {
+        // GRATOZ Business (Partner Owner & Branch Staff + Admin oversight)
+        Route::prefix('business')->middleware('role:partner_owner,partner_staff,admin')->group(function () {
             Route::get('/dashboard', [BusinessController::class, 'dashboard']);
             Route::patch('/partner', [BusinessController::class, 'updatePartnerProfile']);
-            Route::post('/partner/photo', [BusinessController::class, 'uploadPartnerPhoto']);
-            Route::patch('/partner/qr-settings', [BusinessController::class, 'updatePartnerQrSettings']);
-            Route::post('/partner/qr-logo', [BusinessController::class, 'uploadPartnerQrLogo']);
+            Route::post('/partner/photo', [BusinessController::class, 'uploadPartnerPhoto'])->middleware('throttle:media-upload');
+            Route::patch('/partner/qr-settings', [BusinessController::class, 'updatePartnerQrSettings'])->middleware('role:partner_owner');
+            Route::post('/partner/qr-logo', [BusinessController::class, 'uploadPartnerQrLogo'])->middleware(['role:partner_owner', 'throttle:media-upload']);
             Route::get('/offers', [BusinessController::class, 'offers']);
             Route::post('/offers', [BusinessController::class, 'storeOffer']);
-            Route::post('/offers/photo', [BusinessController::class, 'uploadOfferPhoto']);
+            Route::post('/offers/photo', [BusinessController::class, 'uploadOfferPhoto'])->middleware('throttle:media-upload');
             Route::patch('/offers/{offer}', [BusinessController::class, 'updateOffer']);
             Route::post('/offers/{offer}/status', [BusinessController::class, 'changeOfferStatus']);
             Route::get('/claims', [BusinessController::class, 'claims']);
-            Route::post('/verify/lookup', [BusinessController::class, 'lookupVoucher']);
-            Route::post('/verify/redeem', [BusinessController::class, 'redeemVoucher']);
+            Route::post('/verify/lookup', [BusinessController::class, 'lookupVoucher'])->middleware('throttle:voucher-verify');
+            Route::post('/verify/redeem', [BusinessController::class, 'redeemVoucher'])->middleware('throttle:voucher-verify');
             Route::post('/reservations/{voucher}/decision', [BusinessController::class, 'reservationDecision']);
             Route::get('/branches', [BusinessController::class, 'branches']);
             Route::post('/branches', [BusinessController::class, 'storeBranch']);
@@ -81,16 +85,23 @@ Route::prefix('v1')->group(function () {
             Route::patch('/staff/{staff}', [BusinessController::class, 'updateStaff']);
             Route::get('/menu-items', [BusinessController::class, 'menuItems']);
             Route::post('/menu-items', [BusinessController::class, 'storeMenuItem']);
-            Route::post('/menu-items/photo', [BusinessController::class, 'uploadMenuItemPhoto']);
+            Route::post('/menu-items/photo', [BusinessController::class, 'uploadMenuItemPhoto'])->middleware('throttle:media-upload');
             Route::patch('/menu-items/{menuItem}', [BusinessController::class, 'updateMenuItem']);
             Route::delete('/menu-items/{menuItem}', [BusinessController::class, 'deleteMenuItem']);
         });
 
         // Admin GRATOZ Governance
-        Route::prefix('admin')->group(function () {
+        Route::prefix('admin')->middleware('role:admin')->group(function () {
             Route::get('/overview', [AdminController::class, 'overview']);
             Route::get('/categories', [AdminController::class, 'categories']);
             Route::put('/categories/{category}', [AdminController::class, 'updateCategoryStatus']);
+            Route::get('/banners', [AdminController::class, 'banners']);
+            Route::post('/banners', [AdminController::class, 'storeBanner']);
+            Route::post('/banners/upload', [AdminController::class, 'uploadBannerImage'])->middleware('throttle:media-upload');
+            Route::post('/banners/reorder', [AdminController::class, 'reorderBanners']);
+            Route::post('/banners/{banner}', [AdminController::class, 'updateBanner']);
+            Route::patch('/banners/{banner}', [AdminController::class, 'updateBanner']);
+            Route::delete('/banners/{banner}', [AdminController::class, 'deleteBanner']);
             Route::get('/offers', [AdminController::class, 'offers']);
             Route::post('/offers', [AdminController::class, 'storeOffer']);
             Route::post('/offers/{offer}/moderate', [AdminController::class, 'moderateOffer']);
@@ -115,16 +126,20 @@ Route::prefix('v1')->group(function () {
 
         // GRATOZ Operations: Marketing & Management Portals
         Route::prefix('operations')->group(function () {
-            Route::get('/marketing/overview', [OperationsController::class, 'marketingOverview']);
-            Route::post('/marketing/prospects', [OperationsController::class, 'storeProspect']);
-            Route::patch('/marketing/prospects/{prospect}', [OperationsController::class, 'updateProspect']);
-            Route::post('/marketing/campaigns', [OperationsController::class, 'storeCampaign']);
-            Route::patch('/marketing/campaigns/{campaign}', [OperationsController::class, 'updateCampaign']);
+            Route::middleware('role:marketing,admin')->group(function () {
+                Route::get('/marketing/overview', [OperationsController::class, 'marketingOverview']);
+                Route::post('/marketing/prospects', [OperationsController::class, 'storeProspect']);
+                Route::patch('/marketing/prospects/{prospect}', [OperationsController::class, 'updateProspect']);
+                Route::post('/marketing/campaigns', [OperationsController::class, 'storeCampaign']);
+                Route::patch('/marketing/campaigns/{campaign}', [OperationsController::class, 'updateCampaign']);
+            });
 
-            Route::get('/management/overview', [OperationsController::class, 'managementOverview']);
-            Route::get('/management/growth', [OperationsController::class, 'managementGrowth']);
-            Route::get('/management/economy', [OperationsController::class, 'managementEconomy']);
-            Route::post('/management/decisions', [OperationsController::class, 'storeDecision']);
+            Route::middleware('role:management,admin')->group(function () {
+                Route::get('/management/overview', [OperationsController::class, 'managementOverview']);
+                Route::get('/management/growth', [OperationsController::class, 'managementGrowth']);
+                Route::get('/management/economy', [OperationsController::class, 'managementEconomy']);
+                Route::post('/management/decisions', [OperationsController::class, 'storeDecision']);
+            });
         });
     });
 });

@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Favorite;
+use App\Models\HomeBanner;
 use App\Models\Offer;
 use App\Models\Partner;
 use App\Models\PartnerBranch;
+use App\Models\PartnerStaff;
 use App\Models\Voucher;
 use App\Services\ClaimPolicyService;
+use App\Support\SafeUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,6 +33,26 @@ class CatalogController extends Controller
 
         return response()->json([
             'categories' => $categories,
+        ]);
+    }
+
+    public function banners(Request $request): JsonResponse
+    {
+        $query = HomeBanner::where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id');
+
+        $platform = $request->query('platform');
+        if ($platform === 'mobile') {
+            $query->where('show_on_mobile', true);
+        } elseif ($platform === 'member_mobile') {
+            $query->where('show_on_member_mobile', true);
+        } elseif ($platform === 'desktop') {
+            $query->where('show_on_desktop', true);
+        }
+
+        return response()->json([
+            'banners' => $query->get(),
         ]);
     }
 
@@ -110,10 +133,11 @@ class CatalogController extends Controller
         $hasSpecificCityFilter = $cityFilter !== '' && ! in_array($lowerCity, ['semua kota', 'semua tempat', 'semua'], true);
 
         if ($hasSpecificCityFilter) {
-            $query->whereHas('branches', function ($q) use ($lowerCity) {
-                $q->whereRaw('LOWER(city) LIKE ?', ["%{$lowerCity}%"])
-                    ->orWhereRaw('LOWER(COALESCE(district, "")) LIKE ?', ["%{$lowerCity}%"])
-                    ->orWhereRaw('LOWER(address) LIKE ?', ["%{$lowerCity}%"]);
+            $escapedCity = SafeUrl::escapeLike($lowerCity);
+            $query->whereHas('branches', function ($q) use ($escapedCity) {
+                $q->whereRaw("LOWER(city) LIKE ? ESCAPE '\\'", ["%{$escapedCity}%"])
+                    ->orWhereRaw("LOWER(COALESCE(district, '')) LIKE ? ESCAPE '\\'", ["%{$escapedCity}%"])
+                    ->orWhereRaw("LOWER(address) LIKE ? ESCAPE '\\'", ["%{$escapedCity}%"]);
             });
         }
 
@@ -126,11 +150,12 @@ class CatalogController extends Controller
         }
 
         if ($search = trim((string) $request->query('search', ''))) {
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('benefit_label', 'like', "%{$search}%")
-                    ->orWhere('subcategory', 'like', "%{$search}%")
-                    ->orWhereHas('partner', fn ($pq) => $pq->where('name', 'like', "%{$search}%"));
+            $escapedSearch = SafeUrl::escapeLike($search);
+            $query->where(function ($q) use ($escapedSearch) {
+                $q->where('title', 'like', "%{$escapedSearch}%")
+                    ->orWhere('benefit_label', 'like', "%{$escapedSearch}%")
+                    ->orWhere('subcategory', 'like', "%{$escapedSearch}%")
+                    ->orWhereHas('partner', fn ($pq) => $pq->where('name', 'like', "%{$escapedSearch}%"));
             });
         }
 
@@ -168,12 +193,16 @@ class CatalogController extends Controller
 
         $offer = Offer::with([
             'category:id,slug,name,accent_color,status',
-            'partner:id,name,slug,business_type,description,phone,rating,review_count,cover_url',
+            'partner:id,name,slug,owner_id,business_type,description,phone,rating,review_count,cover_url',
             'branches:id,partner_id,name,branch_code,address,city,district,distance_km,latitude,longitude,operating_hours,phone',
             'reviews' => fn ($q) => $q->with('user:id,name')->latest()->limit(5),
         ])
             ->where(is_numeric($slugOrId) ? 'id' : 'slug', $slugOrId)
             ->firstOrFail();
+
+        if ($offer->status !== 'active' && ! $this->canInspectPartnerResource($user, $offer->partner_id)) {
+            abort(404, 'Penawaran tidak ditemukan atau tidak sedang aktif.');
+        }
 
         $isFavorited = $user
             ? Favorite::where('user_id', $user->id)->where('offer_id', $offer->id)->exists()
@@ -228,10 +257,11 @@ class CatalogController extends Controller
         if ($city = trim((string) $request->query('city', ''))) {
             $lowerPartnerCity = mb_strtolower($city);
             if (! in_array($lowerPartnerCity, ['semua kota', 'semua tempat', 'semua'], true)) {
-                $query->whereHas('branches', function ($q) use ($lowerPartnerCity) {
-                    $q->whereRaw('LOWER(city) LIKE ?', ["%{$lowerPartnerCity}%"])
-                        ->orWhereRaw('LOWER(COALESCE(district, "")) LIKE ?', ["%{$lowerPartnerCity}%"])
-                        ->orWhereRaw('LOWER(address) LIKE ?', ["%{$lowerPartnerCity}%"]);
+                $escapedPartnerCity = SafeUrl::escapeLike($lowerPartnerCity);
+                $query->whereHas('branches', function ($q) use ($escapedPartnerCity) {
+                    $q->whereRaw("LOWER(city) LIKE ? ESCAPE '\\'", ["%{$escapedPartnerCity}%"])
+                        ->orWhereRaw("LOWER(COALESCE(district, '')) LIKE ? ESCAPE '\\'", ["%{$escapedPartnerCity}%"])
+                        ->orWhereRaw("LOWER(address) LIKE ? ESCAPE '\\'", ["%{$escapedPartnerCity}%"]);
                 });
             }
         }
@@ -243,6 +273,8 @@ class CatalogController extends Controller
 
     public function showPartner(string $slugOrId): JsonResponse
     {
+        $user = Auth::guard('sanctum')->user();
+
         $partner = Partner::with([
             'branches' => fn ($q) => $q->where('is_active', true),
             'offers' => fn ($q) => $q->where('status', 'active')->with(['category:id,slug,name,accent_color', 'branches:id,name,city,district,distance_km,operating_hours']),
@@ -251,9 +283,34 @@ class CatalogController extends Controller
             ->where(is_numeric($slugOrId) ? 'id' : 'slug', $slugOrId)
             ->firstOrFail();
 
+        if ($partner->status !== 'active' && ! $this->canInspectPartnerResource($user, $partner->id)) {
+            abort(404, 'Profil mitra tidak ditemukan atau belum aktif.');
+        }
+
         return response()->json([
             'partner' => $partner,
         ]);
+    }
+
+    private function canInspectPartnerResource(?\App\Models\User $user, int $partnerId): bool
+    {
+        if (! $user) {
+            return false;
+        }
+        if ($user->role === 'admin') {
+            return true;
+        }
+        if ($user->role === 'partner_owner') {
+            return Partner::where('id', $partnerId)->where('owner_id', $user->id)->exists();
+        }
+        if ($user->role === 'partner_staff') {
+            return PartnerStaff::where('user_id', $user->id)
+                ->where('partner_id', $partnerId)
+                ->where('is_active', true)
+                ->exists();
+        }
+
+        return false;
     }
 
     private function serializeOffer(Offer $offer, bool $isFavorited, ?float $userLat = null, ?float $userLng = null, ?string $cityNeedle = null): array

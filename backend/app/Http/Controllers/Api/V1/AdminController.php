@@ -7,6 +7,7 @@ use App\Models\AppFeedback;
 use App\Models\AppNotification;
 use App\Models\AuditLog;
 use App\Models\Category;
+use App\Models\HomeBanner;
 use App\Models\Offer;
 use App\Models\Partner;
 use App\Models\PartnerBranch;
@@ -14,6 +15,8 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\AuditLogger;
+use App\Support\SafeUpload;
+use App\Support\SafeUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -205,7 +208,7 @@ class AdminController extends Controller
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
             'description' => ['nullable', 'string', 'max:1000'],
             'status' => ['nullable', 'in:review,active,revision'],
-            'image_url' => ['nullable', 'string', 'max:500'],
+            'image_url' => ['nullable', 'string', 'max:500', SafeUrl::rule()],
         ]);
 
         $partner = Partner::with('branches')->findOrFail($validated['partner_id']);
@@ -602,12 +605,13 @@ class AdminController extends Controller
         }
 
         if ($q = trim((string) $request->query('q', ''))) {
-            $query->where(function ($sub) use ($q) {
-                $sub->where('name', 'like', "%{$q}%")
-                    ->orWhere('email', 'like', "%{$q}%")
-                    ->orWhere('phone', 'like', "%{$q}%")
-                    ->orWhere('member_number', 'like', "%{$q}%")
-                    ->orWhere('city', 'like', "%{$q}%");
+            $escapedQ = SafeUrl::escapeLike($q);
+            $query->where(function ($sub) use ($escapedQ) {
+                $sub->where('name', 'like', "%{$escapedQ}%")
+                    ->orWhere('email', 'like', "%{$escapedQ}%")
+                    ->orWhere('phone', 'like', "%{$escapedQ}%")
+                    ->orWhere('member_number', 'like', "%{$escapedQ}%")
+                    ->orWhere('city', 'like', "%{$escapedQ}%");
             });
         }
 
@@ -727,6 +731,10 @@ class AdminController extends Controller
             'account_status' => $validated['account_status'],
             'risk_note' => $validated['risk_note'] ?? null,
         ]);
+
+        if ($validated['account_status'] === 'suspended') {
+            $user->tokens()->delete();
+        }
 
         AuditLogger::log(
             $request->user()->id,
@@ -900,7 +908,7 @@ class AdminController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30', 'unique:users,phone'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8', 'max:128'],
             'role' => ['required', 'in:admin,marketing,management'],
             'city' => ['nullable', 'string', 'max:80'],
         ]);
@@ -1003,6 +1011,230 @@ class AdminController extends Controller
             'message' => 'Status masukan berhasil diperbarui.',
             'feedback' => $feedback->fresh(['user:id,name,role,email', 'reviewer:id,name']),
         ]);
+    }
+
+    public function banners(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $banners = HomeBanner::orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'banners' => $banners,
+        ]);
+    }
+
+    public function uploadBannerImage(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $url = $this->persistBannerImage($request, $request->file('image'));
+
+        return response()->json([
+            'message' => 'Gambar banner berhasil diunggah.',
+            'url' => $url,
+        ], 201);
+    }
+
+    public function storeBanner(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:160'],
+            'highlight_text' => ['nullable', 'string', 'max:100'],
+            'subtitle' => ['nullable', 'string', 'max:320'],
+            'badge_text' => ['nullable', 'string', 'max:40'],
+            'cta_label' => ['nullable', 'string', 'max:60'],
+            'link_url' => ['nullable', 'string', 'max:255', SafeUrl::rule()],
+            'display_mode' => ['nullable', 'in:template,image'],
+            'theme_color' => ['nullable', 'in:emerald,purple,amber,blue'],
+            'image_url' => ['nullable', 'string', 'max:500', SafeUrl::rule()],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'is_active' => ['nullable', 'boolean'],
+            'show_on_mobile' => ['nullable', 'boolean'],
+            'show_on_member_mobile' => ['nullable', 'boolean'],
+            'show_on_desktop' => ['nullable', 'boolean'],
+        ]);
+
+        $imageUrl = $validated['image_url'] ?? null;
+        if ($request->hasFile('image')) {
+            $imageUrl = $this->persistBannerImage($request, $request->file('image'));
+        }
+
+        $nextOrder = isset($validated['sort_order'])
+            ? (int) $validated['sort_order']
+            : ((int) HomeBanner::max('sort_order')) + 1;
+
+        $displayMode = $validated['display_mode'] ?? ($request->hasFile('image') ? 'image' : 'template');
+
+        $banner = HomeBanner::create([
+            'title' => $validated['title'],
+            'highlight_text' => $validated['highlight_text'] ?? null,
+            'subtitle' => $validated['subtitle'] ?? null,
+            'badge_text' => $validated['badge_text'] ?? null,
+            'cta_label' => $validated['cta_label'] ?? 'Lihat Penawaran',
+            'link_url' => $validated['link_url'] ?? '/categories',
+            'display_mode' => $displayMode,
+            'template_key' => null,
+            'theme_color' => $validated['theme_color'] ?? 'emerald',
+            'image_url' => $imageUrl,
+            'sort_order' => $nextOrder,
+            'is_active' => array_key_exists('is_active', $validated) ? (bool) $validated['is_active'] : true,
+            'show_on_mobile' => array_key_exists('show_on_mobile', $validated) ? (bool) $validated['show_on_mobile'] : true,
+            'show_on_member_mobile' => array_key_exists('show_on_member_mobile', $validated) ? (bool) $validated['show_on_member_mobile'] : true,
+            'show_on_desktop' => array_key_exists('show_on_desktop', $validated) ? (bool) $validated['show_on_desktop'] : true,
+        ]);
+
+        AuditLogger::log(
+            $request->user()->id,
+            'banner',
+            $banner->id,
+            'admin_create_banner',
+            null,
+            $banner->display_mode,
+            "Menambahkan banner beranda: {$banner->title}"
+        );
+
+        return response()->json([
+            'message' => 'Banner beranda baru berhasil ditambahkan.',
+            'banner' => $banner,
+        ], 201);
+    }
+
+    public function updateBanner(Request $request, HomeBanner $banner): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'max:160'],
+            'highlight_text' => ['nullable', 'string', 'max:100'],
+            'subtitle' => ['nullable', 'string', 'max:320'],
+            'badge_text' => ['nullable', 'string', 'max:40'],
+            'cta_label' => ['nullable', 'string', 'max:60'],
+            'link_url' => ['nullable', 'string', 'max:255', SafeUrl::rule()],
+            'display_mode' => ['nullable', 'in:template,image'],
+            'theme_color' => ['nullable', 'in:emerald,purple,amber,blue'],
+            'image_url' => ['nullable', 'string', 'max:500', SafeUrl::rule()],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'is_active' => ['nullable', 'boolean'],
+            'show_on_mobile' => ['nullable', 'boolean'],
+            'show_on_member_mobile' => ['nullable', 'boolean'],
+            'show_on_desktop' => ['nullable', 'boolean'],
+        ]);
+
+        $oldImageUrl = $banner->image_url;
+        $payload = collect($validated)->except(['image'])->all();
+
+        if ($request->hasFile('image')) {
+            $payload['image_url'] = $this->persistBannerImage($request, $request->file('image'));
+            // If uploading a replacement image and mode wasn't explicitly locked, keep chosen mode
+        }
+
+        $banner->update($payload);
+
+        if (
+            array_key_exists('image_url', $payload)
+            && $oldImageUrl
+            && $oldImageUrl !== $banner->image_url
+        ) {
+            $this->deleteLocalBannerFile($oldImageUrl);
+        }
+
+        AuditLogger::log(
+            $request->user()->id,
+            'banner',
+            $banner->id,
+            'admin_update_banner',
+            $oldImageUrl,
+            $banner->image_url,
+            "Memperbarui banner beranda: {$banner->title}"
+        );
+
+        return response()->json([
+            'message' => 'Banner beranda berhasil diperbarui.',
+            'banner' => $banner->fresh(),
+        ]);
+    }
+
+    public function reorderBanners(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'order' => ['required', 'array', 'min:1'],
+            'order.*' => ['integer', 'exists:home_banners,id'],
+        ]);
+
+        foreach ($validated['order'] as $index => $bannerId) {
+            HomeBanner::where('id', $bannerId)->update(['sort_order' => $index + 1]);
+        }
+
+        AuditLogger::log(
+            $request->user()->id,
+            'banner',
+            null,
+            'admin_reorder_banners',
+            null,
+            json_encode($validated['order']),
+            'Mengatur ulang urutan slide banner beranda'
+        );
+
+        return response()->json([
+            'message' => 'Urutan banner berhasil disimpan.',
+            'banners' => HomeBanner::orderBy('sort_order')->orderBy('id')->get(),
+        ]);
+    }
+
+    public function deleteBanner(Request $request, HomeBanner $banner): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $title = $banner->title;
+        $imageUrl = $banner->image_url;
+        $bannerId = $banner->id;
+
+        $banner->delete();
+
+        if ($imageUrl) {
+            $this->deleteLocalBannerFile($imageUrl);
+        }
+
+        AuditLogger::log(
+            $request->user()->id,
+            'banner',
+            $bannerId,
+            'admin_delete_banner',
+            $title,
+            null,
+            "Menghapus banner beranda: {$title}"
+        );
+
+        return response()->json([
+            'message' => 'Banner beranda berhasil dihapus.',
+        ]);
+    }
+
+    private function persistBannerImage(Request $request, \Illuminate\Http\UploadedFile $file): string
+    {
+        return SafeUpload::storeImage($request, $file, 'banners', 'banner-' . $request->user()->id, 'image');
+    }
+
+    private function deleteLocalBannerFile(string $url): void
+    {
+        $isShared = HomeBanner::where('image_url', $url)->exists();
+        if ($isShared) {
+            return;
+        }
+        SafeUpload::deleteIfLocal($url, 'banners');
     }
 
     private function ensureAdmin(User $user): void

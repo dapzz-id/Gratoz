@@ -1,0 +1,24 @@
+Options -Indexes -ExecCGI
+
+# Prevent server-side script execution inside uploaded media directories
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .cgi .pl .py .sh
+AddType text/plain .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .html .htm .svg .xml
+
+<FilesMatch "\.(php|phtml|php[0-9]|phar|pl|py|cgi|sh|htaccess|htpasswd|ini|env)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'none'; sandbox"
+</IfModule>

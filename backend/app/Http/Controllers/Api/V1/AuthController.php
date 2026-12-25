@@ -7,12 +7,14 @@ use App\Models\AppNotification;
 use App\Models\OtpCode;
 use App\Models\Partner;
 use App\Models\PartnerBranch;
+use App\Models\PartnerStaff;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\SafeUpload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -26,9 +28,22 @@ class AuthController extends Controller
             'city' => ['nullable', 'string', 'max:80'],
         ]);
 
-        $identifier = trim($validated['identifier']);
+        $identifier = strtolower(trim($validated['identifier']));
         $channel = str_contains($identifier, '@') ? 'email' : 'phone';
+
+        if ($channel === 'email' && ! filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+            throw ValidationException::withMessages([
+                'identifier' => ['Format alamat email tidak valid.'],
+            ]);
+        }
+        if ($channel === 'phone' && ! preg_match('/^\+?[0-9\-\s]{8,20}$/', $identifier)) {
+            throw ValidationException::withMessages([
+                'identifier' => ['Format nomor HP tidak valid (8–20 digit).'],
+            ]);
+        }
+
         $code = (string) random_int(100000, 999999);
+        $hashedCode = $this->hashOtpCode($code);
 
         OtpCode::where('identifier', $identifier)
             ->whereNull('consumed_at')
@@ -37,18 +52,26 @@ class AuthController extends Controller
         OtpCode::create([
             'identifier' => $identifier,
             'channel' => $channel,
-            'code' => $code,
+            'code' => $hashedCode,
             'expires_at' => now()->addMinutes(10),
         ]);
 
-        return response()->json([
+        // Reset failed OTP verification counter when issuing a fresh OTP
+        RateLimiter::clear($this->otpAttemptKey($identifier));
+
+        $payload = [
             'message' => 'Kode OTP berhasil dikirim. Tidak memerlukan unggah KTP.',
             'channel' => $channel,
             'identifier' => $identifier,
             'expires_in_seconds' => 600,
-            // Provided in local/demo mode so OTP flow can be tested interactively without external SMS gateway
-            'demo_otp' => $code,
-        ]);
+        ];
+
+        // Expose OTP only during local debug or automated tests — never in production/staging
+        if (app()->environment('testing') || (app()->environment('local') && (bool) config('app.debug'))) {
+            $payload['demo_otp'] = $code;
+        }
+
+        return response()->json($payload);
     }
 
     public function verifyOtp(Request $request): JsonResponse
@@ -60,25 +83,46 @@ class AuthController extends Controller
             'city' => ['nullable', 'string', 'max:80'],
         ]);
 
-        $identifier = trim($validated['identifier']);
+        $identifier = strtolower(trim($validated['identifier']));
+        $attemptKey = $this->otpAttemptKey($identifier);
+
+        if (RateLimiter::tooManyAttempts($attemptKey, 5)) {
+            OtpCode::where('identifier', $identifier)->whereNull('consumed_at')->delete();
+            $seconds = RateLimiter::availableIn($attemptKey);
+
+            return response()->json([
+                'message' => "Terlalu banyak percobaan OTP salah. Minta kode baru dalam {$seconds} detik.",
+            ], 429);
+        }
 
         $otp = OtpCode::where('identifier', $identifier)
-            ->where('code', $validated['code'])
             ->whereNull('consumed_at')
             ->where('expires_at', '>', now())
-            ->latest()
+            ->latest('id')
             ->first();
 
-        if (! $otp) {
+        $expectedHash = $this->hashOtpCode($validated['code']);
+        $matches = $otp && hash_equals((string) $otp->code, $expectedHash);
+
+        if (! $matches) {
+            RateLimiter::hit($attemptKey, 600);
             throw ValidationException::withMessages([
                 'code' => ['Kode OTP tidak valid atau sudah kedaluwarsa.'],
             ]);
         }
 
+        RateLimiter::clear($attemptKey);
         $otp->update(['consumed_at' => now()]);
 
         $isEmail = str_contains($identifier, '@');
         $user = User::where($isEmail ? 'email' : 'phone', $identifier)->first();
+
+        if ($user && in_array($user->role, ['admin', 'management', 'marketing', 'partner_owner', 'partner_staff'], true)) {
+            AuditLogger::log($user->id, 'user', $user->id, 'otp_blocked_privileged_role', null, $user->role, 'Login OTP diblokir untuk akun operasional/mitra');
+            throw ValidationException::withMessages([
+                'identifier' => ['Akun operasional/mitra wajib masuk menggunakan email dan kata sandi.'],
+            ]);
+        }
 
         if (! $user) {
             $user = User::create([
@@ -139,6 +183,15 @@ class AuthController extends Controller
             ]);
         }
 
+        if ($user->role === 'partner_staff') {
+            $activeStaff = PartnerStaff::where('user_id', $user->id)->where('is_active', true)->exists();
+            if (! $activeStaff) {
+                throw ValidationException::withMessages([
+                    'identifier' => ['Akses akun petugas/kasir Anda sedang dinonaktifkan oleh pemilik mitra.'],
+                ]);
+            }
+        }
+
         $token = $user->createToken('gratoz-spa')->plainTextToken;
 
         return response()->json([
@@ -154,7 +207,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30', 'unique:users,phone'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8', 'max:128'],
             'city' => ['nullable', 'string', 'max:80'],
             'account_type' => ['nullable', 'in:member,partner'],
             'business_name' => ['required_if:account_type,partner', 'nullable', 'string', 'max:150'],
@@ -261,29 +314,27 @@ class AuthController extends Controller
         ]);
 
         $user = $request->user();
-        $file = $request->file('avatar');
-        $dir = public_path('uploads/avatars');
-        File::ensureDirectoryExists($dir);
+        $oldUrl = $user->avatar_url;
+        $publicUrl = SafeUpload::storeImage($request, $request->file('avatar'), 'avatars', 'avatar-' . $user->id, 'avatar');
 
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
-        $filename = 'avatar-' . $user->id . '-' . time() . '-' . Str::lower(Str::random(6)) . '.' . $ext;
-        $file->move($dir, $filename);
-
-        if ($user->avatar_url && str_contains($user->avatar_url, '/uploads/avatars/')) {
-            $oldName = basename(parse_url($user->avatar_url, PHP_URL_PATH) ?: '');
-            if ($oldName && File::exists($dir . DIRECTORY_SEPARATOR . $oldName)) {
-                File::delete($dir . DIRECTORY_SEPARATOR . $oldName);
-            }
-        }
-
-        $publicUrl = $request->getSchemeAndHttpHost() . '/uploads/avatars/' . $filename;
         $user->update(['avatar_url' => $publicUrl]);
+        SafeUpload::deleteIfLocal($oldUrl, 'avatars');
 
         return response()->json([
             'message' => 'Foto profil berhasil diperbarui.',
             'avatar_url' => $publicUrl,
             'user' => $this->formatUser($user->fresh()),
         ]);
+    }
+
+    private function hashOtpCode(string $code): string
+    {
+        return hash_hmac('sha256', $code, (string) config('app.key'));
+    }
+
+    private function otpAttemptKey(string $identifier): string
+    {
+        return 'gratoz-otp-attempts:' . hash('sha256', $identifier);
     }
 
     public function logout(Request $request): JsonResponse

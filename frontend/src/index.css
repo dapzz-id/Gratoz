@@ -96,11 +96,94 @@
 @keyframes gratoz-toast-in {
   0% {
     opacity: 0;
-    transform: translateY(-10px) scale(0.95);
+    transform: translateY(-22px) scale(0.9);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.015);
+  }
+  82% {
+    transform: translateY(-1px) scale(0.995);
   }
   100% {
     opacity: 1;
-    transform: none;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gratoz-toast-out {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.93);
+  }
+}
+
+@keyframes gratoz-toast-icon-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) rotate(-18deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.14) rotate(5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes gratoz-toast-error-shake {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.08) translateX(-3px);
+  }
+  55% {
+    transform: scale(1.04) translateX(3px);
+  }
+  75% {
+    transform: scale(1) translateX(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateX(0);
+  }
+}
+
+@keyframes gratoz-toast-ring {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.62);
+  }
+}
+
+@keyframes gratoz-toast-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+@keyframes gratoz-toast-progress {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
   }
 }
 
@@ -236,7 +319,36 @@
 }
 
 .gratoz-toast {
-  animation: gratoz-toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: gratoz-toast-in 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.gratoz-toast-out {
+  animation: gratoz-toast-out 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.gratoz-toast-icon-pop {
+  animation: gratoz-toast-icon-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+}
+
+.gratoz-toast-error-shake {
+  animation: gratoz-toast-error-shake 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.gratoz-toast-ring {
+  animation: gratoz-toast-ring 900ms cubic-bezier(0.16, 1, 0.3, 1) 90ms forwards;
+}
+
+.gratoz-toast-shimmer {
+  animation: gratoz-toast-shimmer 950ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.gratoz-toast-progress {
+  transform-origin: left center;
+  animation-name: gratoz-toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
 }
 
 .gratoz-heart-pop {
@@ -298,6 +410,12 @@
   .gratoz-backdrop,
   .gratoz-dropdown,
   .gratoz-toast,
+  .gratoz-toast-out,
+  .gratoz-toast-icon-pop,
+  .gratoz-toast-error-shake,
+  .gratoz-toast-ring,
+  .gratoz-toast-shimmer,
+  .gratoz-toast-progress,
   .gratoz-heart-pop,
   .gratoz-nav-pop,
   .gratoz-nav-orb-rise,

@@ -351,6 +351,27 @@ export interface AdminOverviewResponse {
   operational_status?: AdminOperationalStatusItem[];
 }
 
+export interface HomeBanner {
+  id: number;
+  title: string;
+  highlight_text: string | null;
+  subtitle: string | null;
+  badge_text: string | null;
+  cta_label: string | null;
+  link_url: string | null;
+  display_mode: 'template' | 'image';
+  template_key: 'main' | 'member_main' | 'food' | 'fun' | null;
+  theme_color: 'emerald' | 'purple' | 'amber' | 'blue';
+  image_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  show_on_mobile: boolean;
+  show_on_member_mobile: boolean;
+  show_on_desktop: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface AppFeedback {
   id: number;
   user_id: number | null;

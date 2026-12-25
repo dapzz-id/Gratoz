@@ -13,10 +13,11 @@ use App\Models\PartnerStaff;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\AuditLogger;
+use App\Support\SafeUpload;
+use App\Support\SafeUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -162,7 +163,7 @@ class BusinessController extends Controller
             'optional_upsell_note' => ['nullable', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:2000'],
             'terms' => ['nullable', 'array'],
-            'image_url' => ['nullable', 'string', 'max:500'],
+            'image_url' => ['nullable', 'string', 'max:500', SafeUrl::rule()],
             'quota_total' => ['required', 'integer', 'min:1', 'max:10000'],
             'quota_new_customer' => ['nullable', 'integer', 'min:0'],
             'quota_returning_customer' => ['nullable', 'integer', 'min:0'],
@@ -265,6 +266,13 @@ class BusinessController extends Controller
         $branchIds = $validated['branch_ids'] ?? [];
         if (empty($branchIds)) {
             $branchIds = PartnerBranch::where('partner_id', $validated['partner_id'])->pluck('id')->all();
+        } else {
+            $validCount = PartnerBranch::where('partner_id', (int) $validated['partner_id'])
+                ->whereIn('id', $branchIds)
+                ->count();
+            if ($validCount !== count(array_unique(array_map('intval', $branchIds)))) {
+                abort(403, 'Satu atau lebih cabang tidak termasuk dalam mitra usaha Anda.');
+            }
         }
         $offer->branches()->sync($branchIds);
 
@@ -357,6 +365,15 @@ class BusinessController extends Controller
         $branchIds = $validated['branch_ids'] ?? null;
         unset($validated['branch_ids']);
 
+        if (is_array($branchIds)) {
+            $validCount = PartnerBranch::where('partner_id', $offer->partner_id)
+                ->whereIn('id', $branchIds)
+                ->count();
+            if ($validCount !== count(array_unique(array_map('intval', $branchIds)))) {
+                abort(403, 'Satu atau lebih cabang tidak termasuk dalam mitra usaha Anda.');
+            }
+        }
+
         $offer->update($validated);
 
         if (is_array($branchIds)) {
@@ -442,7 +459,7 @@ class BusinessController extends Controller
             abort(403, 'Voucher ini ditujukan untuk cabang lain, bukan cabang tempat Anda bertugas.');
         }
 
-        $isQrTokenLookup = $voucher->qr_token === $code;
+        $isQrTokenLookup = hash_equals((string) $voucher->qr_token, $code);
         $qrExpired = $isQrTokenLookup && $voucher->qr_expires_at && $voucher->qr_expires_at->isPast();
 
         return response()->json([
@@ -495,6 +512,8 @@ class BusinessController extends Controller
             $upsell = (int) ($validated['voluntary_upsell_amount'] ?? 0);
             $locked->update([
                 'status' => 'used',
+                'qr_token' => 'USED-' . Str::upper(Str::random(20)),
+                'qr_expires_at' => now()->subSecond(),
                 'verified_at' => now(),
                 'verified_by_user_id' => $request->user()->id,
                 'voluntary_upsell_amount' => $upsell,
@@ -531,7 +550,10 @@ class BusinessController extends Controller
 
     public function reservationDecision(Request $request, Voucher $voucher): JsonResponse
     {
-        [$partners, $scopedBranchId] = $this->resolveScope($request->user());
+        [$partners, $scopedBranchId, $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_verify_vouchers) {
+            abort(403, 'Petugas cabang tidak memiliki kewenangan memproses reservasi.');
+        }
         if (! $partners->pluck('id')->contains($voucher->partner_id)) {
             abort(403, 'Reservasi bukan milik mitra Anda.');
         }
@@ -634,6 +656,15 @@ class BusinessController extends Controller
             abort(403);
         }
 
+        if (! empty($validated['branch_id'])) {
+            $branchValid = PartnerBranch::where('id', (int) $validated['branch_id'])
+                ->where('partner_id', (int) $validated['partner_id'])
+                ->exists();
+            if (! $branchValid) {
+                abort(403, 'Cabang yang dipilih bukan milik mitra usaha tersebut.');
+            }
+        }
+
         $branch = PartnerBranch::create([
             'partner_id' => $validated['partner_id'],
             'name' => $validated['name'],
@@ -706,7 +737,7 @@ class BusinessController extends Controller
             'branch_id' => ['nullable', 'integer', 'exists:partner_branches,id'],
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8', 'max:128'],
             'role_label' => ['nullable', 'string', 'max:60'],
             'can_manage_offers' => ['boolean'],
             'can_verify_vouchers' => ['boolean'],
@@ -714,6 +745,15 @@ class BusinessController extends Controller
 
         if (! $partners->pluck('id')->contains((int) $validated['partner_id'])) {
             abort(403);
+        }
+
+        if (! empty($validated['branch_id'])) {
+            $branchValid = PartnerBranch::where('id', (int) $validated['branch_id'])
+                ->where('partner_id', (int) $validated['partner_id'])
+                ->exists();
+            if (! $branchValid) {
+                abort(403, 'Cabang yang dipilih bukan milik mitra usaha tersebut.');
+            }
         }
 
         $staffUser = User::create([
@@ -760,7 +800,20 @@ class BusinessController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
+        if (! empty($validated['branch_id'])) {
+            $branchValid = PartnerBranch::where('id', (int) $validated['branch_id'])
+                ->where('partner_id', (int) $staff->partner_id)
+                ->exists();
+            if (! $branchValid) {
+                abort(403, 'Cabang yang dipilih bukan milik mitra usaha tersebut.');
+            }
+        }
+
         $staff->update($validated);
+
+        if (array_key_exists('is_active', $validated) && ! $validated['is_active']) {
+            $staff->user?->tokens()->delete();
+        }
 
         return response()->json([
             'message' => array_key_exists('is_active', $validated) && count($validated) === 1
@@ -791,23 +844,10 @@ class BusinessController extends Controller
             abort(403, 'Anda tidak mengelola mitra usaha tersebut.');
         }
 
-        $file = $request->file('photo');
-        $dir = public_path('uploads/partners');
-        File::ensureDirectoryExists($dir);
-
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
-        $filename = 'partner-' . $partner->id . '-' . time() . '-' . Str::lower(Str::random(6)) . '.' . $ext;
-        $file->move($dir, $filename);
-
-        if ($partner->logo_url && str_contains($partner->logo_url, '/uploads/partners/')) {
-            $oldName = basename(parse_url($partner->logo_url, PHP_URL_PATH) ?: '');
-            if ($oldName && File::exists($dir . DIRECTORY_SEPARATOR . $oldName)) {
-                File::delete($dir . DIRECTORY_SEPARATOR . $oldName);
-            }
-        }
-
-        $publicUrl = $request->getSchemeAndHttpHost() . '/uploads/partners/' . $filename;
+        $oldLogoUrl = $partner->logo_url;
+        $publicUrl = SafeUpload::storeImage($request, $request->file('photo'), 'partners', 'partner-' . $partner->id, 'photo');
         $partner->update(['logo_url' => $publicUrl]);
+        SafeUpload::deleteIfLocal($oldLogoUrl, 'partners');
 
         if ($request->boolean('sync_user_avatar') || empty($request->user()->avatar_url)) {
             $request->user()->update(['avatar_url' => $publicUrl]);
@@ -831,15 +871,7 @@ class BusinessController extends Controller
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $file = $request->file('photo');
-        $dir = public_path('uploads/offers');
-        File::ensureDirectoryExists($dir);
-
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
-        $filename = 'offer-' . $request->user()->id . '-' . time() . '-' . Str::lower(Str::random(6)) . '.' . $ext;
-        $file->move($dir, $filename);
-
-        $publicUrl = $request->getSchemeAndHttpHost() . '/uploads/offers/' . $filename;
+        $publicUrl = SafeUpload::storeImage($request, $request->file('photo'), 'offers', 'offer-' . $request->user()->id, 'photo');
 
         return response()->json([
             'message' => 'Foto penawaran berhasil diunggah.',
@@ -912,12 +944,8 @@ class BusinessController extends Controller
         ];
 
         if ($request->boolean('clear_custom_logo')) {
-            if ($partner->qr_logo_url && str_contains($partner->qr_logo_url, '/uploads/qr-logos/')) {
-                $dir = public_path('uploads/qr-logos');
-                $oldName = basename(parse_url($partner->qr_logo_url, PHP_URL_PATH) ?: '');
-                if ($oldName && File::exists($dir . DIRECTORY_SEPARATOR . $oldName)) {
-                    File::delete($dir . DIRECTORY_SEPARATOR . $oldName);
-                }
+            if ($partner->qr_logo_url) {
+                SafeUpload::deleteIfLocal($partner->qr_logo_url, 'qr-logos');
             }
             $updates['qr_logo_url'] = null;
             if ($updates['qr_logo_mode'] === 'custom') {
@@ -952,26 +980,13 @@ class BusinessController extends Controller
             abort(403, 'Hanya pemilik resmi mitra ini yang dapat mengunggah logo QR.');
         }
 
-        $file = $request->file('photo');
-        $dir = public_path('uploads/qr-logos');
-        File::ensureDirectoryExists($dir);
-
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
-        $filename = 'qr-logo-' . $partner->id . '-' . time() . '-' . Str::lower(Str::random(6)) . '.' . $ext;
-        $file->move($dir, $filename);
-
-        if ($partner->qr_logo_url && str_contains($partner->qr_logo_url, '/uploads/qr-logos/')) {
-            $oldName = basename(parse_url($partner->qr_logo_url, PHP_URL_PATH) ?: '');
-            if ($oldName && File::exists($dir . DIRECTORY_SEPARATOR . $oldName)) {
-                File::delete($dir . DIRECTORY_SEPARATOR . $oldName);
-            }
-        }
-
-        $publicUrl = $request->getSchemeAndHttpHost() . '/uploads/qr-logos/' . $filename;
+        $oldQrLogoUrl = $partner->qr_logo_url;
+        $publicUrl = SafeUpload::storeImage($request, $request->file('photo'), 'qr-logos', 'qr-logo-' . $partner->id, 'photo');
         $partner->update([
             'qr_logo_url' => $publicUrl,
             'qr_logo_mode' => 'custom',
         ]);
+        SafeUpload::deleteIfLocal($oldQrLogoUrl, 'qr-logos');
 
         return response()->json([
             'message' => 'Logo tengah QR berhasil diperbarui.',
@@ -1012,7 +1027,7 @@ class BusinessController extends Controller
             'price' => ['required', 'integer', 'min:0', 'max:100000000'],
             'is_free' => ['boolean'],
             'badge_text' => ['nullable', 'string', 'max:40'],
-            'image_url' => ['nullable', 'string', 'max:500'],
+            'image_url' => ['nullable', 'string', 'max:500', SafeUrl::rule()],
             'is_available' => ['boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
@@ -1058,7 +1073,7 @@ class BusinessController extends Controller
             'price' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000000'],
             'is_free' => ['sometimes', 'boolean'],
             'badge_text' => ['nullable', 'string', 'max:40'],
-            'image_url' => ['nullable', 'string', 'max:500'],
+            'image_url' => ['nullable', 'string', 'max:500', SafeUrl::rule()],
             'is_available' => ['sometimes', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
@@ -1101,15 +1116,7 @@ class BusinessController extends Controller
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $file = $request->file('photo');
-        $dir = public_path('uploads/menu-items');
-        File::ensureDirectoryExists($dir);
-
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
-        $filename = 'menu-' . $request->user()->id . '-' . time() . '-' . Str::lower(Str::random(6)) . '.' . $ext;
-        $file->move($dir, $filename);
-
-        $publicUrl = $request->getSchemeAndHttpHost() . '/uploads/menu-items/' . $filename;
+        $publicUrl = SafeUpload::storeImage($request, $request->file('photo'), 'menu-items', 'menu-' . $request->user()->id, 'photo');
 
         return response()->json([
             'message' => 'Foto menu berhasil diunggah.',
