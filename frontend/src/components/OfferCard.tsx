@@ -1,4 +1,4 @@
-import { Heart, MapPin, Star, Clock } from 'lucide-react';
+import { Calendar, Clock, Heart, MapPin, Star, Ticket } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { FoodGlyph, FunTicketsGlyph } from './CategoryIcon';
 import type { Offer } from '../types/gratoz';
@@ -6,8 +6,18 @@ import { formatDateId, getOfferFallbackSvg } from '../utils/format';
 
 interface OfferCardProps {
   offer: Offer;
-  layout?: 'grid' | 'row';
+  layout?: 'grid' | 'row' | 'carousel' | 'food_list' | 'member_card';
   onToggleFavorite?: (offerId: number) => void;
+}
+
+function formatBadgeTitle(text: string): string {
+  const upper = text.trim().toUpperCase();
+  if (upper === 'GRATIS') return 'Gratis';
+  if (upper === 'BONUS') return 'Bonus';
+  if (upper === 'DISKON') return 'Diskon';
+  if (upper === 'PAKET') return 'Paket';
+  if (upper === 'UPGRADE') return 'Upgrade';
+  return text;
 }
 
 export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCardProps) {
@@ -19,6 +29,338 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
   const badgeClasses = isBonus
     ? 'bg-amber-500 text-white'
     : 'bg-[#0B7A4B] text-white';
+
+  if (layout === 'member_card') {
+    const shortPartnerLabel = (offer.partner?.name || 'GRATOZ')
+      .split(/\s+/)
+      .slice(0, 2)
+      .join(' ');
+    const pct =
+      offer.quota_total > 0
+        ? Math.min(100, Math.max(0, Math.round((offer.quota_remaining / offer.quota_total) * 100)))
+        : 0;
+    const areaText = branch
+      ? `${branch.district || branch.city} • ${branch.distance_km} km`
+      : offer.partner?.name;
+
+    return (
+      <div className="gratoz-press bg-white rounded-2xl border border-slate-200/85 shadow-xs hover:shadow-md transition overflow-hidden flex flex-col min-w-0 group">
+        <Link to={`/offers/${offer.slug}`} className="relative h-[96px] bg-slate-100 overflow-hidden block">
+          <img
+            src={offer.image_url || getOfferFallbackSvg(offer.category?.slug, offer.title)}
+            alt={offer.title}
+            onError={(e) => {
+              e.currentTarget.src = getOfferFallbackSvg(offer.category?.slug, offer.title);
+            }}
+            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/15 pointer-events-none" />
+
+          <span
+            className={`absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md text-[8.5px] font-extrabold tracking-wide uppercase shadow-xs ${
+              isFun ? 'bg-violet-600 text-white' : 'bg-[#0B7A4B] text-white'
+            }`}
+          >
+            {offer.category?.name || (isFun ? 'FUN' : 'FOOD')}
+          </span>
+
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onToggleFavorite(offer.id);
+              }}
+              aria-label="Simpan ke favorit"
+              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/30 hover:bg-black/45 backdrop-blur-[2px] flex items-center justify-center cursor-pointer"
+            >
+              <Heart
+                className={`w-3.5 h-3.5 transition-transform ${
+                  offer.is_favorited
+                    ? 'gratoz-heart-pop fill-rose-500 text-rose-500'
+                    : 'text-white'
+                }`}
+              />
+            </button>
+          )}
+
+          {/* Bottom-left floating partner emblem */}
+          <div className="absolute bottom-1.5 left-1.5 w-9 h-9 rounded-xl bg-white shadow-md border border-slate-100 flex items-center justify-center p-1 overflow-hidden">
+            {offer.partner?.logo_url ? (
+              <img
+                src={offer.partner.logo_url}
+                alt={offer.partner.name}
+                className="w-full h-full object-contain rounded-lg"
+              />
+            ) : (
+              <span
+                className={`text-[7px] leading-[1.05] font-black text-center line-clamp-2 ${
+                  isFun ? 'text-violet-700' : 'text-[#8B4513]'
+                }`}
+              >
+                {shortPartnerLabel}
+              </span>
+            )}
+          </div>
+        </Link>
+
+        <div className="p-2 flex-1 flex flex-col gap-1.5 min-w-0">
+          <div className="flex items-start justify-between gap-1.5 min-w-0">
+            <Link to={`/offers/${offer.slug}`} className="min-w-0 flex-1 space-y-0.5">
+              <h3 className="font-extrabold text-slate-900 text-[11px] leading-tight group-hover:text-[#0B7A4B] truncate">
+                {offer.title}
+              </h3>
+              <p className="flex items-center gap-0.5 text-[8.5px] text-slate-600 min-w-0">
+                <MapPin className="w-2.5 h-2.5 text-[#0B7A4B] shrink-0" />
+                <span className="truncate">{areaText}</span>
+              </p>
+              <p className="flex items-center gap-0.5 text-[8.5px] text-slate-500 min-w-0">
+                <Calendar className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                <span className="truncate">s.d. {formatDateId(offer.ends_at)}</span>
+              </p>
+            </Link>
+
+            <Link
+              to={`/offers/${offer.slug}`}
+              className={`shrink-0 px-1.5 py-1.5 rounded-lg text-[8.5px] font-extrabold leading-none text-white flex flex-col items-center justify-center gap-0.5 shadow-2xs transition ${
+                isFun
+                  ? 'bg-violet-600 hover:bg-violet-700'
+                  : 'bg-[#044B2F] hover:bg-[#0B7A4B]'
+              }`}
+            >
+              <Ticket className="w-3 h-3" />
+              <span className="text-center leading-[1.05]">
+                Ambil
+                <br />
+                Voucher
+              </span>
+            </Link>
+          </div>
+
+          {/* Quota Progress Bar */}
+          <div className="mt-auto pt-1 border-t border-slate-100 space-y-1">
+            <div className="flex items-center justify-between text-[8.5px] font-bold">
+              <span className="text-slate-600 truncate">
+                Sisa Kuota:{' '}
+                <span className="text-[#0B7A4B] font-extrabold">{offer.quota_remaining}</span>
+              </span>
+              <span className="text-[#0B7A4B] font-extrabold shrink-0">{pct}%</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#0B7A4B] to-[#22C55E] transition-all duration-300"
+                style={{ width: `${Math.max(pct > 0 ? 6 : 0, pct)}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (layout === 'food_list') {
+    const locationText = branch
+      ? `${offer.partner?.name} - ${branch.district || branch.city}`
+      : offer.partner?.name;
+    const isDrink =
+      /minum|kopi|teh|kafe|matcha|jus/i.test(offer.subcategory || '') ||
+      /kopi|teh|matcha|jus|es /i.test(offer.title || '');
+
+    return (
+      <div className="gratoz-press bg-white rounded-2xl border border-slate-200/85 shadow-xs hover:shadow-md hover:border-emerald-200 transition overflow-hidden flex items-stretch group">
+        {/* Full-height left photo */}
+        <Link
+          to={`/offers/${offer.slug}`}
+          className="relative w-[132px] shrink-0 bg-slate-100 overflow-hidden block"
+        >
+          <img
+            src={offer.image_url || getOfferFallbackSvg(offer.category?.slug, offer.title)}
+            alt={offer.title}
+            onError={(e) => {
+              e.currentTarget.src = getOfferFallbackSvg(offer.category?.slug, offer.title);
+            }}
+            className="w-full h-full min-h-[108px] object-cover group-hover:scale-105 transition duration-300"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-black/15 pointer-events-none" />
+
+          {/* Top-left Gratis / Bonus badge */}
+          <span
+            className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-extrabold shadow-xs ${
+              isBonus ? 'bg-amber-500 text-white' : 'bg-[#0B7A4B] text-white'
+            }`}
+          >
+            {formatBadgeTitle(offer.badge_text)}
+          </span>
+
+          {/* Top-right heart button */}
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onToggleFavorite(offer.id);
+              }}
+              aria-label="Simpan ke favorit"
+              className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/25 hover:bg-black/40 backdrop-blur-[2px] flex items-center justify-center cursor-pointer"
+            >
+              <Heart
+                className={`w-3.5 h-3.5 transition-transform ${
+                  offer.is_favorited
+                    ? 'gratoz-heart-pop fill-rose-500 text-rose-500'
+                    : 'text-white'
+                }`}
+              />
+            </button>
+          )}
+        </Link>
+
+        {/* Right details matching Reference FOOD UI */}
+        <Link
+          to={`/offers/${offer.slug}`}
+          className="flex-1 min-w-0 p-2.5 flex flex-col justify-between gap-1.5"
+        >
+          <div className="space-y-0.5 min-w-0">
+            <h3 className="font-extrabold text-slate-900 text-[13px] leading-snug group-hover:text-[#0B7A4B] truncate">
+              {offer.title}
+            </h3>
+            <p className="flex items-center gap-1 text-[10.5px] text-slate-600 min-w-0">
+              <MapPin className="w-3 h-3 text-[#0B7A4B] shrink-0" />
+              <span className="truncate">{locationText}</span>
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[9.5px] pt-0.5 border-t border-slate-100">
+            <span className="inline-flex items-center gap-1 text-slate-600 font-medium min-w-0">
+              <FoodGlyph className={`w-3 h-3 shrink-0 ${isDrink ? 'text-teal-600' : 'text-[#0B7A4B]'}`} />
+              <span className="truncate">{offer.quota_total} kuota</span>
+            </span>
+            <span className="inline-flex items-center gap-1 font-bold text-[#0B7A4B] min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#F5B700] ring-1 ring-amber-300 shrink-0" />
+              <span className="truncate">Tersisa {offer.quota_remaining}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-slate-500 min-w-0">
+              <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+              <span className="truncate">s.d. {formatDateId(offer.ends_at)}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-slate-500 min-w-0">
+              <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+              <span className="truncate">{offer.time_window_label || '10:00 - 21:00'}</span>
+            </span>
+          </div>
+        </Link>
+      </div>
+    );
+  }
+
+  if (layout === 'carousel') {
+    const shortPartnerLabel = (offer.partner?.name || 'GRATOZ')
+      .split(/\s+/)
+      .slice(0, 2)
+      .join(' ');
+    const locationText = branch
+      ? `${offer.partner?.name} - ${branch.district || branch.city}`
+      : offer.partner?.name;
+
+    return (
+      <div className="gratoz-press w-[170px] shrink-0 snap-start bg-white rounded-2xl border border-slate-200/85 shadow-xs hover:shadow-md hover:border-emerald-200 transition overflow-hidden flex flex-col group">
+        <Link to={`/offers/${offer.slug}`} className="relative h-[104px] bg-slate-100 overflow-hidden block">
+          <img
+            src={offer.image_url || getOfferFallbackSvg(offer.category?.slug, offer.title)}
+            alt={offer.title}
+            onError={(e) => {
+              e.currentTarget.src = getOfferFallbackSvg(offer.category?.slug, offer.title);
+            }}
+            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15 pointer-events-none" />
+
+          {/* Top-left category tag */}
+          <span
+            className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-[9px] font-extrabold tracking-wide uppercase shadow-xs ${
+              isFun ? 'bg-violet-600 text-white' : 'bg-[#0B7A4B] text-white'
+            }`}
+          >
+            {offer.category?.name || (isFun ? 'FUN' : 'FOOD')}
+          </span>
+
+          {/* Top-right favorite heart */}
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onToggleFavorite(offer.id);
+              }}
+              aria-label="Simpan ke favorit"
+              className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/25 hover:bg-black/40 backdrop-blur-[2px] flex items-center justify-center cursor-pointer"
+            >
+              <Heart
+                className={`w-3.5 h-3.5 transition-transform ${
+                  offer.is_favorited
+                    ? 'gratoz-heart-pop fill-rose-500 text-rose-500'
+                    : 'text-white'
+                }`}
+              />
+            </button>
+          )}
+
+          {/* Bottom-left floating white partner emblem matching Image 1 */}
+          <div className="absolute bottom-2 left-2 w-10 h-10 rounded-xl bg-white shadow-md border border-slate-100 flex items-center justify-center p-1 overflow-hidden">
+            {offer.partner?.logo_url ? (
+              <img
+                src={offer.partner.logo_url}
+                alt={offer.partner.name}
+                className="w-full h-full object-contain rounded-lg"
+              />
+            ) : (
+              <span
+                className={`text-[7.5px] leading-[1.05] font-black text-center line-clamp-2 ${
+                  isFun ? 'text-violet-700' : 'text-[#8B4513]'
+                }`}
+              >
+                {shortPartnerLabel}
+              </span>
+            )}
+          </div>
+
+          {/* Bottom-right green Gratis pill matching Image 1 */}
+          <span
+            className={`absolute bottom-2 right-2 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold shadow-md ring-1 ring-white/40 ${
+              isBonus
+                ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-white'
+                : 'bg-gradient-to-b from-[#18AA67] to-[#0B7A4B] text-white'
+            }`}
+          >
+            {formatBadgeTitle(offer.badge_text)}
+          </span>
+        </Link>
+
+        <Link to={`/offers/${offer.slug}`} className="p-2.5 flex-1 flex flex-col gap-1 min-w-0">
+          <h3 className="font-extrabold text-slate-900 text-[12px] leading-tight group-hover:text-[#0B7A4B] truncate">
+            {offer.title}
+          </h3>
+          <p className="flex items-center gap-1 text-[9.5px] text-slate-600 min-w-0">
+            <MapPin className="w-3 h-3 text-[#0B7A4B] shrink-0" />
+            <span className="truncate">{locationText}</span>
+          </p>
+          <div className="mt-auto pt-1 flex items-center justify-between gap-1 text-[8.5px] text-slate-500">
+            <span className="inline-flex items-center gap-0.5 font-semibold truncate min-w-0">
+              {isFun ? (
+                <FunTicketsGlyph className="w-2.5 h-2.5 text-violet-600 shrink-0" cutoutColor="#FFFFFF" />
+              ) : (
+                <FoodGlyph className="w-2.5 h-2.5 text-[#0B7A4B] shrink-0" />
+              )}
+              <span className="truncate">{offer.quota_total} kuota</span>
+            </span>
+            <span className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
+              <Clock className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+              s.d. {formatDateId(offer.ends_at)}
+            </span>
+          </div>
+        </Link>
+      </div>
+    );
+  }
 
   if (layout === 'row') {
     return (
@@ -85,14 +427,26 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
             )}
           </div>
 
-          <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
-            <span className="font-bold text-[#0B7A4B] inline-flex items-center gap-1 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A4B] shrink-0" />
-              <span className="truncate">{offer.benefit_label}</span>
-            </span>
-            <span className="text-[10px] text-slate-400 shrink-0">
-              {offer.requires_purchase ? offer.min_purchase_label : 'Min. beli: Rp 0'}
-            </span>
+          <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+            <div className="min-w-0">
+              <span className="font-bold text-[#0B7A4B] inline-flex items-center gap-1 truncate max-w-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A4B] shrink-0" />
+                <span className="truncate">{offer.benefit_label}</span>
+              </span>
+              <p className="text-[10px] text-slate-400 truncate">
+                {offer.requires_purchase ? offer.min_purchase_label : 'Tanpa syarat beli (Rp 0)'}
+              </p>
+            </div>
+            <Link
+              to={`/offers/${offer.slug}`}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 shadow-2xs transition ${
+                isFun
+                  ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                  : 'bg-[#F5B700] hover:bg-[#D99B00] text-slate-950'
+              }`}
+            >
+              Ambil
+            </Link>
           </div>
         </div>
       </div>
@@ -179,16 +533,20 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
           </p>
         </div>
 
-        <div className="mt-auto pt-3 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="mt-auto pt-3 flex items-center justify-between gap-2 text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1">
             <Clock className="w-3.5 h-3.5" />
             s.d {formatDateId(offer.ends_at)}
           </span>
           <Link
             to={`/offers/${offer.slug}`}
-            className="font-bold text-[#0B7A4B] hover:underline"
+            className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold shadow-xs transition ${
+              isFun
+                ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                : 'bg-[#F5B700] hover:bg-[#D99B00] text-slate-950'
+            }`}
           >
-            Lihat Detail →
+            Ambil Voucher →
           </Link>
         </div>
       </div>

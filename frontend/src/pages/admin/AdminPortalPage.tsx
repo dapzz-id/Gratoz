@@ -5,11 +5,15 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FileSearch,
+  Flag,
+  Layers,
   Lock,
   Mail,
   MessageSquareWarning,
   ShieldCheck,
   Store,
+  Ticket,
+  Users,
   XCircle,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -20,13 +24,58 @@ import { useToast } from '../../context/ToastContext';
 import type {
   AdminOverviewResponse,
   AuditLogEntry,
+  Category,
   Offer,
   PartnerSummary,
   SupportTicket,
 } from '../../types/gratoz';
 import { formatDateTimeId, formatRupiah } from '../../utils/format';
 
-type AdminTab = 'overview' | 'moderation' | 'partners' | 'tickets' | 'audit';
+type AdminTab =
+  | 'overview'
+  | 'categories'
+  | 'moderation'
+  | 'partners'
+  | 'members'
+  | 'vouchers'
+  | 'tickets'
+  | 'audit'
+  | 'roles';
+
+interface AdminMemberRow {
+  id: number;
+  member_number: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  city: string;
+  account_status: 'active' | 'restricted' | 'suspended';
+  risk_note: string | null;
+  vouchers_count: number;
+  redeemed_vouchers_count: number;
+  no_show_count: number;
+}
+
+interface AdminVoucherRow {
+  id: number;
+  voucher_code: string;
+  status: string;
+  customer_segment: string;
+  is_flagged: boolean;
+  flag_reason: string | null;
+  claimed_at: string;
+  offer?: { id: number; title: string; benefit_label: string };
+  partner?: { id: number; name: string };
+  branch?: { id: number; name: string };
+  user?: { id: number; name: string; member_number?: string | null };
+}
+
+interface RoleMatrixRow {
+  role: string;
+  label: string;
+  scope: string;
+  capabilities: string[];
+}
 
 export function AdminPortalPage() {
   const { user, loginWithPassword, isMobileView } = useAuth();
@@ -35,8 +84,13 @@ export function AdminPortalPage() {
   const isAdmin = user?.role === 'admin';
   const [tab, setTab] = useState<AdminTab>('overview');
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [partners, setPartners] = useState<PartnerSummary[]>([]);
+  const [members, setMembers] = useState<AdminMemberRow[]>([]);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [vouchers, setVouchers] = useState<AdminVoucherRow[]>([]);
+  const [rolesMatrix, setRolesMatrix] = useState<RoleMatrixRow[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [adminEmail, setAdminEmail] = useState('');
@@ -46,16 +100,24 @@ export function AdminPortalPage() {
   const loadAll = async () => {
     if (!isAdmin) return;
     try {
-      const [ov, of, pt, tk, au] = await Promise.all([
+      const [ov, cat, of, pt, mb, vc, rm, tk, au] = await Promise.all([
         apiRequest<AdminOverviewResponse>('/admin/overview'),
+        apiRequest<{ categories: Category[] }>('/admin/categories'),
         apiRequest<{ offers: Offer[] }>('/admin/offers'),
         apiRequest<{ partners: PartnerSummary[] }>('/admin/partners'),
+        apiRequest<{ members: AdminMemberRow[] }>('/admin/members'),
+        apiRequest<{ vouchers: AdminVoucherRow[] }>('/admin/vouchers'),
+        apiRequest<{ matrix: RoleMatrixRow[] }>('/admin/roles-matrix'),
         apiRequest<{ tickets: SupportTicket[] }>('/admin/support-tickets'),
         apiRequest<{ audit_logs: AuditLogEntry[] }>('/admin/audit-logs'),
       ]);
       setOverview(ov);
+      setCategories(cat.categories);
       setOffers(of.offers);
       setPartners(pt.partners);
+      setMembers(mb.members);
+      setVouchers(vc.vouchers);
+      setRolesMatrix(rm.matrix);
       setTickets(tk.tickets);
       setAuditLogs(au.audit_logs);
     } catch (err) {
@@ -293,29 +355,105 @@ export function AdminPortalPage() {
     }
   };
 
+  const toggleCategoryStatus = async (cat: Category, nextStatus: 'active' | 'coming_soon') => {
+    try {
+      const res = await apiRequest<{ message: string }>(`/admin/categories/${cat.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          status: nextStatus,
+          activation_note:
+            nextStatus === 'active'
+              ? `Diaktifkan dari Konsol Admin pada ${new Date().toLocaleDateString('id-ID')}`
+              : 'Ditahan sementara pada tahap Segera Hadir',
+        }),
+      });
+      showToast(res.message, 'success');
+      loadAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengubah status kategori', 'error');
+    }
+  };
+
+  const updateMemberStatus = async (member: AdminMemberRow, nextStatus: 'active' | 'restricted' | 'suspended') => {
+    try {
+      const res = await apiRequest<{ message: string }>(`/admin/members/${member.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          account_status: nextStatus,
+          risk_note:
+            nextStatus === 'active'
+              ? 'Status dipulihkan ke normal oleh Admin'
+              : `Moderasi status ${nextStatus} oleh Admin GRATOZ`,
+        }),
+      });
+      showToast(res.message, 'success');
+      loadAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui status member', 'error');
+    }
+  };
+
+  const toggleFlagVoucher = async (v: AdminVoucherRow) => {
+    try {
+      const res = await apiRequest<{ message: string }>(`/admin/vouchers/${v.id}/flag`, {
+        method: 'POST',
+        body: JSON.stringify({
+          is_flagged: !v.is_flagged,
+          flag_reason: !v.is_flagged ? 'Tinjauan kepatuhan klaim / no-show' : null,
+        }),
+      });
+      showToast(res.message, 'success');
+      loadAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui penandaan voucher', 'error');
+    }
+  };
+
   return (
     <div className={`max-w-7xl mx-auto w-full ${isMobileView ? 'px-4 py-4 space-y-4' : 'px-6 py-6 space-y-5'}`}>
-      <div className={`bg-slate-900 text-white flex flex-col gap-3 ${isMobileView ? 'rounded-2xl p-4' : 'rounded-3xl p-5'}`}>
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-6 h-6" />
+      <div className={`bg-gradient-to-br from-[#044B2F] via-[#065F3B] to-[#0B7A4B] text-white flex flex-col gap-3 shadow-md ${isMobileView ? 'rounded-2xl p-4' : 'rounded-3xl p-6'}`}>
+        <div className="flex items-center justify-between gap-3.5">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#F5B700] text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <h1 className={`${isMobileView ? 'text-base' : 'text-xl'} font-extrabold`}>Konsol Admin & Tata Kelola GRATOZ</h1>
+              <p className="text-xs text-emerald-100">
+                Kontrol aktivasi kategori terpusat, moderasi penawaran/mitra/member, monitoring voucher & jejak audit.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className={`${isMobileView ? 'text-base' : 'text-xl'} font-extrabold`}>Konsol Operasional & Tata Kelola GRATOZ</h1>
-            <p className="text-xs text-slate-300">
-              Moderasi kepatuhan manfaat gratis, pemantauan FOOD & FUN, dan jejak audit sistem.
-            </p>
-          </div>
+          {!isMobileView && (
+            <div className="flex gap-2 shrink-0">
+              <Link
+                to="/marketing"
+                className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold"
+              >
+                Portal Marketing →
+              </Link>
+              <Link
+                to="/management"
+                className="px-3.5 py-2 rounded-xl bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-xs font-extrabold"
+              >
+                Executive Management →
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
         {[
           { id: 'overview', label: 'KPI Ekosistem', icon: Activity },
-          { id: 'moderation', label: `Moderasi Penawaran (${overview?.kpi.pending_review_offers ?? 0})`, icon: ClipboardCheck },
+          { id: 'categories', label: `Kategori (${categories.filter((c) => c.status === 'active').length}/${categories.length})`, icon: Layers },
+          { id: 'moderation', label: `Moderasi (${overview?.kpi.pending_review_offers ?? 0})`, icon: ClipboardCheck },
           { id: 'partners', label: 'Mitra Usaha', icon: Store },
-          { id: 'tickets', label: `Tiket & Komplain (${overview?.kpi.open_tickets_count ?? 0})`, icon: MessageSquareWarning },
+          { id: 'members', label: `Member (${members.length})`, icon: Users },
+          { id: 'vouchers', label: 'Monitoring Voucher', icon: Ticket },
+          { id: 'tickets', label: `Tiket (${overview?.kpi.open_tickets_count ?? 0})`, icon: MessageSquareWarning },
           { id: 'audit', label: 'Jejak Audit', icon: FileSearch },
+          { id: 'roles', label: 'Hak Akses', icon: Lock },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -323,8 +461,8 @@ export function AdminPortalPage() {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id as AdminTab)}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
-                tab === t.id ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition ${
+                tab === t.id ? 'bg-[#0B7A4B] text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -372,6 +510,56 @@ export function AdminPortalPage() {
             <p className="text-[11px] text-slate-500 mt-1">
               Menunggu moderasi: {overview.kpi.pending_review_offers}
             </p>
+          </div>
+        </div>
+      )}
+
+      {tab === 'categories' && (
+        <div key="adm-categories" className="gratoz-page-enter space-y-3">
+          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-slate-700">
+            <strong className="text-[#0B7A4B]">Kontrol Aktivasi Kategori Terpusat (AD-06):</strong> Kategori berstatus <strong>Aktif</strong> tampil langsung di katalog pengguna dan dapat dipilih oleh mitra usaha. Kategori <strong>Segera Hadir</strong> tampil sebagai persiapan ekosistem.
+          </div>
+          <div className={`grid gap-3.5 ${isMobileView ? 'grid-cols-1' : 'grid-cols-2'}`}>
+            {categories.map((cat) => {
+              const isCatActive = cat.status === 'active';
+              return (
+                <div key={cat.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-extrabold text-slate-900 text-sm">{cat.name}</h3>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        isCatActive ? 'bg-emerald-100 text-[#0B7A4B]' : 'bg-slate-100 text-slate-500'
+                      }`}>
+                        {isCatActive ? 'Aktif' : 'Segera Hadir'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 line-clamp-1">{cat.tagline}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {cat.active_offers_count ?? 0} penawaran aktif {cat.activation_note ? `• ${cat.activation_note}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex gap-1.5 shrink-0">
+                    {isCatActive ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleCategoryStatus(cat, 'coming_soon')}
+                        className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+                      >
+                        Jadikan Segera Hadir
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => toggleCategoryStatus(cat, 'active')}
+                        className="px-3.5 py-2 rounded-xl bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-xs font-extrabold cursor-pointer"
+                      >
+                        Aktifkan Kategori
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -508,6 +696,149 @@ export function AdminPortalPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {tab === 'members' && (
+        <div key="adm-members" className="gratoz-page-enter space-y-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <input
+              type="text"
+              value={memberSearch}
+              onChange={(e) => setMemberSearch(e.target.value)}
+              placeholder="Cari nama, nomor member (GRZ-M-...), atau kota..."
+              className="w-full max-w-md px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
+            />
+          </div>
+          <div className="space-y-2.5">
+            {members
+              .filter((m) => {
+                const q = memberSearch.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  m.name.toLowerCase().includes(q) ||
+                  (m.member_number || '').toLowerCase().includes(q) ||
+                  m.city.toLowerCase().includes(q)
+                );
+              })
+              .map((m) => (
+                <div key={m.id} className={`bg-white rounded-2xl border border-slate-200 p-4 flex justify-between gap-3 ${isMobileView ? 'flex-col' : 'flex-row items-center'}`}>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
+                        {m.member_number}
+                      </span>
+                      <h3 className="font-extrabold text-slate-900 text-sm">{m.name}</h3>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        m.account_status === 'active'
+                          ? 'bg-emerald-100 text-[#0B7A4B]'
+                          : m.account_status === 'restricted'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-rose-100 text-rose-700'
+                      }`}>
+                        {m.account_status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Kota {m.city} • {m.vouchers_count} klaim • {m.redeemed_vouchers_count} ditebus • No-Show: {m.no_show_count}
+                    </p>
+                    {m.risk_note && <p className="text-[11px] text-amber-700 font-medium">Catatan: {m.risk_note}</p>}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 shrink-0">
+                    {m.account_status !== 'active' && (
+                      <button
+                        type="button"
+                        onClick={() => updateMemberStatus(m, 'active')}
+                        className="px-3 py-1.5 rounded-xl bg-[#0B7A4B] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Aktifkan
+                      </button>
+                    )}
+                    {m.account_status !== 'restricted' && (
+                      <button
+                        type="button"
+                        onClick={() => updateMemberStatus(m, 'restricted')}
+                        className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 text-xs font-bold cursor-pointer"
+                      >
+                        Batasi Klaim
+                      </button>
+                    )}
+                    {m.account_status !== 'suspended' && (
+                      <button
+                        type="button"
+                        onClick={() => updateMemberStatus(m, 'suspended')}
+                        className="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 text-xs font-bold cursor-pointer"
+                      >
+                        Tangguhkan
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'vouchers' && (
+        <div key="adm-vouchers" className="gratoz-page-enter space-y-2.5">
+          {vouchers.map((v) => (
+            <div key={v.id} className={`bg-white rounded-2xl border p-4 flex justify-between gap-3 ${v.is_flagged ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'} ${isMobileView ? 'flex-col' : 'flex-row items-center'}`}>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-extrabold text-slate-900">{v.voucher_code}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-extrabold uppercase">
+                    {v.status}
+                  </span>
+                  {v.is_flagged && (
+                    <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase">
+                      Ditandai Audit
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs font-bold text-slate-800">
+                  {v.offer?.title} — {v.partner?.name} ({v.branch?.name})
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Member: {v.user?.name} ({v.user?.member_number || '-'}) • {formatDateTimeId(v.claimed_at)}
+                </p>
+                {v.flag_reason && <p className="text-[11px] text-rose-700 font-semibold">Catatan Audit: {v.flag_reason}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleFlagVoucher(v)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                  v.is_flagged ? 'bg-slate-800 text-white' : 'border border-rose-200 text-rose-600 hover:bg-rose-50'
+                }`}
+              >
+                <Flag className="w-3.5 h-3.5" />
+                {v.is_flagged ? 'Lepas Tanda Audit' : 'Tandai Audit'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'roles' && (
+        <div key="adm-roles" className={`gratoz-page-enter grid gap-3.5 ${isMobileView ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          {rolesMatrix.map((row) => (
+            <div key={row.role} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-extrabold text-slate-900 text-sm">{row.label}</h3>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#0B7A4B] font-mono text-[10px] font-bold">
+                  {row.role}
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-slate-500">Cakupan: {row.scope}</p>
+              <ul className="space-y-1 text-xs text-slate-600">
+                {row.capabilities.map((cap, idx) => (
+                  <li key={idx} className="flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                    <span>{cap}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -28,7 +28,7 @@ interface AuthContextValue {
   refreshUnreadNotifications: () => Promise<void>;
   refreshUser: () => Promise<void>;
   loginWithPassword: (identifier: string, password: string) => Promise<User>;
-  requestOtp: (identifier: string, name?: string, city?: string) => Promise<{ demo_otp?: string; message: string; channel: string }>;
+  requestOtp: (identifier: string, name?: string, city?: string) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
   verifyOtp: (identifier: string, code: string, name?: string, city?: string) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
   logout: () => Promise<void>;
@@ -236,7 +236,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const requestOtp = async (identifier: string, name?: string, targetCity?: string) => {
-    return apiRequest<{ demo_otp?: string; message: string; channel: string }>('/auth/otp/request', {
+    return apiRequest<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>('/auth/otp/request', {
       method: 'POST',
       body: JSON.stringify({ identifier, name, city: targetCity || city }),
     });

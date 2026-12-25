@@ -21,9 +21,11 @@ class User extends Authenticatable
         'phone',
         'password',
         'role',
+        'member_number',
         'city',
         'avatar_url',
         'is_verified',
+        'account_status',
         'privacy_consent_at',
         'risk_note',
     ];

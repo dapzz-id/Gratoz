@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BarChart3,
   Bell,
   Building2,
   ChevronDown,
@@ -9,6 +10,7 @@ import {
   Home,
   LayoutGrid,
   LogOut,
+  Megaphone,
   Monitor,
   Search,
   ShieldCheck,
@@ -57,12 +59,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       user?.role === 'partner_staff' ||
       user?.role === 'admin');
   const isAdminAuthorized = user?.role === 'admin';
+  const isStaffLoginRoute = location.pathname === '/business/staff-login';
+  const isDarkPortalGate =
+    isMobileView &&
+    ((location.pathname.startsWith('/business') && !isStaffLoginRoute && !isPartnerAuthorized) ||
+      (location.pathname.startsWith('/admin') && !isAdminAuthorized));
   const isFullBleedMobileAuth =
     isMobileView &&
     (location.pathname === '/login' ||
       location.pathname === '/register' ||
-      (location.pathname.startsWith('/business') && !isPartnerAuthorized) ||
-      (location.pathname.startsWith('/admin') && !isAdminAuthorized));
+      isStaffLoginRoute ||
+      isDarkPortalGate);
+  const hideMobileGlobalHeader =
+    isFullBleedMobileAuth ||
+    (isMobileView &&
+      (location.pathname === '/categories' ||
+        location.pathname === '/category/food' ||
+        location.pathname === '/favorites' ||
+        location.pathname === '/notifications' ||
+        location.pathname === '/account' ||
+        location.pathname === '/help' ||
+        location.pathname.startsWith('/business') ||
+        location.pathname.startsWith('/vouchers/') ||
+        (location.pathname === '/' && Boolean(user))));
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,52 +182,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (isMobileView) {
     const mobileContent = (
       <div
+        id="gratoz-mobile-frame"
         className={`relative flex flex-col overflow-x-clip ${
-          isFullBleedMobileAuth ? 'bg-slate-950' : 'bg-[#F5F7F6]'
+          isDarkPortalGate ? 'bg-slate-950' : isFullBleedMobileAuth ? 'bg-white' : 'bg-[#F5F7F6]'
         } ${
           mobilePreviewMode
             ? 'h-[min(740px,calc(100vh-120px))] min-h-[540px] overflow-hidden'
             : 'min-h-screen'
         }`}
       >
-        {!isFullBleedMobileAuth && (
-          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 px-3 h-14 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 flex-1 min-w-0">
-              <Link to="/" className="leading-none shrink-0 flex items-center">
-                <GratozLogo mini />
-              </Link>
+        {!hideMobileGlobalHeader && (
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 px-3.5 h-15 flex items-center justify-between gap-2 shrink-0">
+            <Link to="/" className="leading-none shrink-0 flex items-center">
+              <GratozLogo mini subtitle="Gratis untuk Semua" />
+            </Link>
 
+            <div className="flex items-center gap-2 shrink-0">
               <CityDropdown compact />
-            </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Link
-                to="/business"
-                title="GRATOZ Business"
-                className="h-7 px-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] text-[11px] font-bold flex items-center gap-1 transition"
-              >
-                <Building2 className="w-3.5 h-3.5 shrink-0" />
-                Mitra
-              </Link>
               <Link
                 to="/notifications"
-                className="relative w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200/75 text-slate-700 flex items-center justify-center transition"
+                aria-label="Notifikasi"
+                className="relative w-9 h-9 rounded-full bg-white hover:bg-slate-50 border border-slate-200/80 shadow-2xs text-slate-800 flex items-center justify-center transition"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-[18px] h-[18px] stroke-[2]" />
                 {unreadNotifications > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
-                    {unreadNotifications}
-                  </span>
-                )}
-              </Link>
-              <Link
-                to={user ? '/account' : '/login'}
-                className="w-8 h-8 rounded-full bg-[#0B7A4B] text-white font-bold text-xs flex items-center justify-center shadow-xs overflow-hidden shrink-0"
-              >
-                {user?.avatar_url ? (
-                  <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
-                ) : (
-                  user?.name?.charAt(0).toUpperCase() || <UserIcon className="w-4 h-4" />
+                  <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
                 )}
               </Link>
             </div>
@@ -364,7 +363,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div
             className={`w-[412px] max-w-full rounded-[42px] border-[10px] border-slate-800 shadow-2xl overflow-hidden ring-1 ring-white/20 ${
-              isFullBleedMobileAuth ? 'bg-slate-950' : 'bg-white'
+              isDarkPortalGate ? 'bg-slate-950' : 'bg-white'
             }`}
           >
             <div className="bg-slate-950 text-white text-[11px] font-semibold px-6 py-1.5 flex items-center justify-between">
@@ -559,6 +558,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     GRATOZ Business
                   </Link>
                   <Link
+                    to="/marketing"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-semibold"
+                  >
+                    <Megaphone className="w-3.5 h-3.5 text-slate-400" />
+                    Marketing Ops
+                  </Link>
+                  <Link
+                    to="/management"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-semibold"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5 text-slate-400" />
+                    Management
+                  </Link>
+                  <Link
                     to="/admin"
                     onClick={() => setMenuOpen(false)}
                     className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-semibold"
@@ -617,6 +632,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Ekosistem</h4>
             <ul className="space-y-1.5 text-xs text-slate-600">
               <li><Link to="/business" className="hover:text-[#0B7A4B]">GRATOZ Business (Portal Mitra & Kasir)</Link></li>
+              <li><Link to="/marketing" className="hover:text-[#0B7A4B]">Marketing & Partnership Operations</Link></li>
+              <li><Link to="/management" className="hover:text-[#0B7A4B]">Executive Management Analytics</Link></li>
               <li><Link to="/admin" className="hover:text-[#0B7A4B]">Admin Operasional & Moderasi</Link></li>
               <li><Link to="/vouchers" className="hover:text-[#0B7A4B]">Voucher Saya & QR Dinamis</Link></li>
               <li><Link to="/account" className="hover:text-[#0B7A4B]">Pusat Bantuan & Privasi</Link></li>

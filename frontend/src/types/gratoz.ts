@@ -1,4 +1,10 @@
-export type UserRole = 'member' | 'partner_owner' | 'partner_staff' | 'admin';
+export type UserRole =
+  | 'member'
+  | 'partner_owner'
+  | 'partner_staff'
+  | 'marketing'
+  | 'management'
+  | 'admin';
 
 export interface PartnerSummary {
   id: number;
@@ -51,9 +57,11 @@ export interface User {
   email: string | null;
   phone: string | null;
   role: UserRole;
+  member_number?: string | null;
   city: string;
   avatar_url?: string | null;
   is_verified: boolean;
+  account_status?: 'active' | 'restricted' | 'suspended';
   privacy_consent_at?: string | null;
   owned_partners?: PartnerSummary[];
   staff_assignment?: StaffAssignment | null;
@@ -68,6 +76,7 @@ export interface Category {
   icon_key: string;
   accent_color: string;
   status: 'active' | 'coming_soon';
+  activation_note?: string | null;
   sort_order: number;
   active_offers_count?: number;
 }
@@ -117,6 +126,8 @@ export interface Offer {
   cancellation_policy: string | null;
   starts_at: string | null;
   ends_at: string | null;
+  created_at?: string;
+  updated_at?: string;
   status: string;
   review_note: string | null;
   is_featured: boolean;
@@ -166,6 +177,9 @@ export interface Voucher {
   expires_at: string;
   verified_at: string | null;
   voluntary_upsell_amount: number;
+  verification_note?: string | null;
+  is_flagged?: boolean;
+  flag_reason?: string | null;
   cancellation_reason: string | null;
   offer: Offer;
   partner: PartnerSummary;
@@ -218,6 +232,7 @@ export interface PartnerClaim {
   expires_at: string;
   verified_at: string | null;
   voluntary_upsell_amount: number;
+  verification_note?: string | null;
 }
 
 export interface BusinessDashboardResponse {
@@ -232,6 +247,8 @@ export interface BusinessDashboardResponse {
   kpi: {
     total_claims: number;
     redeemed_count: number;
+    today_claims_count?: number;
+    today_redeemed_count?: number;
     redemption_rate: number;
     active_vouchers_count: number;
     pending_reservations_count: number;
@@ -240,6 +257,18 @@ export interface BusinessDashboardResponse {
     returning_customer_redeemed: number;
     voluntary_upsell_total: number;
     active_offers_count: number;
+    draft_offers_count?: number;
+  };
+  analytics?: {
+    top_offers: {
+      id: number;
+      title: string;
+      category_slug: string;
+      status: string;
+      claims_count: number;
+      redeemed_count: number;
+      conversion_rate: number;
+    }[];
   };
   active_offers: Offer[];
   recent_claims: PartnerClaim[];
@@ -274,4 +303,46 @@ export interface AuditLogEntry {
   reason: string | null;
   created_at: string;
   actor?: { id: number; name: string; role: string } | null;
+}
+
+export interface PartnerProspect {
+  id: number;
+  business_name: string;
+  category_slug: string;
+  city: string;
+  contact_name: string;
+  contact_phone: string | null;
+  stage: 'prospek' | 'dihubungi' | 'negosiasi' | 'siap_aktif' | 'ditolak';
+  estimated_monthly_quota: number;
+  notes: string | null;
+  next_follow_up_at: string | null;
+  assigned_to?: { id: number; name: string } | null;
+  created_at: string;
+}
+
+export interface MarketingCampaign {
+  id: number;
+  title: string;
+  category_slug: string;
+  city: string | null;
+  channel: string;
+  status: 'draft' | 'active' | 'paused' | 'completed';
+  budget_note: string | null;
+  target_claims: number;
+  achieved_claims: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_by?: { id: number; name: string } | null;
+}
+
+export interface StrategicDecision {
+  id: number;
+  category_slug: string | null;
+  title: string;
+  decision_type: string;
+  target_region: string | null;
+  summary: string;
+  status: 'proposed' | 'approved' | 'monitoring' | 'archived';
+  decided_at: string | null;
+  decided_by?: { id: number; name: string; role: string } | null;
 }

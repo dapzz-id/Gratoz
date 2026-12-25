@@ -6,11 +6,14 @@ use App\Models\AppNotification;
 use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Favorite;
+use App\Models\MarketingCampaign;
 use App\Models\Offer;
 use App\Models\Partner;
 use App\Models\PartnerBranch;
+use App\Models\PartnerProspect;
 use App\Models\PartnerStaff;
 use App\Models\Review;
+use App\Models\StrategicDecision;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Voucher;
@@ -109,8 +112,10 @@ class GratozSeeder extends Seeder
                 'phone' => '081234567890',
                 'password' => Hash::make('password'),
                 'role' => 'member',
+                'member_number' => 'GRZ-M-00001',
                 'city' => 'Bekasi',
                 'is_verified' => true,
+                'account_status' => 'active',
                 'privacy_consent_at' => now()->subDays(10),
             ]
         );
@@ -122,8 +127,10 @@ class GratozSeeder extends Seeder
                 'phone' => '081298765432',
                 'password' => Hash::make('password'),
                 'role' => 'member',
+                'member_number' => 'GRZ-M-00002',
                 'city' => 'Bekasi',
                 'is_verified' => true,
+                'account_status' => 'active',
                 'privacy_consent_at' => now()->subDays(3),
             ]
         );
@@ -163,7 +170,36 @@ class GratozSeeder extends Seeder
                 'role' => 'admin',
                 'city' => 'Jakarta',
                 'is_verified' => true,
+                'account_status' => 'active',
                 'privacy_consent_at' => now()->subDays(60),
+            ]
+        );
+
+        $marketingUser = User::updateOrCreate(
+            ['email' => 'marketing@gratoz.id'],
+            [
+                'name' => 'Nadia (Marketing & Partnership GRATOZ)',
+                'phone' => '081122334455',
+                'password' => Hash::make('password'),
+                'role' => 'marketing',
+                'city' => 'Jakarta',
+                'is_verified' => true,
+                'account_status' => 'active',
+                'privacy_consent_at' => now()->subDays(45),
+            ]
+        );
+
+        $managementUser = User::updateOrCreate(
+            ['email' => 'management@gratoz.id'],
+            [
+                'name' => 'Hendra (Executive Management GRATOZ)',
+                'phone' => '081188776655',
+                'password' => Hash::make('password'),
+                'role' => 'management',
+                'city' => 'Jakarta',
+                'is_verified' => true,
+                'account_status' => 'active',
+                'privacy_consent_at' => now()->subDays(90),
             ]
         );
 
@@ -2083,6 +2119,132 @@ class GratozSeeder extends Seeder
                 'from_status' => 'draft',
                 'to_status' => 'review',
                 'reason' => 'Pengajuan program Dimsum Sore untuk cabang Jl. Melati.',
+            ]);
+        }
+
+        // 7. GRATOZ Operations Blueprint Seed: Marketing Prospects, Campaigns & Management Decisions
+        if (PartnerProspect::count() === 0) {
+            PartnerProspect::insert([
+                [
+                    'business_name' => 'Sate Khas Senayan — Kemang',
+                    'category_slug' => 'food',
+                    'city' => 'Jakarta',
+                    'contact_name' => 'Bapak Arif',
+                    'contact_phone' => '081288990011',
+                    'stage' => 'negosiasi',
+                    'estimated_monthly_quota' => 300,
+                    'assigned_to_user_id' => $marketingUser->id,
+                    'notes' => 'Menyetujui prinsip 100% gratis 1 menu pembuka tanpa min. pembelian untuk pelanggan baru.',
+                    'next_follow_up_at' => now()->addDays(2)->toDateString(),
+                    'created_at' => now()->subDays(4),
+                    'updated_at' => now()->subDay(),
+                ],
+                [
+                    'business_name' => 'FunWorld Arcade — Summarecon',
+                    'category_slug' => 'fun',
+                    'city' => 'Bekasi',
+                    'contact_name' => 'Ibu Clara',
+                    'contact_phone' => '081277665544',
+                    'stage' => 'siap_aktif',
+                    'estimated_monthly_quota' => 200,
+                    'assigned_to_user_id' => $marketingUser->id,
+                    'notes' => 'Siap onboarding gerai pilot kategori FUN slot jam non-peak (13:00-16:00).',
+                    'next_follow_up_at' => now()->addDay()->toDateString(),
+                    'created_at' => now()->subDays(6),
+                    'updated_at' => now()->subHours(12),
+                ],
+                [
+                    'business_name' => 'Kopi Kenangan Warga — Dago',
+                    'category_slug' => 'food',
+                    'city' => 'Bandung',
+                    'contact_name' => 'Kang Rian',
+                    'contact_phone' => '081322446688',
+                    'stage' => 'dihubungi',
+                    'estimated_monthly_quota' => 250,
+                    'assigned_to_user_id' => $marketingUser->id,
+                    'notes' => 'Presentasi awal untuk ekspansi Jawa Barat Q1.',
+                    'next_follow_up_at' => now()->addDays(3)->toDateString(),
+                    'created_at' => now()->subDays(2),
+                    'updated_at' => now()->subDays(2),
+                ],
+                [
+                    'business_name' => 'TimePlay Bowling — Tunjungan',
+                    'category_slug' => 'fun',
+                    'city' => 'Surabaya',
+                    'contact_name' => 'Kevin',
+                    'contact_phone' => '081566778899',
+                    'stage' => 'prospek',
+                    'estimated_monthly_quota' => 150,
+                    'assigned_to_user_id' => $marketingUser->id,
+                    'notes' => 'Kandidat mitra FUN Surabaya dengan slot 1 game gratis hari kerja.',
+                    'next_follow_up_at' => now()->addDays(5)->toDateString(),
+                    'created_at' => now()->subDay(),
+                    'updated_at' => now()->subDay(),
+                ],
+            ]);
+        }
+
+        if (MarketingCampaign::count() === 0) {
+            MarketingCampaign::insert([
+                [
+                    'title' => 'Bekasi Kuliner Gratis Akhir Pekan',
+                    'category_slug' => 'food',
+                    'city' => 'Bekasi',
+                    'channel' => 'app_banner',
+                    'status' => 'active',
+                    'budget_note' => 'Co-marketing banner mitra FOOD Bekasi',
+                    'target_claims' => 500,
+                    'achieved_claims' => 318,
+                    'starts_at' => now()->subDays(7)->toDateString(),
+                    'ends_at' => now()->addDays(14)->toDateString(),
+                    'created_by_user_id' => $marketingUser->id,
+                    'created_at' => now()->subDays(7),
+                    'updated_at' => now(),
+                ],
+                [
+                    'title' => 'Jam Sepi Seru (Happy Hour FUN)',
+                    'category_slug' => 'fun',
+                    'city' => null,
+                    'channel' => 'merchant_promo',
+                    'status' => 'active',
+                    'budget_note' => 'Optimalisasi slot 13:00-16:00 karaoke & biliar',
+                    'target_claims' => 350,
+                    'achieved_claims' => 194,
+                    'starts_at' => now()->subDays(5)->toDateString(),
+                    'ends_at' => now()->addDays(21)->toDateString(),
+                    'created_by_user_id' => $marketingUser->id,
+                    'created_at' => now()->subDays(5),
+                    'updated_at' => now(),
+                ],
+            ]);
+        }
+
+        if (StrategicDecision::count() === 0) {
+            StrategicDecision::insert([
+                [
+                    'category_slug' => 'fun',
+                    'title' => 'Aktivasi Penuh Ekosistem FOOD & FUN Multi-Kota',
+                    'decision_type' => 'category_activation',
+                    'target_region' => 'Jabodetabek, Bandung, Surabaya',
+                    'summary' => 'Mempertahankan FOOD sebagai motor akuisisi harian dan FUN sebagai diferensiasi reservasi slot hiburan, sementara DAILY–LEARN & EVENTS tetap terkontrol di status Segera Hadir.',
+                    'status' => 'approved',
+                    'decided_by_user_id' => $managementUser->id,
+                    'decided_at' => now()->subDays(3),
+                    'created_at' => now()->subDays(3),
+                    'updated_at' => now()->subDays(3),
+                ],
+                [
+                    'category_slug' => null,
+                    'title' => 'Kebijakan Nol-Kewajiban-Belanja (Zero Hidden Cost)',
+                    'decision_type' => 'quota_policy',
+                    'target_region' => 'Nasional',
+                    'summary' => 'Seluruh penawaran berlabel GRATIS wajib dapat ditebus murni tanpa syarat pembelian produk lain; upsell di gerai bersifat 100% sukarela.',
+                    'status' => 'monitoring',
+                    'decided_by_user_id' => $managementUser->id,
+                    'decided_at' => now()->subDays(10),
+                    'created_at' => now()->subDays(10),
+                    'updated_at' => now()->subDays(2),
+                ],
             ]);
         }
     }

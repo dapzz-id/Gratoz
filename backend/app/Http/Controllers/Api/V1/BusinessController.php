@@ -40,6 +40,8 @@ class BusinessController extends Controller
         $returningCustomerRedeemed = (clone $voucherQuery)->where('status', 'used')->where('customer_segment', 'returning_customer')->count();
         $voluntaryUpsellTotal = (int) (clone $voucherQuery)->where('status', 'used')->sum('voluntary_upsell_amount');
 
+        $todayClaimsCount = (clone $voucherQuery)->whereDate('claimed_at', today())->count();
+        $todayRedeemedCount = (clone $voucherQuery)->where('status', 'used')->whereDate('verified_at', today())->count();
         $redemptionRate = $totalClaims > 0 ? round(($redeemedCount / $totalClaims) * 100, 1) : 0;
 
         $activeOffers = Offer::with(['category:id,slug,name,accent_color', 'partner:id,name', 'branches:id,name,branch_code'])
@@ -48,6 +50,30 @@ class BusinessController extends Controller
             ->whereIn('status', ['active', 'review', 'revision', 'paused'])
             ->latest('id')
             ->get();
+
+        $draftOffersCount = Offer::whereIn('partner_id', $scopedPartnerIds)
+            ->when($scopedBranchId, fn ($q) => $q->whereHas('branches', fn ($bq) => $bq->where('partner_branches.id', $scopedBranchId)))
+            ->where('status', 'draft')
+            ->count();
+
+        $topOffers = Offer::with('category:id,slug,name')
+            ->whereIn('partner_id', $scopedPartnerIds)
+            ->withCount([
+                'vouchers as total_claims_count',
+                'vouchers as redeemed_claims_count' => fn ($q) => $q->where('status', 'used'),
+            ])
+            ->orderByDesc('total_claims_count')
+            ->limit(5)
+            ->get(['id', 'partner_id', 'category_id', 'title', 'quota_total', 'quota_remaining', 'status'])
+            ->map(fn ($o) => [
+                'id' => $o->id,
+                'title' => $o->title,
+                'category_slug' => $o->category?->slug,
+                'status' => $o->status,
+                'claims_count' => (int) $o->total_claims_count,
+                'redeemed_count' => (int) $o->redeemed_claims_count,
+                'conversion_rate' => $o->total_claims_count > 0 ? round(($o->redeemed_claims_count / $o->total_claims_count) * 100, 1) : 0,
+            ]);
 
         $recentClaims = Voucher::with([
             'offer:id,title,benefit_label,category_id,image_url',
@@ -75,6 +101,8 @@ class BusinessController extends Controller
             'kpi' => [
                 'total_claims' => $totalClaims,
                 'redeemed_count' => $redeemedCount,
+                'today_claims_count' => $todayClaimsCount,
+                'today_redeemed_count' => $todayRedeemedCount,
                 'redemption_rate' => $redemptionRate,
                 'active_vouchers_count' => $activeVouchersCount,
                 'pending_reservations_count' => $pendingReservationsCount,
@@ -83,6 +111,10 @@ class BusinessController extends Controller
                 'returning_customer_redeemed' => $returningCustomerRedeemed,
                 'voluntary_upsell_total' => $voluntaryUpsellTotal,
                 'active_offers_count' => $activeOffers->where('status', 'active')->count(),
+                'draft_offers_count' => $draftOffersCount,
+            ],
+            'analytics' => [
+                'top_offers' => $topOffers,
             ],
             'active_offers' => $activeOffers,
             'recent_claims' => $recentClaims,
@@ -117,7 +149,7 @@ class BusinessController extends Controller
 
         $validated = $request->validate([
             'partner_id' => ['required', 'integer', 'exists:partners,id'],
-            'category_slug' => ['required', 'in:food,fun'],
+            'category_slug' => ['required', 'string', 'exists:categories,slug'],
             'subcategory' => ['required', 'string', 'max:60'],
             'title' => ['required', 'string', 'max:150'],
             'benefit_type' => ['required', 'in:free_product,free_service,bonus,discount,paid_voucher,upgrade'],
@@ -143,6 +175,7 @@ class BusinessController extends Controller
             'available_slots' => ['nullable', 'array'],
             'no_show_policy' => ['nullable', 'string', 'max:255'],
             'cancellation_policy' => ['nullable', 'string', 'max:255'],
+            'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:now'],
             'branch_ids' => ['nullable', 'array'],
             'submit_mode' => ['nullable', 'in:active,review,draft'],
@@ -203,7 +236,7 @@ class BusinessController extends Controller
                 'Tunjukkan kode voucher/QR dinamis ke petugas mitra.',
                 'Berlaku pada jam operasional dan cabang terpilih.',
             ],
-            'image_url' => $validated['image_url'] ?: $defaultImage,
+            'image_url' => ($validated['image_url'] ?? null) ?: $defaultImage,
             'quota_total' => $validated['quota_total'],
             'quota_remaining' => $validated['quota_total'],
             'quota_new_customer' => $quotaNew,
@@ -221,7 +254,7 @@ class BusinessController extends Controller
                 : null,
             'no_show_policy' => $validated['no_show_policy'] ?? null,
             'cancellation_policy' => $validated['cancellation_policy'] ?? null,
-            'starts_at' => now(),
+            'starts_at' => $validated['starts_at'] ?? now(),
             'ends_at' => $validated['ends_at'] ?? now()->addDays(30),
             'status' => $status,
         ]);
@@ -243,9 +276,11 @@ class BusinessController extends Controller
         );
 
         return response()->json([
-            'message' => $status === 'review'
-                ? 'Penawaran dikirim untuk ditinjau Admin GRATOZ.'
-                : 'Penawaran berhasil dibuat dan dipublikasikan.',
+            'message' => match ($status) {
+                'review' => 'Penawaran dikirim untuk ditinjau Admin GRATOZ.',
+                'draft' => 'Penawaran disimpan sebagai draft mitra.',
+                default => 'Penawaran berhasil dibuat dan dipublikasikan.',
+            },
             'offer' => $offer->load(['category', 'partner', 'branches']),
         ], 201);
     }
@@ -281,6 +316,61 @@ class BusinessController extends Controller
 
         return response()->json([
             'message' => 'Status penawaran diperbarui.',
+            'offer' => $offer->fresh(['category', 'partner', 'branches']),
+        ]);
+    }
+
+    public function updateOffer(Request $request, Offer $offer): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Petugas cabang tidak memiliki izin mengubah penawaran.');
+        }
+
+        if (! $partners->pluck('id')->contains($offer->partner_id)) {
+            abort(403, 'Penawaran bukan milik mitra Anda.');
+        }
+
+        $validated = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'max:150'],
+            'description' => ['sometimes', 'required', 'string', 'max:2000'],
+            'benefit_label' => ['sometimes', 'required', 'string', 'max:100'],
+            'quota_total' => ['sometimes', 'required', 'integer', 'min:1', 'max:10000'],
+            'claim_limit_per_member' => ['sometimes', 'required', 'integer', 'min:1', 'max:10'],
+            'time_window_label' => ['nullable', 'string', 'max:80'],
+            'operating_days' => ['nullable', 'string', 'max:80'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date'],
+            'terms' => ['nullable', 'array'],
+            'branch_ids' => ['nullable', 'array'],
+        ]);
+
+        if (isset($validated['quota_total'])) {
+            $used = max(0, $offer->quota_total - $offer->quota_remaining);
+            $validated['quota_remaining'] = max(0, (int) $validated['quota_total'] - $used);
+        }
+
+        $branchIds = $validated['branch_ids'] ?? null;
+        unset($validated['branch_ids']);
+
+        $offer->update($validated);
+
+        if (is_array($branchIds)) {
+            $offer->branches()->sync($branchIds);
+        }
+
+        AuditLogger::log(
+            $request->user()->id,
+            'offer',
+            $offer->id,
+            'partner_updated_offer',
+            $offer->status,
+            $offer->status,
+            'Mitra memperbarui jadwal/kuota/detail penawaran'
+        );
+
+        return response()->json([
+            'message' => 'Detail penawaran berhasil diperbarui.',
             'offer' => $offer->fresh(['category', 'partner', 'branches']),
         ]);
     }
@@ -368,6 +458,7 @@ class BusinessController extends Controller
         $validated = $request->validate([
             'voucher_id' => ['required', 'integer', 'exists:vouchers,id'],
             'voluntary_upsell_amount' => ['nullable', 'integer', 'min:0', 'max:50000000'],
+            'verification_note' => ['nullable', 'string', 'max:255'],
         ]);
 
         $voucher = DB::transaction(function () use ($validated, $partners, $scopedBranchId, $request) {
@@ -403,6 +494,7 @@ class BusinessController extends Controller
                 'verified_at' => now(),
                 'verified_by_user_id' => $request->user()->id,
                 'voluntary_upsell_amount' => $upsell,
+                'verification_note' => $validated['verification_note'] ?? null,
             ]);
 
             AppNotification::create([
@@ -555,10 +647,40 @@ class BusinessController extends Controller
         return response()->json(['message' => 'Cabang berhasil ditambahkan.', 'branch' => $branch], 201);
     }
 
+    public function updateBranch(Request $request, PartnerBranch $branch): JsonResponse
+    {
+        [$partners] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff') {
+            abort(403, 'Hanya pemilik mitra yang dapat mengubah data cabang.');
+        }
+
+        if (! $partners->pluck('id')->contains((int) $branch->partner_id)) {
+            abort(403, 'Anda tidak mengelola cabang tersebut.');
+        }
+
+        $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'address' => ['sometimes', 'required', 'string', 'max:255'],
+            'city' => ['sometimes', 'required', 'string', 'max:80'],
+            'operating_hours' => ['nullable', 'string', 'max:60'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $branch->update($validated);
+
+        return response()->json([
+            'message' => array_key_exists('is_active', $validated) && count($validated) === 1
+                ? ($branch->is_active ? 'Cabang diaktifkan.' : 'Cabang dinonaktifkan.')
+                : 'Data cabang berhasil diperbarui.',
+            'branch' => $branch->fresh('partner:id,name'),
+        ]);
+    }
+
     public function staff(Request $request): JsonResponse
     {
         [, $scopedPartnerIds, $scopedBranchId] = $this->resolveScopedFilters($request);
-        $staff = PartnerStaff::with(['user:id,name,email,phone', 'partner:id,name', 'branch:id,name,branch_code'])
+        $staff = PartnerStaff::with(['user:id,name,email,phone,avatar_url', 'partner:id,name', 'branch:id,name,branch_code'])
             ->whereIn('partner_id', $scopedPartnerIds)
             ->when($scopedBranchId, fn ($q) => $q->where(function ($sq) use ($scopedBranchId) {
                 $sq->where('branch_id', $scopedBranchId)->orWhereNull('branch_id');
@@ -583,6 +705,7 @@ class BusinessController extends Controller
             'password' => ['required', 'string', 'min:6'],
             'role_label' => ['nullable', 'string', 'max:60'],
             'can_manage_offers' => ['boolean'],
+            'can_verify_vouchers' => ['boolean'],
         ]);
 
         if (! $partners->pluck('id')->contains((int) $validated['partner_id'])) {
@@ -604,14 +727,43 @@ class BusinessController extends Controller
             'user_id' => $staffUser->id,
             'role_label' => $validated['role_label'] ?? 'Kasir Cabang',
             'can_manage_offers' => (bool) ($validated['can_manage_offers'] ?? false),
-            'can_verify_vouchers' => true,
+            'can_verify_vouchers' => (bool) ($validated['can_verify_vouchers'] ?? true),
             'is_active' => true,
         ]);
 
         return response()->json([
             'message' => 'Petugas cabang berhasil ditambahkan dengan hak akses terbatas.',
-            'staff' => $assignment->load(['user:id,name,email', 'branch:id,name']),
+            'staff' => $assignment->load(['user:id,name,email,avatar_url', 'branch:id,name,branch_code']),
         ], 201);
+    }
+
+    public function updateStaff(Request $request, PartnerStaff $staff): JsonResponse
+    {
+        [$partners] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff') {
+            abort(403, 'Hanya pemilik mitra yang dapat mengatur akses staf.');
+        }
+
+        if (! $partners->pluck('id')->contains((int) $staff->partner_id)) {
+            abort(403, 'Anda tidak mengelola anggota staf tersebut.');
+        }
+
+        $validated = $request->validate([
+            'branch_id' => ['nullable', 'integer', 'exists:partner_branches,id'],
+            'role_label' => ['sometimes', 'required', 'string', 'max:60'],
+            'can_manage_offers' => ['sometimes', 'boolean'],
+            'can_verify_vouchers' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $staff->update($validated);
+
+        return response()->json([
+            'message' => array_key_exists('is_active', $validated) && count($validated) === 1
+                ? ($staff->is_active ? 'Akses staf diaktifkan.' : 'Akses staf dinonaktifkan.')
+                : 'Peran & hak akses staf diperbarui.',
+            'staff' => $staff->fresh(['user:id,name,email,phone,avatar_url', 'branch:id,name,branch_code']),
+        ]);
     }
 
     public function uploadPartnerPhoto(Request $request): JsonResponse
@@ -660,6 +812,71 @@ class BusinessController extends Controller
         return response()->json([
             'message' => 'Foto profil mitra berhasil diperbarui.',
             'logo_url' => $publicUrl,
+            'partner' => $partner->fresh('branches'),
+        ]);
+    }
+
+    public function uploadOfferPhoto(Request $request): JsonResponse
+    {
+        [, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Petugas cabang tidak memiliki kewenangan mengunggah foto penawaran.');
+        }
+
+        $request->validate([
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $file = $request->file('photo');
+        $dir = public_path('uploads/offers');
+        File::ensureDirectoryExists($dir);
+
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $filename = 'offer-' . $request->user()->id . '-' . time() . '-' . Str::lower(Str::random(6)) . '.' . $ext;
+        $file->move($dir, $filename);
+
+        $publicUrl = $request->getSchemeAndHttpHost() . '/uploads/offers/' . $filename;
+
+        return response()->json([
+            'message' => 'Foto penawaran berhasil diunggah.',
+            'url' => $publicUrl,
+        ], 201);
+    }
+
+    public function updatePartnerProfile(Request $request): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik mitra yang dapat mengubah profil usaha.');
+        }
+
+        $validated = $request->validate([
+            'partner_id' => ['nullable', 'integer', 'exists:partners,id'],
+            'name' => ['required', 'string', 'max:150'],
+            'category_focus' => ['required', 'in:food,fun,both'],
+            'business_type' => ['required', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:1500'],
+            'phone' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $partner = ! empty($validated['partner_id'])
+            ? $partners->firstWhere('id', (int) $validated['partner_id'])
+            : $partners->first();
+
+        if (! $partner) {
+            abort(403, 'Anda tidak mengelola mitra usaha tersebut.');
+        }
+
+        $partner->update([
+            'name' => $validated['name'],
+            'category_focus' => $validated['category_focus'],
+            'business_type' => $validated['business_type'],
+            'description' => $validated['description'] ?? null,
+            'phone' => $validated['phone'] ?? null,
+        ]);
+
+        return response()->json([
+            'message' => 'Profil mitra berhasil diperbarui.',
             'partner' => $partner->fresh('branches'),
         ]);
     }
@@ -751,6 +968,7 @@ class BusinessController extends Controller
             'expires_at' => $v->expires_at,
             'verified_at' => $v->verified_at,
             'voluntary_upsell_amount' => $v->voluntary_upsell_amount,
+            'verification_note' => $v->verification_note,
         ];
     }
 }

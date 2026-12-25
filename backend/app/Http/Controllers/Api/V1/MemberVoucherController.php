@@ -64,6 +64,9 @@ class MemberVoucherController extends Controller
         $activeCount = Voucher::where('user_id', $request->user()->id)
             ->whereIn('status', ['pending', 'active'])
             ->count();
+        $usedCount = Voucher::where('user_id', $request->user()->id)
+            ->where('status', 'used')
+            ->count();
         $historyCount = Voucher::where('user_id', $request->user()->id)
             ->whereIn('status', ['used', 'expired', 'cancelled', 'no_show'])
             ->count();
@@ -72,6 +75,7 @@ class MemberVoucherController extends Controller
             'vouchers' => $vouchers,
             'counts' => [
                 'active' => $activeCount,
+                'used' => $usedCount,
                 'history' => $historyCount,
             ],
         ]);
@@ -224,8 +228,8 @@ class MemberVoucherController extends Controller
     {
         $offers = Offer::with([
             'category:id,slug,name,accent_color,status',
-            'partner:id,name,slug,business_type,rating,review_count',
-            'branches:id,partner_id,name,city,distance_km,address',
+            'partner:id,name,slug,business_type,rating,review_count,logo_url',
+            'branches:id,partner_id,name,city,district,distance_km,address',
         ])
             ->whereIn('id', Favorite::where('user_id', $request->user()->id)->pluck('offer_id'))
             ->get()

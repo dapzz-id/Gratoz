@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\MemberVoucherController;
+use App\Http\Controllers\Api\V1\OperationsController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -56,9 +57,12 @@ Route::prefix('v1')->group(function () {
         // GRATOZ Business (Partner Owner & Branch Staff)
         Route::prefix('business')->group(function () {
             Route::get('/dashboard', [BusinessController::class, 'dashboard']);
+            Route::patch('/partner', [BusinessController::class, 'updatePartnerProfile']);
             Route::post('/partner/photo', [BusinessController::class, 'uploadPartnerPhoto']);
             Route::get('/offers', [BusinessController::class, 'offers']);
             Route::post('/offers', [BusinessController::class, 'storeOffer']);
+            Route::post('/offers/photo', [BusinessController::class, 'uploadOfferPhoto']);
+            Route::patch('/offers/{offer}', [BusinessController::class, 'updateOffer']);
             Route::post('/offers/{offer}/status', [BusinessController::class, 'changeOfferStatus']);
             Route::get('/claims', [BusinessController::class, 'claims']);
             Route::post('/verify/lookup', [BusinessController::class, 'lookupVoucher']);
@@ -66,20 +70,41 @@ Route::prefix('v1')->group(function () {
             Route::post('/reservations/{voucher}/decision', [BusinessController::class, 'reservationDecision']);
             Route::get('/branches', [BusinessController::class, 'branches']);
             Route::post('/branches', [BusinessController::class, 'storeBranch']);
+            Route::patch('/branches/{branch}', [BusinessController::class, 'updateBranch']);
             Route::get('/staff', [BusinessController::class, 'staff']);
             Route::post('/staff', [BusinessController::class, 'storeStaff']);
+            Route::patch('/staff/{staff}', [BusinessController::class, 'updateStaff']);
         });
 
         // Admin GRATOZ Governance
         Route::prefix('admin')->group(function () {
             Route::get('/overview', [AdminController::class, 'overview']);
+            Route::get('/categories', [AdminController::class, 'categories']);
+            Route::put('/categories/{category}', [AdminController::class, 'updateCategoryStatus']);
             Route::get('/offers', [AdminController::class, 'offers']);
             Route::post('/offers/{offer}/moderate', [AdminController::class, 'moderateOffer']);
             Route::get('/partners', [AdminController::class, 'partners']);
             Route::post('/partners/{partner}/status', [AdminController::class, 'updatePartnerStatus']);
+            Route::get('/members', [AdminController::class, 'members']);
+            Route::patch('/members/{user}/status', [AdminController::class, 'updateMemberStatus']);
+            Route::get('/vouchers', [AdminController::class, 'vouchersMonitoring']);
+            Route::post('/vouchers/{voucher}/flag', [AdminController::class, 'flagVoucher']);
+            Route::get('/roles-matrix', [AdminController::class, 'permissionsMatrix']);
             Route::get('/audit-logs', [AdminController::class, 'auditLogs']);
             Route::get('/support-tickets', [AdminController::class, 'tickets']);
             Route::patch('/support-tickets/{ticket}', [AdminController::class, 'resolveTicket']);
+        });
+
+        // GRATOZ Operations: Marketing & Management Portals
+        Route::prefix('operations')->group(function () {
+            Route::get('/marketing/overview', [OperationsController::class, 'marketingOverview']);
+            Route::post('/marketing/prospects', [OperationsController::class, 'storeProspect']);
+            Route::patch('/marketing/prospects/{prospect}', [OperationsController::class, 'updateProspect']);
+            Route::post('/marketing/campaigns', [OperationsController::class, 'storeCampaign']);
+            Route::patch('/marketing/campaigns/{campaign}', [OperationsController::class, 'updateCampaign']);
+
+            Route::get('/management/overview', [OperationsController::class, 'managementOverview']);
+            Route::post('/management/decisions', [OperationsController::class, 'storeDecision']);
         });
     });
 });

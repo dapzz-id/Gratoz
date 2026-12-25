@@ -1,9 +1,33 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowUpDown, Mic2, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowUpDown,
+  Calendar,
+  Check,
+  ChevronDown,
+  Cookie,
+  CupSoda,
+  Filter,
+  Layers,
+  Leaf,
+  MapPin,
+  Mic2,
+  Search,
+  SlidersHorizontal,
+  Store,
+  Utensils,
+  X,
+} from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
-import { CategoryIcon, FoodGlyph, SpaLotusGlyph, WahanaFerrisGlyph } from '../components/CategoryIcon';
-import { CustomSelect } from '../components/CustomSelect';
+import {
+  BlueprintCategoryIcon,
+  CategoryIcon,
+  FoodGlyph,
+  SpaLotusGlyph,
+  WahanaFerrisGlyph,
+} from '../components/CategoryIcon';
+import { CityDropdown, CustomSelect } from '../components/CustomSelect';
 import { OfferCard } from '../components/OfferCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -13,6 +37,112 @@ const SUBCATEGORIES: Record<string, string[]> = {
   food: ['Semua', 'Restoran', 'Kafe', 'Minuman'],
   fun: ['Semua', 'Karaoke', 'Biliar', 'Wahana', 'Spa & Relaksasi'],
 };
+
+type FoodQuickChip = 'semua' | 'menu_gratis' | 'minuman' | 'camilan' | 'lainnya';
+
+const FOOD_CHIPS: {
+  id: FoodQuickChip;
+  label: string;
+  icon: typeof Utensils | null;
+  iconColor: string;
+}[] = [
+  { id: 'semua', label: 'Semua', icon: null, iconColor: '' },
+  { id: 'menu_gratis', label: 'Menu Gratis', icon: Utensils, iconColor: 'text-[#F5B700]' },
+  { id: 'minuman', label: 'Minuman', icon: CupSoda, iconColor: 'text-amber-500' },
+  { id: 'camilan', label: 'Camilan', icon: Cookie, iconColor: 'text-amber-500' },
+  { id: 'lainnya', label: 'Lainnya', icon: Leaf, iconColor: 'text-[#10B981]' },
+];
+
+type PlaceTypeFilter = 'semua' | 'restoran' | 'kafe' | 'warung' | 'lainnya';
+type MenuTypeFilter = 'semua' | 'makanan' | 'minuman' | 'camilan';
+type QuotaFilter = 'semua' | 'banyak' | 'terbatas' | 'hampir_habis';
+type PeriodFilter = 'semua' | 'hari_ini' | '7_hari' | 'tanggal';
+
+interface FoodFilterState {
+  location: string;
+  placeType: PlaceTypeFilter;
+  menuType: MenuTypeFilter;
+  quota: QuotaFilter;
+  period: PeriodFilter;
+  customDate: string;
+}
+
+const DEFAULT_FOOD_FILTER: FoodFilterState = {
+  location: 'Semua Kota',
+  placeType: 'semua',
+  menuType: 'semua',
+  quota: 'semua',
+  period: 'semua',
+  customDate: '',
+};
+
+function matchesFoodFilters(
+  offer: Offer,
+  f: FoodFilterState,
+  searchQuery: string,
+  ignoreLocation = false
+): boolean {
+  if (searchQuery.trim()) {
+    const q = searchQuery.trim().toLowerCase();
+    const hay = `${offer.title} ${offer.partner?.name || ''} ${offer.subcategory} ${offer.benefit_label} ${(offer.branches || []).map((b) => `${b.city} ${b.district || ''} ${b.address}`).join(' ')}`.toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+
+  if (!ignoreLocation && f.location !== 'Semua Kota' && f.location !== '__gps__') {
+    const needle = f.location.toLowerCase();
+    const hasBranch = (offer.branches || []).some((b) =>
+      `${b.city} ${b.district || ''} ${b.address}`.toLowerCase().includes(needle)
+    );
+    if (!hasBranch) return false;
+  }
+
+  const placeText = `${offer.partner?.business_type || ''} ${offer.partner?.name || ''} ${offer.subcategory}`.toLowerCase();
+  const isKafe = /kafe|cafe|kopi|coffee|kedai/.test(placeText);
+  const isWarung = /warung|bakso|mie|soto|sate|pecel|angkringan/.test(placeText);
+  const isResto = /restoran|resto|rumah makan|\brm\b|bistro|grill/.test(placeText);
+
+  if (f.placeType === 'restoran' && !isResto) return false;
+  if (f.placeType === 'kafe' && !isKafe) return false;
+  if (f.placeType === 'warung' && !isWarung) return false;
+  if (f.placeType === 'lainnya' && (isResto || isKafe || isWarung)) return false;
+
+  const menuText = `${offer.subcategory} ${offer.title} ${offer.partner?.name || ''}`.toLowerCase();
+  const isDrink = /minum|kopi|teh|kafe|matcha|jus|es /.test(menuText);
+  const isSnack = /camil|dimsum|roti|bakery|kue|martabak|burger|kentang|snack|dessert|pisang/.test(menuText);
+
+  if (f.menuType === 'minuman' && !isDrink) return false;
+  if (f.menuType === 'camilan' && !isSnack) return false;
+  if (f.menuType === 'makanan' && (isDrink || isSnack)) return false;
+
+  if (f.quota === 'banyak' && offer.quota_remaining <= 20) return false;
+  if (f.quota === 'terbatas' && (offer.quota_remaining <= 0 || offer.quota_remaining > 20)) return false;
+  if (f.quota === 'hampir_habis' && (offer.quota_remaining <= 0 || offer.quota_remaining > 10)) return false;
+
+  if (f.period !== 'semua') {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const endsAt = offer.ends_at ? new Date(offer.ends_at) : null;
+    if (!endsAt) return false;
+    endsAt.setHours(23, 59, 59, 999);
+
+    if (f.period === 'hari_ini') {
+      if (endsAt < today) return false;
+    } else if (f.period === '7_hari') {
+      const nextWeek = new Date(today);
+      nextWeek.setDate(today.getDate() + 7);
+      nextWeek.setHours(23, 59, 59, 999);
+      if (endsAt < today || endsAt > nextWeek) return false;
+    } else if (f.period === 'tanggal' && f.customDate) {
+      const target = new Date(f.customDate);
+      target.setHours(12, 0, 0, 0);
+      const startsAt = offer.starts_at ? new Date(offer.starts_at) : null;
+      if (startsAt) startsAt.setHours(0, 0, 0, 0);
+      if (endsAt < target || (startsAt && startsAt > target)) return false;
+    }
+  }
+
+  return true;
+}
 
 function FunSubIcon({ name }: { name: string }) {
   if (name === 'Karaoke') {
@@ -43,14 +173,107 @@ function FunSubIcon({ name }: { name: string }) {
   );
 }
 
+function FoodHeroBanner({ compact = false }: { compact?: boolean }) {
+  return (
+    <div
+      className={`relative overflow-hidden rounded-3xl text-white flex items-center justify-between shadow-md ${
+        compact ? 'px-4 py-4 min-h-[144px]' : 'px-7 py-6 min-h-[168px]'
+      }`}
+      style={{ background: 'linear-gradient(125deg, #024F32 0%, #066E45 55%, #0B7A4B 100%)' }}
+    >
+      {/* Golden-yellow swoosh waves */}
+      <svg
+        viewBox="0 0 380 150"
+        fill="none"
+        preserveAspectRatio="none"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        aria-hidden="true"
+      >
+        <path
+          d="M145 150C215 136 278 106 336 58C354 43 368 28 380 14V150H145Z"
+          fill="#F5B700"
+        />
+        <path
+          d="M210 150C272 135 328 106 380 64V150H210Z"
+          fill="#FFD23F"
+          fillOpacity="0.82"
+        />
+      </svg>
+
+      {/* Left copy matching reference FOOD banner */}
+      <div className={`relative z-10 ${compact ? 'w-[57%] space-y-1.5' : 'max-w-md space-y-2'}`}>
+        <h2
+          className={`font-extrabold leading-[1.15] tracking-tight ${
+            compact ? 'text-[17px]' : 'text-2xl'
+          }`}
+        >
+          Temukan
+          <br />
+          Makanan &amp; Minuman
+          <br />
+          <span className="text-[#FFD23F]">Gratis</span> di Sekitarmu
+        </h2>
+        <p className={`text-emerald-50/95 leading-snug ${compact ? 'text-[10px]' : 'text-xs sm:text-sm'}`}>
+          Berbagai menu pilihan dari mitra restoran, warung, dan kafe GRATOZ.
+        </p>
+      </div>
+
+      {/* Right circular food plate photo + golden burst sparkles */}
+      <div className={`relative z-10 shrink-0 flex items-center justify-end ${compact ? 'w-[43%]' : 'w-56'}`}>
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          className="absolute -top-2 left-0 text-[#FFD23F] pointer-events-none"
+          aria-hidden="true"
+        >
+          <path d="M12 3V9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M5 7L9.5 11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M18.5 5.5L15 10" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" />
+        </svg>
+
+        <div
+          className={`rounded-full overflow-hidden border-[3px] border-white/90 shadow-[0_14px_26px_-8px_rgba(3,44,28,0.55)] bg-white ${
+            compact ? 'w-[126px] h-[108px] translate-x-2 translate-y-1' : 'w-[168px] h-[138px]'
+          }`}
+        >
+          <img
+            src="/images/ayam-geprek.jpg"
+            alt="Menu makanan gratis GRATOZ"
+            className="w-full h-full object-cover"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function CategoryOffersPage() {
   const { slug = 'food' } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
-  const { user, effectiveCity, userCoords, isRealtimeActive, isMobileView } = useAuth();
+  const {
+    user,
+    city,
+    setCity,
+    effectiveCity,
+    userCoords,
+    isRealtimeActive,
+    locationLabel,
+    enableRealtimeLocation,
+    isMobileView,
+  } = useAuth();
   const { showToast } = useToast();
 
   const isFun = slug === 'fun';
+  const isFood = slug === 'food';
   const [subcategory, setSubcategory] = useState('Semua');
+  const [foodChip, setFoodChip] = useState<FoodQuickChip>('semua');
+  const [appliedFilters, setAppliedFilters] = useState<FoodFilterState>(DEFAULT_FOOD_FILTER);
+  const [draftFilters, setDraftFilters] = useState<FoodFilterState>(DEFAULT_FOOD_FILTER);
+  const [cityOptions, setCityOptions] = useState<string[]>([]);
+  const [allFoodPool, setAllFoodPool] = useState<Offer[]>([]);
+  const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
   const [sort, setSort] = useState<'featured' | 'nearest' | 'popular' | 'newest'>(() =>
     isRealtimeActive ? 'nearest' : 'featured'
@@ -60,7 +283,35 @@ export function CategoryOffersPage() {
 
   useEffect(() => {
     setSubcategory('Semua');
+    setFoodChip('semua');
+    setAppliedFilters({
+      ...DEFAULT_FOOD_FILTER,
+      location: isRealtimeActive ? '__gps__' : effectiveCity,
+    });
+    setShowFilterPanel(false);
   }, [slug]);
+
+  useEffect(() => {
+    if (!isFood) return;
+    apiRequest<{ cities: { name: string }[] }>('/cities')
+      .then((res) => setCityOptions(res.cities.map((c) => c.name)))
+      .catch(() => {});
+  }, [isFood]);
+
+  useEffect(() => {
+    if (!isFood) return;
+    const qs = new URLSearchParams();
+    qs.set('category', 'food');
+    qs.set('city', 'Semua Kota');
+    qs.set('sort', sort);
+    if (userCoords) {
+      qs.set('lat', String(userCoords.lat));
+      qs.set('lng', String(userCoords.lng));
+    }
+    apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`)
+      .then((res) => setAllFoodPool(res.offers))
+      .catch(() => {});
+  }, [isFood, sort, userCoords]);
 
   useEffect(() => {
     if (isRealtimeActive) {
@@ -81,7 +332,8 @@ export function CategoryOffersPage() {
           qs.set('lat', String(userCoords.lat));
           qs.set('lng', String(userCoords.lng));
         }
-        if (subcategory !== 'Semua') qs.set('subcategory', subcategory);
+        if (!isFood && subcategory !== 'Semua') qs.set('subcategory', subcategory);
+        if (isFood && !isMobileView && subcategory !== 'Semua') qs.set('subcategory', subcategory);
         if (search.trim()) qs.set('search', search.trim());
 
         const res = await apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`);
@@ -96,7 +348,58 @@ export function CategoryOffersPage() {
     return () => {
       active = false;
     };
-  }, [slug, subcategory, effectiveCity, search, sort, userCoords]);
+  }, [slug, subcategory, effectiveCity, search, sort, userCoords, isFood, isMobileView]);
+
+  const filteredFoodOffers = useMemo(() => {
+    if (!isFood) return offers;
+    return offers.filter((o) => {
+      if (!matchesFoodFilters(o, appliedFilters, '', true)) return false;
+
+      if (foodChip === 'semua') return true;
+      const text = `${o.subcategory} ${o.title} ${o.partner?.name}`.toLowerCase();
+      const isDrink = /minum|kopi|teh|kafe|matcha|jus|es /.test(text);
+      const isSnack = /camil|dimsum|roti|bakery|kue|martabak|burger|kentang|snack|dessert|pisang/.test(text);
+
+      if (foodChip === 'menu_gratis') {
+        return !o.requires_purchase && o.benefit_type === 'free_product' && !isDrink;
+      }
+      if (foodChip === 'minuman') return isDrink;
+      if (foodChip === 'camilan') return isSnack;
+      return !isDrink && !isSnack;
+    });
+  }, [offers, isFood, foodChip, appliedFilters]);
+
+  const draftPreviewCount = useMemo(() => {
+    if (!isFood) return 0;
+    const source = allFoodPool.length > 0 ? allFoodPool : offers;
+    return source.filter((o) => matchesFoodFilters(o, draftFilters, search)).length;
+  }, [isFood, allFoodPool, offers, draftFilters, search]);
+
+  const openFilterPanel = () => {
+    if (showFilterPanel) {
+      setShowFilterPanel(false);
+      return;
+    }
+    setDraftFilters({
+      ...appliedFilters,
+      location: isRealtimeActive ? '__gps__' : effectiveCity,
+    });
+    setShowFilterPanel(true);
+  };
+
+  const applyDraftFilters = () => {
+    setAppliedFilters(draftFilters);
+    if (draftFilters.location === '__gps__') {
+      enableRealtimeLocation();
+    } else if (draftFilters.location !== effectiveCity || isRealtimeActive) {
+      setCity(draftFilters.location);
+    }
+    setShowFilterPanel(false);
+  };
+
+  const resetDraftFilters = () => {
+    setDraftFilters({ ...DEFAULT_FOOD_FILTER });
+  };
 
   const handleToggleFavorite = async (offerId: number) => {
     if (!user) {
@@ -131,53 +434,470 @@ export function CategoryOffersPage() {
     );
   }
 
+  // Dedicated Blueprint Mobile FOOD Experience matching Reference Image
+  if (isFood && isMobileView) {
+    const locationTitle = isRealtimeActive
+      ? locationLabel
+      : city === 'Semua Kota'
+      ? 'Semua Tempat'
+      : city;
+    const sortLabel =
+      sort === 'nearest'
+        ? 'Terdekat'
+        : sort === 'popular'
+        ? 'Terpopuler'
+        : sort === 'newest'
+        ? 'Terbaru'
+        : 'Unggulan';
+    const hasExtraFilter =
+      appliedFilters.placeType !== 'semua' ||
+      appliedFilters.menuType !== 'semua' ||
+      appliedFilters.quota !== 'semua' ||
+      appliedFilters.period !== 'semua';
+
+    const pillCls = (active: boolean) =>
+      `px-2.5 py-1.5 rounded-full text-[10.5px] font-bold whitespace-nowrap transition cursor-pointer ${
+        active
+          ? 'bg-[#044B2F] text-white shadow-2xs'
+          : 'bg-[#F1F3F5] text-slate-700 hover:bg-slate-200/80'
+      }`;
+
+    return (
+      <div className="flex-1 bg-[#F7F9F8]">
+        {/* Custom clean mobile FOOD header replacing global GRATOZ header */}
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 px-3 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Link
+              to="/"
+              aria-label="Kembali ke Beranda"
+              className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] shrink-0"
+            >
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+            </Link>
+            <BlueprintCategoryIcon slug="food" size={32} />
+            <div className="min-w-0 leading-tight">
+              <h1 className="text-[15px] font-extrabold text-[#044B2F] tracking-tight">FOOD</h1>
+              <p className="text-[9.5px] font-medium text-slate-500 truncate">
+                Makanan dan Minuman Gratis
+              </p>
+            </div>
+          </div>
+
+          <CityDropdown compact />
+        </header>
+
+        <div className="px-3.5 py-3 space-y-3">
+          <FoodHeroBanner compact />
+
+          {/* Search bar + Filter button */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari menu, nama mitra, atau lokasi..."
+                className="w-full pl-9 pr-7 py-2.5 rounded-2xl bg-white border border-slate-200/90 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B]"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={openFilterPanel}
+              className={`gratoz-press px-3 py-2.5 rounded-2xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition ${
+                showFilterPanel || hasExtraFilter
+                  ? 'bg-emerald-50 border-[#0B7A4B]/50 text-[#0B7A4B]'
+                  : 'bg-white border-slate-200/90 text-slate-700'
+              }`}
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span>Filter</span>
+            </button>
+          </div>
+
+          {/* Filter Penawaran Panel matching Reference Screenshot */}
+          {showFilterPanel && (
+            <div className="gratoz-pop bg-[#F7FAF8] rounded-3xl border border-emerald-200/70 p-3.5 space-y-3 shadow-lg">
+              {/* Panel Header */}
+              <div className="flex items-center justify-between px-0.5">
+                <div className="flex items-center gap-2">
+                  <SlidersHorizontal className="w-4 h-4 text-[#0B7A4B]" />
+                  <h2 className="text-[14px] font-extrabold text-slate-900">Filter Penawaran</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetDraftFilters}
+                  className="text-xs font-bold text-[#0B7A4B] underline underline-offset-2 cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
+
+              {/* Inner white filter rows card */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-3 space-y-3">
+                {/* 1. Lokasi */}
+                <div className="flex items-center gap-2.5">
+                  <span className="w-[82px] shrink-0 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 leading-tight">
+                    <MapPin className="w-3.5 h-3.5 text-[#044B2F] shrink-0" />
+                    <span>Lokasi</span>
+                  </span>
+                  <div className="relative flex-1 min-w-0">
+                    <select
+                      value={draftFilters.location}
+                      onChange={(e) =>
+                        setDraftFilters((prev) => ({ ...prev, location: e.target.value }))
+                      }
+                      aria-label="Pilih lokasi"
+                      className="w-full appearance-none pl-3.5 pr-8 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0B7A4B]"
+                    >
+                      <option value="Semua Kota">Semua Lokasi</option>
+                      <option value="__gps__">Terdekat (GPS Real-Time)</option>
+                      {cityOptions.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                {/* 2. Jenis Tempat */}
+                <div className="flex items-start gap-2.5">
+                  <span className="w-[82px] shrink-0 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 leading-tight pt-1.5">
+                    <Store className="w-3.5 h-3.5 text-[#044B2F] shrink-0" />
+                    <span>Jenis Tempat</span>
+                  </span>
+                  <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'semua', label: 'Semua' },
+                        { id: 'restoran', label: 'Restoran' },
+                        { id: 'kafe', label: 'Kafe' },
+                        { id: 'warung', label: 'Warung' },
+                        { id: 'lainnya', label: 'Lainnya' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setDraftFilters((prev) => ({ ...prev, placeType: opt.id }))
+                        }
+                        className={pillCls(draftFilters.placeType === opt.id)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 3. Jenis Menu */}
+                <div className="flex items-start gap-2.5">
+                  <span className="w-[82px] shrink-0 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 leading-tight pt-1.5">
+                    <Utensils className="w-3.5 h-3.5 text-[#044B2F] shrink-0" />
+                    <span>Jenis Menu</span>
+                  </span>
+                  <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'semua', label: 'Semua' },
+                        { id: 'makanan', label: 'Makanan' },
+                        { id: 'minuman', label: 'Minuman' },
+                        { id: 'camilan', label: 'Camilan' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setDraftFilters((prev) => ({ ...prev, menuType: opt.id }))
+                        }
+                        className={pillCls(draftFilters.menuType === opt.id)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 4. Ketersediaan Kuota */}
+                <div className="flex items-start gap-2.5">
+                  <span className="w-[82px] shrink-0 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 leading-tight pt-1">
+                    <Layers className="w-3.5 h-3.5 text-[#044B2F] shrink-0" />
+                    <span>Ketersediaan Kuota</span>
+                  </span>
+                  <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'semua', label: 'Semua' },
+                        { id: 'banyak', label: 'Masih Banyak' },
+                        { id: 'terbatas', label: 'Terbatas (≤ 20)' },
+                        { id: 'hampir_habis', label: 'Hampir Habis' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setDraftFilters((prev) => ({ ...prev, quota: opt.id }))
+                        }
+                        className={pillCls(draftFilters.quota === opt.id)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 5. Periode Berlaku */}
+                <div className="flex items-start gap-2.5">
+                  <span className="w-[82px] shrink-0 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 leading-tight pt-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#044B2F] shrink-0" />
+                    <span>Periode Berlaku</span>
+                  </span>
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <div className="relative">
+                      <select
+                        value={draftFilters.period}
+                        onChange={(e) =>
+                          setDraftFilters((prev) => ({
+                            ...prev,
+                            period: e.target.value as PeriodFilter,
+                          }))
+                        }
+                        aria-label="Pilih periode berlaku"
+                        className="w-full appearance-none pl-3.5 pr-8 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0B7A4B]"
+                      >
+                        <option value="semua">Semua Periode</option>
+                        <option value="hari_ini">Hari Ini</option>
+                        <option value="7_hari">7 Hari ke Depan</option>
+                        <option value="tanggal">Pilih Tanggal</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftFilters((prev) => ({ ...prev, period: 'hari_ini' }))
+                        }
+                        className={pillCls(draftFilters.period === 'hari_ini')}
+                      >
+                        Hari Ini
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftFilters((prev) => ({ ...prev, period: '7_hari' }))
+                        }
+                        className={pillCls(draftFilters.period === '7_hari')}
+                      >
+                        7 Hari ke Depan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftFilters((prev) => ({ ...prev, period: 'tanggal' }))
+                        }
+                        className={`${pillCls(draftFilters.period === 'tanggal')} inline-flex items-center gap-1`}
+                      >
+                        <span>Pilih Tanggal</span>
+                        <Calendar className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    {draftFilters.period === 'tanggal' && (
+                      <input
+                        type="date"
+                        value={draftFilters.customDate}
+                        onChange={(e) =>
+                          setDraftFilters((prev) => ({ ...prev, customDate: e.target.value }))
+                        }
+                        className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0B7A4B]"
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Golden-yellow apply CTA button matching reference image */}
+              <button
+                type="button"
+                onClick={applyDraftFilters}
+                className="gratoz-press w-full py-3 px-4 rounded-full bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 font-extrabold text-[13px] shadow-sm flex items-center justify-center gap-2 cursor-pointer transition"
+              >
+                <span className="w-5 h-5 rounded-full bg-[#044B2F] text-white flex items-center justify-center shrink-0">
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                </span>
+                <span>Terapkan Filter ({draftPreviewCount} Penawaran)</span>
+              </button>
+            </div>
+          )}
+
+          {/* Colorful Horizontal Subcategory Chips */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-3.5 px-3.5">
+            {FOOD_CHIPS.map((chip) => {
+              const active = foodChip === chip.id;
+              const Icon = chip.icon;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setFoodChip(chip.id)}
+                  className={`gratoz-press px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
+                    active
+                      ? 'bg-[#0B7A4B] text-white shadow-xs'
+                      : 'bg-white border border-slate-200/85 text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  {Icon && (
+                    <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#FFD23F]' : chip.iconColor}`} />
+                  )}
+                  <span>{chip.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Count + Sort row */}
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <p className="text-[11.5px] font-bold text-slate-800 truncate min-w-0">
+              <span className="text-[#0B7A4B] font-extrabold">{filteredFoodOffers.length}</span>{' '}
+              Penawaran FOOD di {locationTitle}
+            </p>
+            <div className="relative shrink-0 flex items-center gap-1 text-[11px]">
+              <span className="text-slate-500 font-medium">Urutkan:</span>
+              <select
+                value={sort}
+                onChange={(e) =>
+                  setSort(e.target.value as 'featured' | 'nearest' | 'popular' | 'newest')
+                }
+                aria-label="Urutkan penawaran FOOD"
+                className="appearance-none bg-transparent pr-4 font-extrabold text-[#0B7A4B] cursor-pointer focus:outline-none"
+              >
+                <option value="nearest">Terdekat</option>
+                <option value="featured">Unggulan</option>
+                <option value="popular">Terpopuler</option>
+                <option value="newest">Terbaru</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-[#0B7A4B] absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <span className="sr-only">{sortLabel}</span>
+            </div>
+          </div>
+
+          {/* Full-bleed left-photo FOOD offer cards */}
+          {loading ? (
+            <div className="space-y-2.5">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-[108px] rounded-2xl bg-white border border-slate-100 animate-pulse" />
+              ))}
+            </div>
+          ) : filteredFoodOffers.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2.5">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-[#0B7A4B] flex items-center justify-center mx-auto">
+                <FoodGlyph className="w-5 h-5" />
+              </div>
+              <p className="font-bold text-sm text-slate-900">Penawaran FOOD tidak ditemukan</p>
+              <p className="text-xs text-slate-500">
+                Coba pilih chip <strong>Semua</strong> atau tampilkan <strong>Semua Tempat</strong>.
+              </p>
+              <div className="flex justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFoodChip('semua');
+                    setAppliedFilters({ ...DEFAULT_FOOD_FILTER });
+                    setSearch('');
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-[#0B7A4B] text-white text-xs font-bold cursor-pointer"
+                >
+                  Reset Filter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCity('Semua Kota')}
+                  className="px-3.5 py-1.5 rounded-full border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  Semua Tempat
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div
+              key={`food-${foodChip}-${appliedFilters.placeType}-${appliedFilters.menuType}-${appliedFilters.quota}-${appliedFilters.period}-${sort}`}
+              className="gratoz-page-enter space-y-2.5"
+            >
+              {filteredFoodOffers.map((offer) => (
+                <OfferCard
+                  key={offer.id}
+                  offer={offer}
+                  layout="food_list"
+                  onToggleFavorite={handleToggleFavorite}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   const chips = SUBCATEGORIES[slug] || ['Semua'];
 
   return (
     <div className={`max-w-7xl mx-auto w-full flex-1 flex flex-col ${isMobileView ? 'px-4 py-4 space-y-4' : 'px-6 py-5 space-y-5'}`}>
       {/* Header Banner */}
-      <div
-        className={`text-white shadow-md flex ${isMobileView ? 'rounded-2xl p-4 flex-col gap-3.5' : 'rounded-3xl p-6 flex-row items-center justify-between gap-4'} ${
-          isFun
-            ? 'bg-gradient-to-r from-[#3B0764] via-[#6D28D9] to-[#7C3AED]'
-            : 'bg-gradient-to-r from-[#064E32] via-[#0B7A4B] to-[#13965E]'
-        }`}
-      >
-        <div className="space-y-1.5">
-          <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white">
-            <ArrowLeft className="w-4 h-4" />
-            Beranda
-          </Link>
-          <div className="flex items-center gap-3">
-            <CategoryIcon slug={slug} size={40} />
-            <div>
-              <h1 className={`${isMobileView ? 'text-xl' : 'text-3xl'} font-extrabold`}>GRATOZ {slug.toUpperCase()}</h1>
-              <p className="text-xs text-white/85">
-                {isFun
-                  ? 'Nonton, nyanyi, main biliar, hingga wahana gratis.'
-                  : 'Nikmati beragam menu makanan & minuman gratis lintas gerai.'}
-              </p>
+      {isFood ? (
+        <FoodHeroBanner />
+      ) : (
+        <div
+          className={`text-white shadow-md flex ${isMobileView ? 'rounded-2xl p-4 flex-col gap-3.5' : 'rounded-3xl p-6 flex-row items-center justify-between gap-4'} bg-gradient-to-r from-[#3B0764] via-[#6D28D9] to-[#7C3AED]`}
+        >
+          <div className="space-y-1.5">
+            <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white">
+              <ArrowLeft className="w-4 h-4" />
+              Beranda
+            </Link>
+            <div className="flex items-center gap-3">
+              <CategoryIcon slug={slug} size={40} />
+              <div>
+                <h1 className={`${isMobileView ? 'text-xl' : 'text-3xl'} font-extrabold`}>GRATOZ {slug.toUpperCase()}</h1>
+                <p className="text-xs text-white/85">
+                  Nonton, nyanyi, main biliar, hingga wahana gratis.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Highlight Chips matching Image 2 Screen 10 */}
-        {isFun && (
-          <div className={isMobileView ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-2'}>
-            {['Karaoke', 'Biliar', 'Wahana', 'Spa & Relaksasi'].map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setSubcategory(item)}
-                className="px-2.5 py-1.5 rounded-xl bg-white text-slate-800 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
-              >
-                <FunSubIcon name={item} />
-                <span className="truncate">{item}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+          {isFun && (
+            <div className={isMobileView ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-2'}>
+              {['Karaoke', 'Biliar', 'Wahana', 'Spa & Relaksasi'].map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setSubcategory(item)}
+                  className="px-2.5 py-1.5 rounded-xl bg-white text-slate-800 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <FunSubIcon name={item} />
+                  <span className="truncate">{item}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Filter & Search Bar */}
       <div className={`flex ${isMobileView ? 'flex-col gap-2.5' : 'flex-row items-center justify-between gap-3'}`}>

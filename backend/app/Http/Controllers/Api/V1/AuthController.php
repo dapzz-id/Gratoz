@@ -100,6 +100,12 @@ class AuthController extends Controller
             ]);
         }
 
+        if ($user->account_status === 'suspended') {
+            throw ValidationException::withMessages([
+                'identifier' => ['Akun Anda sedang ditangguhkan oleh Admin GRATOZ. Hubungi Pusat Bantuan.'],
+            ]);
+        }
+
         $token = $user->createToken('gratoz-spa')->plainTextToken;
 
         return response()->json([
@@ -124,6 +130,12 @@ class AuthController extends Controller
         if (! $user || ! $user->password || ! Hash::check($validated['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'identifier' => ['Email/nomor HP atau kata sandi tidak sesuai.'],
+            ]);
+        }
+
+        if ($user->account_status === 'suspended') {
+            throw ValidationException::withMessages([
+                'identifier' => ['Akun Anda sedang ditangguhkan oleh Admin GRATOZ.'],
             ]);
         }
 
@@ -285,6 +297,12 @@ class AuthController extends Controller
 
     private function formatUser(User $user): array
     {
+        if ($user->role === 'member' && ! $user->member_number) {
+            $user->forceFill([
+                'member_number' => 'GRZ-M-' . str_pad((string) $user->id, 5, '0', STR_PAD_LEFT),
+            ])->saveQuietly();
+        }
+
         $user->loadMissing([
             'ownedPartners:id,owner_id,name,slug,business_type,logo_url,cover_url,status',
             'staffAssignment.partner:id,name,logo_url,cover_url',
@@ -297,9 +315,11 @@ class AuthController extends Controller
             'email' => $user->email,
             'phone' => $user->phone,
             'role' => $user->role,
+            'member_number' => $user->member_number,
             'city' => $user->city,
             'avatar_url' => $user->avatar_url,
             'is_verified' => $user->is_verified,
+            'account_status' => $user->account_status ?? 'active',
             'privacy_consent_at' => $user->privacy_consent_at,
             'owned_partners' => $user->ownedPartners,
             'staff_assignment' => $user->staffAssignment,

@@ -26,6 +26,9 @@ class Voucher extends Model
         'verified_at',
         'verified_by_user_id',
         'voluntary_upsell_amount',
+        'verification_note',
+        'is_flagged',
+        'flag_reason',
         'cancellation_reason',
     ];
 
@@ -37,6 +40,7 @@ class Voucher extends Model
             'claimed_at' => 'datetime',
             'expires_at' => 'datetime',
             'verified_at' => 'datetime',
+            'is_flagged' => 'boolean',
         ];
     }
 

@@ -13,7 +13,9 @@ Semua akun demo di bawah ini menggunakan kata sandi default: **`password`**
 | **Member Baru** | Siti Aminah | `siti@gratoz.id` | `081298765432` | Member baru di sebagian besar mitra (cocok untuk menguji klaim baru & reservasi FUN) |
 | **Pemilik Mitra** | Raka Wijaya | `mitra@gratoz.id` | `081311223344` | Akses penuh **GRATOZ Business** (`/business`) untuk Warung Kita, Kopi Kita, Resto Sejahtera, Kedai Matcha, Happy Time Karaoke, Biliar Star, Taman Hiburan Ceria, & Zen Oasis |
 | **Kasir Cabang** | Dina | `kasir@gratoz.id` | `081355667788` | Akses **terbatas** (`partner_staff`) hanya dapat memverifikasi voucher cabang *Warung Kita — Jl. Melati*, tidak dapat membuat/mengubah penawaran atau mengakses mitra lain |
-| **Admin GRATOZ** | Admin Operasional | `admin@gratoz.id` | `081100009999` | Akses **Konsol Admin** (`/admin`) untuk moderasi penawaran `review`, kelola mitra, tiket komplain, & audit log |
+| **Marketing Ops** | Nadia | `marketing@gratoz.id` | `081122334455` | Akses **Portal Marketing & Partnership** (`/marketing`) untuk pipeline prospek mitra, relasi mitra aktif, & kampanye promosi |
+| **Management** | Hendra | `management@gratoz.id` | `081188776655` | Akses **Portal Executive Management** (`/management`) untuk KPI lintas kategori/kota, dampak program, & pencatatan keputusan strategis |
+| **Admin GRATOZ** | Admin Operasional | `admin@gratoz.id` | `081100009999` | Akses **Konsol Admin** (`/admin`) untuk kontrol aktivasi kategori terpusat, moderasi penawaran/mitra/member, monitoring voucher, pengaduan, & audit log |
 
 ---
 

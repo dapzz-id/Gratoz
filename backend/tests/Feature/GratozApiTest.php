@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Offer;
 use App\Models\Partner;
 use App\Models\PartnerBranch;
@@ -264,5 +265,100 @@ class GratozApiTest extends TestCase
         $mRes->assertOk()->assertJsonPath('scoped_branch_id', $melati->id);
         $sRes->assertOk()->assertJsonPath('scoped_branch_id', $summarecon->id);
         $this->assertNotSame($mRes->json('kpi.total_claims'), $sRes->json('kpi.total_claims'));
+    }
+
+    public function test_admin_can_toggle_category_activation_and_moderate_member_status(): void
+    {
+        $admin = User::where('email', 'admin@gratoz.id')->firstOrFail();
+        $daily = Category::where('slug', 'daily')->firstOrFail();
+        $siti = User::where('email', 'siti@gratoz.id')->firstOrFail();
+
+        Sanctum::actingAs($admin);
+
+        $this->putJson("/api/v1/admin/categories/{$daily->id}", [
+            'status' => 'active',
+            'activation_note' => 'Pilot aktivasi ritel harian Bekasi.',
+        ])->assertOk()->assertJsonPath('category.status', 'active');
+
+        $this->patchJson("/api/v1/admin/members/{$siti->id}/status", [
+            'account_status' => 'restricted',
+            'risk_note' => 'Pembatasan sementara uji moderasi.',
+        ])->assertOk()->assertJsonPath('member.account_status', 'restricted');
+
+        $geprek = Offer::where('slug', 'nasi-ayam-geprek-spesial')->firstOrFail();
+        Sanctum::actingAs($siti->fresh());
+        $this->getJson("/api/v1/offers/{$geprek->slug}")
+            ->assertOk()
+            ->assertJsonPath('eligibility.eligible', false);
+    }
+
+    public function test_marketing_and_management_portals_enforce_role_and_persist_records(): void
+    {
+        $marketing = User::where('email', 'marketing@gratoz.id')->firstOrFail();
+        $management = User::where('email', 'management@gratoz.id')->firstOrFail();
+        $member = User::where('email', 'budi@gmail.com')->firstOrFail();
+
+        Sanctum::actingAs($member);
+        $this->getJson('/api/v1/operations/marketing/overview')->assertForbidden();
+        $this->getJson('/api/v1/operations/management/overview')->assertForbidden();
+
+        Sanctum::actingAs($marketing);
+        $this->getJson('/api/v1/operations/marketing/overview')
+            ->assertOk()
+            ->assertJsonStructure(['kpi', 'stage_counts', 'prospects', 'campaigns', 'city_coverage']);
+
+        $this->postJson('/api/v1/operations/marketing/prospects', [
+            'business_name' => 'Bakmi Naga — Bekasi',
+            'category_slug' => 'food',
+            'city' => 'Bekasi',
+            'contact_name' => 'Budianto',
+            'estimated_monthly_quota' => 200,
+        ])->assertCreated()->assertJsonPath('prospect.stage', 'prospek');
+
+        Sanctum::actingAs($management);
+        $this->getJson('/api/v1/operations/management/overview')
+            ->assertOk()
+            ->assertJsonStructure(['kpi', 'category_performance', 'regional_growth', 'decisions']);
+
+        $this->postJson('/api/v1/operations/management/decisions', [
+            'title' => 'Ekspansi Mitra FUN Surabaya Q2',
+            'decision_type' => 'expansion',
+            'target_region' => 'Surabaya',
+            'summary' => 'Menambah minimal 5 mitra hiburan keluarga aktif di Surabaya.',
+        ])->assertCreated()->assertJsonPath('decision.status', 'approved');
+    }
+
+    public function test_partner_draft_offer_and_staff_verification_note_persist(): void
+    {
+        $mitra = User::where('email', 'mitra@gratoz.id')->firstOrFail();
+        $warungKita = Partner::where('slug', 'warung-kita')->firstOrFail();
+
+        Sanctum::actingAs($mitra);
+        $this->postJson('/api/v1/business/offers', [
+            'partner_id' => $warungKita->id,
+            'category_slug' => 'food',
+            'subcategory' => 'Minuman',
+            'title' => 'Draft Es Jeruk Segar',
+            'benefit_type' => 'free_product',
+            'benefit_label' => 'Gratis 1 gelas',
+            'requires_purchase' => false,
+            'description' => 'Draft penawaran internal sebelum diajukan ke Admin.',
+            'quota_total' => 50,
+            'target_audience' => 'all',
+            'claim_limit_per_member' => 1,
+            'claim_limit_per_partner_period' => 1,
+            'reservation_mode' => 'none',
+            'submit_mode' => 'draft',
+        ])->assertCreated()->assertJsonPath('offer.status', 'draft');
+
+        $kasir = User::where('email', 'kasir@gratoz.id')->firstOrFail();
+        $voucher = Voucher::where('voucher_code', 'GRZ-7834-XX')->firstOrFail();
+
+        Sanctum::actingAs($kasir);
+        $this->postJson('/api/v1/business/verify/redeem', [
+            'voucher_id' => $voucher->id,
+            'voluntary_upsell_amount' => 15000,
+            'verification_note' => 'Diserahkan di meja kasir 1, tanpa syarat beli.',
+        ])->assertOk()->assertJsonPath('voucher.verification_note', 'Diserahkan di meja kasir 1, tanpa syarat beli.');
     }
 }

@@ -73,6 +73,16 @@ class ClaimPolicyService
             ];
         }
 
+        if (in_array($user->account_status, ['suspended', 'restricted'], true)) {
+            return [
+                'eligible' => false,
+                'reason' => $user->account_status === 'suspended'
+                    ? 'Akun Anda sedang ditangguhkan oleh Admin GRATOZ.'
+                    : 'Akun Anda sedang dalam pembatasan klaim sementara. Silakan hubungi Pusat Bantuan.',
+                'customer_segment' => 'new_customer',
+            ];
+        }
+
         $segment = $this->resolveCustomerSegment($user, $offer->partner_id);
 
         if ($offer->target_audience !== 'all' && $offer->target_audience !== $segment) {

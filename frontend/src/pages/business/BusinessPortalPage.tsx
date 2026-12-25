@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowLeft,
-  BadgeCheck,
+  BarChart3,
+  Bell,
   Building2,
   Camera,
   CheckCircle2,
@@ -12,24 +14,37 @@ import {
   Clock,
   HelpCircle,
   LayoutDashboard,
+  LogOut,
   MapPin,
-  PauseCircle,
-  PlayCircle,
+  Megaphone,
+  Menu,
   Plus,
   QrCode,
   Search,
-  ShieldAlert,
-  SlidersHorizontal,
+  Star,
+  Store,
+  Ticket,
   TrendingUp,
+  UserPlus,
   Users,
+  Utensils,
   X,
   XCircle,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../../api/client';
 import { CategoryIcon, FoodGlyph, FunTicketsGlyph } from '../../components/CategoryIcon';
+import { CreateOfferWizard } from '../../components/CreateOfferWizard';
 import { CustomSelect } from '../../components/CustomSelect';
 import { GratozLogo } from '../../components/GratozLogo';
+import { ManageBranchesSection } from '../../components/ManageBranchesSection';
+import { ManageOffersSection } from '../../components/ManageOffersSection';
+import { ManageStaffSection } from '../../components/ManageStaffSection';
+import { OfferDetailPartnerView } from '../../components/OfferDetailPartnerView';
+import { PartnerProfileSection } from '../../components/PartnerProfileSection';
+import { ReportsAnalyticsSection } from '../../components/ReportsAnalyticsSection';
+import { StaffMitraPortal } from '../../components/StaffMitraPortal';
+import { VoucherUsageSection } from '../../components/VoucherUsageSection';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import type {
@@ -40,14 +55,25 @@ import type {
 } from '../../types/gratoz';
 import { formatDateId, formatRupiah } from '../../utils/format';
 
-type BizTab = 'dashboard' | 'offers' | 'verify' | 'claims' | 'branches' | 'help';
+type BizTab =
+  | 'dashboard'
+  | 'profile'
+  | 'offers'
+  | 'offer_detail'
+  | 'verify'
+  | 'claims'
+  | 'reports'
+  | 'branches'
+  | 'staff'
+  | 'help';
 
 interface StaffRow {
   id: number;
   role_label: string;
   can_manage_offers: boolean;
   can_verify_vouchers: boolean;
-  user?: { id: number; name: string; email: string };
+  is_active?: boolean;
+  user?: { id: number; name: string; email: string; phone?: string | null; avatar_url?: string | null };
   branch?: { id: number; name: string; branch_code: string } | null;
 }
 
@@ -213,14 +239,161 @@ function CategoryLogoBadge({ slug }: { slug?: string | null }) {
   );
 }
 
+function formatBizActivityTime(iso?: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startTarget = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const diffDays = Math.round((startToday - startTarget) / 86400000);
+  const timeStr = `${date.getHours().toString().padStart(2, '0')}.${date.getMinutes().toString().padStart(2, '0')}`;
+  if (diffDays === 0) return `Hari ini, ${timeStr}`;
+  if (diffDays === 1) return `Kemarin, ${timeStr}`;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return `${date.getDate()} ${months[date.getMonth()]}`;
+}
+
+function PartnerClaimsTrendChart({ claims }: { claims: PartnerClaim[] }) {
+  const bucketMap = new Map<string, { label: string; count: number; ts: number }>();
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  for (const c of claims) {
+    const dt = new Date(c.claimed_at);
+    if (Number.isNaN(dt.getTime())) continue;
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const existing = bucketMap.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      bucketMap.set(key, {
+        label: `${dt.getDate()} ${months[dt.getMonth()]}`,
+        count: 1,
+        ts: new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime(),
+      });
+    }
+  }
+
+  let points = Array.from(bucketMap.values())
+    .sort((a, b) => a.ts - b.ts)
+    .slice(-5);
+
+  if (points.length === 0) {
+    return (
+      <div className="h-[108px] flex items-center justify-center rounded-xl bg-slate-50/80 border border-dashed border-slate-200 text-[10px] text-slate-400 text-center px-2">
+        Belum ada data tren klaim
+      </div>
+    );
+  }
+
+  if (points.length === 1) {
+    points = [
+      { label: 'Awal', count: 0, ts: points[0].ts - 86400000 },
+      points[0],
+    ];
+  }
+
+  const maxVal = Math.max(4, ...points.map((p) => p.count));
+  const yTop = Math.ceil(maxVal / 2) * 2;
+  const W = 210;
+  const H = 104;
+  const padL = 22;
+  const padR = 10;
+  const padT = 10;
+  const padB = 20;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+
+  const coords = points.map((p, idx) => {
+    const x = padL + (points.length === 1 ? innerW / 2 : (idx / (points.length - 1)) * innerW);
+    const y = padT + innerH - (p.count / yTop) * innerH;
+    return { ...p, x, y };
+  });
+
+  const lineD = coords.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
+  const areaD = `${lineD} L${coords[coords.length - 1].x.toFixed(1)},${(padT + innerH).toFixed(1)} L${coords[0].x.toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
+  const gridSteps = [0, 0.5, 1];
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[108px] overflow-visible" aria-label="Grafik tren klaim voucher">
+      <defs>
+        <linearGradient id="bizTrendFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#16A34A" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="#16A34A" stopOpacity="0.03" />
+        </linearGradient>
+      </defs>
+
+      {gridSteps.map((frac) => {
+        const y = padT + innerH - frac * innerH;
+        const tickVal = Math.round(frac * yTop);
+        return (
+          <g key={frac}>
+            <line
+              x1={padL}
+              y1={y}
+              x2={W - padR}
+              y2={y}
+              stroke="#E2E8F0"
+              strokeWidth="1"
+            />
+            <text
+              x={padL - 4}
+              y={y + 3}
+              textAnchor="end"
+              fill="#64748B"
+              fontSize="8"
+              fontWeight="600"
+            >
+              {tickVal}
+            </text>
+          </g>
+        );
+      })}
+
+      <path d={areaD} fill="url(#bizTrendFill)" />
+      <path d={lineD} fill="none" stroke="#0B9A5B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+
+      {coords.map((pt, i) => (
+        <g key={`${pt.label}-${i}`}>
+          <circle cx={pt.x} cy={pt.y} r="3.4" fill="#FFFFFF" stroke="#0B9A5B" strokeWidth="2" />
+          {(i === 0 || i === coords.length - 1 || coords.length <= 4 || i === Math.floor(coords.length / 2)) && (
+            <text
+              x={pt.x}
+              y={H - 4}
+              textAnchor={i === 0 ? 'start' : i === coords.length - 1 ? 'end' : 'middle'}
+              fill="#64748B"
+              fontSize="7.5"
+              fontWeight="600"
+            >
+              {pt.label}
+            </text>
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 export function BusinessPortalPage() {
-  const { user, loginWithPassword, registerAccount, refreshUser, isMobileView } = useAuth();
+  const {
+    user,
+    loginWithPassword,
+    registerAccount,
+    refreshUser,
+    logout,
+    unreadNotifications,
+    isMobileView,
+    mobilePreviewMode,
+  } = useAuth();
   const { showToast } = useToast();
 
   const isAuthorized =
     user && (user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin');
 
   const [tab, setTab] = useState<BizTab>('dashboard');
+  const [bizDrawerOpen, setBizDrawerOpen] = useState(false);
+  const [staffModePreview, setStaffModePreview] = useState(false);
+  const perfCardRef = useRef<HTMLDivElement>(null);
   const [dashboard, setDashboard] = useState<BusinessDashboardResponse | null>(null);
   const [activePartnerScope, setActivePartnerScope] = useState<number | 'all' | 'default'>('default');
   const [activeBranchId, setActiveBranchId] = useState<number | 'all'>('all');
@@ -230,8 +403,7 @@ export function BusinessPortalPage() {
   const [claims, setClaims] = useState<PartnerClaim[]>([]);
   const [branches, setBranches] = useState<PartnerBranch[]>([]);
   const [staffList, setStaffList] = useState<StaffRow[]>([]);
-  const [claimFilter, setClaimFilter] = useState('all');
-  const [offerFilter, setOfferFilter] = useState('all');
+  const [selectedOfferId, setSelectedOfferId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Portal search & pagination state across every list
@@ -239,10 +411,7 @@ export function BusinessPortalPage() {
   const [dashOfferPage, setDashOfferPage] = useState(1);
   const [dashClaimSearch, setDashClaimSearch] = useState('');
   const [dashClaimPage, setDashClaimPage] = useState(1);
-  const [offerSearch, setOfferSearch] = useState('');
   const [offersPage, setOffersPage] = useState(1);
-  const [claimSearch, setClaimSearch] = useState('');
-  const [claimsPage, setClaimsPage] = useState(1);
   const [branchSearch, setBranchSearch] = useState('');
   const [branchesPage, setBranchesPage] = useState(1);
   const [staffSearch, setStaffSearch] = useState('');
@@ -251,7 +420,6 @@ export function BusinessPortalPage() {
   const dashOffersRef = useRef<HTMLDivElement>(null);
   const dashClaimsRef = useRef<HTMLDivElement>(null);
   const offersSectionRef = useRef<HTMLDivElement>(null);
-  const claimsSectionRef = useRef<HTMLDivElement>(null);
   const branchesSectionRef = useRef<HTMLDivElement>(null);
   const staffSectionRef = useRef<HTMLDivElement>(null);
 
@@ -277,41 +445,12 @@ export function BusinessPortalPage() {
     can_redeem: boolean;
   } | null>(null);
   const [upsellAmount, setUpsellAmount] = useState('0');
+  const [verificationNote, setVerificationNote] = useState('');
   const [verifying, setVerifying] = useState(false);
 
-  // Create Offer Modal State
+  // Create Offer Multi-Step Wizard Modal State (OW-06..10)
   const [showCreateOffer, setShowCreateOffer] = useState(false);
-  const [newOffer, setNewOffer] = useState({
-    partner_id: 0,
-    category_slug: 'food' as 'food' | 'fun',
-    subcategory: 'Restoran',
-    title: '',
-    benefit_type: 'free_product' as 'free_product' | 'free_service' | 'bonus' | 'discount',
-    benefit_label: 'Gratis 1 porsi',
-    requires_purchase: false,
-    purchase_requirement_note: '',
-    description: '',
-    quota_total: 100,
-    quota_new_customer: 70,
-    quota_returning_customer: 30,
-    target_audience: 'all' as 'all' | 'new_customer' | 'returning_customer',
-    claim_limit_per_member: 1,
-    claim_limit_per_partner_period: 2,
-    reservation_mode: 'none' as 'none' | 'auto' | 'approval',
-    duration_minutes: 60,
-    slot_capacity: 5,
-    time_window_label: '10:00 - 21:00',
-    submit_mode: 'active' as 'active' | 'review',
-  });
 
-  // Add Branch & Add Staff State
-  const [branchName, setBranchName] = useState('');
-  const [branchAddress, setBranchAddress] = useState('');
-  const [branchCity, setBranchCity] = useState('Bekasi');
-  const [staffName, setStaffName] = useState('');
-  const [staffEmail, setStaffEmail] = useState('');
-  const [staffPassword, setStaffPassword] = useState('');
-  const [staffBranchId, setStaffBranchId] = useState<string>('');
 
   const loadAll = async () => {
     if (!isAuthorized) return;
@@ -323,7 +462,7 @@ export function BusinessPortalPage() {
         scopeQs.set('branch_id', String(activeBranchId));
       }
       const claimsQs = new URLSearchParams(scopeQs);
-      claimsQs.set('status', claimFilter);
+      claimsQs.set('status', 'all');
 
       const [dashRes, offersRes, claimsRes, branchRes, staffRes] = await Promise.all([
         apiRequest<BusinessDashboardResponse>(`/business/dashboard?${scopeQs.toString()}`),
@@ -340,13 +479,6 @@ export function BusinessPortalPage() {
       if (activePartnerScope === 'default' && dashRes.scoped_partner_id) {
         setActivePartnerScope(dashRes.scoped_partner_id);
       }
-      const targetPartnerId =
-        typeof activePartnerScope === 'number'
-          ? activePartnerScope
-          : dashRes.scoped_partner_id || dashRes.partners[0]?.id || 0;
-      if (targetPartnerId) {
-        setNewOffer((prev) => ({ ...prev, partner_id: targetPartnerId }));
-      }
       if (dashRes.permissions.is_staff) {
         setTab((prev) => (prev === 'dashboard' ? 'verify' : prev));
       }
@@ -359,11 +491,10 @@ export function BusinessPortalPage() {
 
   useEffect(() => {
     loadAll();
-  }, [user, claimFilter, activePartnerScope, activeBranchId]);
+  }, [user, activePartnerScope, activeBranchId]);
 
   useEffect(() => {
     setOffersPage(1);
-    setClaimsPage(1);
     setDashOfferPage(1);
     setDashClaimPage(1);
     setBranchesPage(1);
@@ -372,11 +503,7 @@ export function BusinessPortalPage() {
 
   useEffect(() => {
     setOffersPage(1);
-  }, [offerFilter, offerSearch, isMobileView]);
-
-  useEffect(() => {
-    setClaimsPage(1);
-  }, [claimFilter, claimSearch, isMobileView]);
+  }, [isMobileView]);
 
   useEffect(() => {
     setDashOfferPage(1);
@@ -672,6 +799,13 @@ export function BusinessPortalPage() {
                 Masuk Mitra
               </button>
 
+              <Link
+                to="/business/staff-login"
+                className="gratoz-press w-full py-3 px-6 rounded-full bg-white/95 hover:bg-white text-[#044B2F] font-extrabold text-sm text-center shadow-md transition"
+              >
+                Login Staff / Kasir Cabang
+              </Link>
+
               <button
                 type="button"
                 onClick={() => setBizAuthView('register')}
@@ -827,6 +961,15 @@ export function BusinessPortalPage() {
                   </p>
                 </div>
                 {loginFormEl}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-500">Kasir atau Staff Cabang?</span>
+                  <Link
+                    to="/business/staff-login"
+                    className="font-extrabold text-[#0B7A4B] hover:underline"
+                  >
+                    Buka Login Staff Mitra →
+                  </Link>
+                </div>
               </div>
             ) : (
               <div className="space-y-3.5">
@@ -878,12 +1021,14 @@ export function BusinessPortalPage() {
           body: JSON.stringify({
             voucher_id: lookupResult.voucher.id,
             voluntary_upsell_amount: Number(upsellAmount || 0),
+            verification_note: verificationNote.trim() || null,
           }),
         }
       );
       showToast(res.message, 'success');
       setLookupResult({ voucher: res.voucher, qr_expired: false, can_redeem: false });
       setUpsellAmount('0');
+      setVerificationNote('');
       loadAll();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Verifikasi gagal', 'error');
@@ -905,22 +1050,6 @@ export function BusinessPortalPage() {
     }
   };
 
-  const handleCreateOffer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await apiRequest<{ message: string }>('/business/offers', {
-        method: 'POST',
-        body: JSON.stringify(newOffer),
-      });
-      showToast(res.message, 'success');
-      setShowCreateOffer(false);
-      setNewOffer((prev) => ({ ...prev, title: '', description: '' }));
-      loadAll();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal membuat penawaran', 'error');
-    }
-  };
-
   const handleOfferStatus = async (offerId: number, status: string) => {
     try {
       const res = await apiRequest<{ message: string }>(`/business/offers/${offerId}/status`, {
@@ -933,80 +1062,6 @@ export function BusinessPortalPage() {
       showToast(err instanceof Error ? err.message : 'Gagal mengubah status', 'error');
     }
   };
-
-  const targetCreatePartnerId =
-    (typeof activePartnerScope === 'number' ? activePartnerScope : null) ||
-    dashboard?.partners[0]?.id;
-
-  const handleCreateBranch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!targetCreatePartnerId) return;
-    try {
-      const res = await apiRequest<{ message: string }>('/business/branches', {
-        method: 'POST',
-        body: JSON.stringify({
-          partner_id: targetCreatePartnerId,
-          name: branchName,
-          address: branchAddress,
-          city: branchCity,
-        }),
-      });
-      showToast(res.message, 'success');
-      setBranchName('');
-      setBranchAddress('');
-      loadAll();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal menambah cabang', 'error');
-    }
-  };
-
-  const handleCreateStaff = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!targetCreatePartnerId) return;
-    try {
-      const res = await apiRequest<{ message: string }>('/business/staff', {
-        method: 'POST',
-        body: JSON.stringify({
-          partner_id: targetCreatePartnerId,
-          branch_id: staffBranchId ? Number(staffBranchId) : null,
-          name: staffName,
-          email: staffEmail,
-          password: staffPassword,
-          can_manage_offers: false,
-        }),
-      });
-      showToast(res.message, 'success');
-      setStaffName('');
-      setStaffEmail('');
-      loadAll();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal menambah petugas', 'error');
-    }
-  };
-
-  const offerNeedle = offerSearch.trim().toLowerCase();
-  const filteredOffers = offers.filter((o) => {
-    if (offerFilter !== 'all' && o.status !== offerFilter) return false;
-    if (!offerNeedle) return true;
-    return (
-      o.title.toLowerCase().includes(offerNeedle) ||
-      o.benefit_label.toLowerCase().includes(offerNeedle) ||
-      (o.subcategory || '').toLowerCase().includes(offerNeedle) ||
-      (o.partner?.name || '').toLowerCase().includes(offerNeedle)
-    );
-  });
-
-  const claimNeedle = claimSearch.trim().toLowerCase();
-  const filteredClaims = claims.filter((c) => {
-    if (!claimNeedle) return true;
-    return (
-      c.voucher_code.toLowerCase().includes(claimNeedle) ||
-      c.offer_title.toLowerCase().includes(claimNeedle) ||
-      c.member_name.toLowerCase().includes(claimNeedle) ||
-      c.branch_name.toLowerCase().includes(claimNeedle) ||
-      (c.reservation_slot || '').toLowerCase().includes(claimNeedle)
-    );
-  });
 
   const dashOfferNeedle = dashOfferSearch.trim().toLowerCase();
   const filteredDashOffers = (dashboard?.active_offers || []).filter((o) => {
@@ -1052,7 +1107,6 @@ export function BusinessPortalPage() {
 
   const dashPageSize = isMobileView ? 3 : 4;
   const offersPageSize = isMobileView ? 4 : 6;
-  const claimsPageSize = isMobileView ? 4 : 6;
   const branchPageSize = isMobileView ? 4 : 5;
   const staffPageSize = isMobileView ? 4 : 5;
 
@@ -1063,14 +1117,6 @@ export function BusinessPortalPage() {
   const pagedDashClaims = filteredDashClaims.slice(
     (dashClaimPage - 1) * dashPageSize,
     dashClaimPage * dashPageSize
-  );
-  const pagedOffers = filteredOffers.slice(
-    (offersPage - 1) * offersPageSize,
-    offersPage * offersPageSize
-  );
-  const pagedClaims = filteredClaims.slice(
-    (claimsPage - 1) * claimsPageSize,
-    claimsPage * claimsPageSize
   );
   const pagedBranches = filteredBranches.slice(
     (branchesPage - 1) * branchPageSize,
@@ -1122,10 +1168,13 @@ export function BusinessPortalPage() {
 
   const portalNavOptions = [
     { id: 'dashboard' as BizTab, label: 'Dashboard Mitra', icon: LayoutDashboard, badge: 'Ringkasan' },
+    { id: 'profile' as BizTab, label: 'Profil Mitra', icon: Store, badge: 'Profil' },
     { id: 'verify' as BizTab, label: 'Verifikasi QR / Kasir', icon: QrCode, badge: 'Kasir' },
     { id: 'offers' as BizTab, label: 'Kelola Penawaran', icon: ClipboardList, badge: `${offers.length}` },
-    { id: 'claims' as BizTab, label: 'Transaksi & Klaim', icon: TrendingUp, badge: `${claims.length}` },
-    { id: 'branches' as BizTab, label: 'Cabang & Petugas', icon: Building2, badge: `${branches.length}` },
+    { id: 'claims' as BizTab, label: 'Penggunaan Voucher', icon: Ticket, badge: `${claims.length}` },
+    { id: 'reports' as BizTab, label: 'Laporan & Statistik', icon: BarChart3, badge: 'Grafik' },
+    { id: 'branches' as BizTab, label: 'Kelola Cabang', icon: Building2, badge: `${branches.length}` },
+    { id: 'staff' as BizTab, label: 'Kelola Staf & Akses', icon: Users, badge: `${staffList.length}` },
     { id: 'help' as BizTab, label: 'Pusat Bantuan', icon: HelpCircle },
   ];
 
@@ -1140,294 +1189,817 @@ export function BusinessPortalPage() {
     return map[status] || { label: status, cls: 'bg-slate-100 text-slate-700' };
   };
 
+  const featuredOffer = dashboard?.active_offers.find((o) => o.status === 'active') || dashboard?.active_offers[0] || null;
+  const partnerCityLabel = selectedBranch
+    ? `${selectedBranch.city} (${selectedBranch.branch_code})`
+    : activePartnerBranches[0]?.city
+    ? `${activePartnerBranches[0].city}${activePartnerBranches.length > 1 ? ` • ${activePartnerBranches.length} cabang` : ''}`
+    : `${branches.length} cabang aktif`;
+
+  const partnerRating = activePartner?.rating ?? 0;
+  const partnerReviewCount = activePartner?.review_count ?? 0;
+
+  if (dashboard && (user.role === 'partner_staff' || staffModePreview)) {
+    return (
+      <StaffMitraPortal
+        user={user}
+        dashboard={dashboard}
+        offers={offers}
+        claims={claims}
+        branches={branches}
+        onRefresh={loadAll}
+        onExitPreview={user.role !== 'partner_staff' ? () => setStaffModePreview(false) : undefined}
+      />
+    );
+  }
+
   return (
-    <div className={`max-w-7xl mx-auto w-full ${isMobileView ? 'px-4 py-4 space-y-4' : 'px-6 py-6 space-y-5'}`}>
-      {/* Top Partner Profile Header matching Clean Mockup + Uploadable Profile Photo */}
-      <div
-        className={`bg-white border border-slate-200/90 shadow-xs space-y-4 ${
-          isMobileView ? 'rounded-2xl p-4' : 'rounded-3xl p-5'
-        }`}
-      >
-        <div
-          className={`flex ${
-            isMobileView ? 'flex-col gap-3.5' : 'flex-row items-center justify-between gap-4'
-          }`}
-        >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="relative shrink-0">
-              <input
-                ref={partnerPhotoInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handlePartnerPhotoUpload}
-                className="hidden"
-              />
-              <div className="w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-full bg-emerald-50 ring-4 ring-emerald-50/90 border border-slate-200 overflow-hidden shadow-xs">
-                <img
-                  src={
-                    activePartner?.logo_url ||
-                    activePartner?.cover_url ||
-                    user.avatar_url ||
-                    '/images/ayam-geprek.jpg'
-                  }
-                  alt={activePartner?.name || 'GRATOZ Business'}
-                  className="w-full h-full object-cover"
-                />
+    <div className="flex-1 flex flex-col bg-[#F7FAF8]">
+      {/* Hidden Partner Profile Photo Input */}
+      <input
+        ref={partnerPhotoInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handlePartnerPhotoUpload}
+        className="hidden"
+      />
+
+      {/* Mobile Custom White Header */}
+      {isMobileView && (
+        <header className="sticky top-0 z-30 bg-white border-b border-slate-100 px-3 h-13 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {tab === 'profile' ||
+            tab === 'branches' ||
+            tab === 'staff' ||
+            tab === 'offers' ||
+            tab === 'offer_detail' ||
+            tab === 'claims' ||
+            tab === 'reports' ? (
+              <button
+                type="button"
+                onClick={() => setTab(tab === 'offer_detail' ? 'offers' : 'dashboard')}
+                aria-label="Kembali"
+                className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setBizDrawerOpen(true)}
+                aria-label="Menu Dashboard Mitra"
+                className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0"
+              >
+                <Menu className="w-5 h-5 stroke-[2.2]" />
+              </button>
+            )}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="inline-flex flex-col items-center leading-none shrink-0">
+                <span className="font-black text-[18px] tracking-tight text-[#044B2F]">GRATOZ</span>
+                <svg width="62" height="7" viewBox="0 0 110 14" fill="none" className="-mt-1" aria-hidden="true">
+                  <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.4" strokeLinecap="round" />
+                </svg>
               </div>
-              {canManageOffers && (
+              <span className="px-1.5 py-0.5 rounded-md bg-[#FFD23F] text-slate-950 text-[8.5px] font-extrabold shrink-0">
+                Business
+              </span>
+              <h1 className="text-[12.5px] font-extrabold text-slate-900 truncate">
+                {tab === 'profile'
+                  ? 'Profil Mitra'
+                  : tab === 'branches'
+                  ? 'Kelola Cabang'
+                  : tab === 'staff'
+                  ? 'Kelola Staf & Akses'
+                  : tab === 'offers'
+                  ? 'Kelola Penawaran'
+                  : tab === 'offer_detail'
+                  ? 'Detail Penawaran'
+                  : tab === 'claims'
+                  ? 'Penggunaan Voucher'
+                  : tab === 'reports'
+                  ? 'Laporan & Statistik'
+                  : 'Dashboard Mitra'}
+              </h1>
+            </div>
+          </div>
+
+          {tab === 'dashboard' && (
+            <div className="flex items-center gap-0.5 shrink-0">
+              <Link
+                to="/notifications"
+                aria-label="Notifikasi"
+                className="relative w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F]"
+              >
+                <Bell className="w-[18px] h-[18px] stroke-[2]" />
+                {unreadNotifications > 0 && (
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                )}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setTab('help')}
+                aria-label="Bantuan Mitra"
+                className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] cursor-pointer"
+              >
+                <HelpCircle className="w-[18px] h-[18px] stroke-[2]" />
+              </button>
+            </div>
+          )}
+        </header>
+      )}
+
+      {/* Left Slide-in Navigation Drawer on Mobile */}
+      {isMobileView &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            aria-hidden={!bizDrawerOpen}
+            className={`${mobilePreviewMode ? 'absolute' : 'fixed'} inset-0 z-50 transition-opacity duration-300 ${
+              bizDrawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <button
+              type="button"
+              aria-label="Tutup menu mitra"
+              onClick={() => setBizDrawerOpen(false)}
+              className="absolute inset-0 w-full h-full bg-slate-950/45 backdrop-blur-[2px] cursor-pointer"
+            />
+            <aside
+              className={`relative z-10 h-full w-[276px] max-w-[82%] bg-white shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                bizDrawerOpen ? 'translate-x-0' : '-translate-x-full'
+              }`}
+            >
+              <div
+                className="p-4 pt-5 text-white space-y-2.5 shrink-0"
+                style={{ background: 'linear-gradient(135deg, #0D9460 0%, #066B44 55%, #044B2F 100%)' }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="w-12 h-12 rounded-full bg-white ring-2 ring-[#FFD23F] overflow-hidden shrink-0">
+                    <img
+                      src={
+                        activePartner?.logo_url ||
+                        activePartner?.cover_url ||
+                        user.avatar_url ||
+                        '/images/ayam-geprek.jpg'
+                      }
+                      alt={activePartner?.name || 'GRATOZ Business'}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBizDrawerOpen(false)}
+                    aria-label="Tutup drawer"
+                    className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="space-y-0.5">
+                  <p className="font-extrabold text-sm truncate">
+                    {activePartner?.name || 'GRATOZ Business'}
+                  </p>
+                  <p className="text-[11px] text-emerald-100 truncate">
+                    {dashboard?.permissions.is_staff ? 'Kasir / Petugas Cabang' : 'Pemilik Mitra'}
+                  </p>
+                </div>
+              </div>
+
+              <nav className="flex-1 overflow-y-auto p-3 space-y-1 text-xs font-bold">
+                {portalNavOptions.map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTab(item.id);
+                        setBizDrawerOpen(false);
+                      }}
+                      className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition ${
+                        active
+                          ? 'bg-[#E6F5EE] text-[#044B2F]'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="w-4 h-4 text-[#0B7A4B]" />
+                        {item.label}
+                      </span>
+                      {item.badge && (
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+                <div className="my-2 border-t border-slate-100" />
                 <button
                   type="button"
-                  onClick={() => partnerPhotoInputRef.current?.click()}
-                  disabled={uploadingPartnerPhoto}
-                  title="Upload Foto Profil Mitra"
-                  aria-label="Upload Foto Profil Mitra"
-                  className="gratoz-press absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white border-2 border-white shadow-md flex items-center justify-center cursor-pointer"
+                  onClick={() => {
+                    setBizDrawerOpen(false);
+                    setStaffModePreview(true);
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#EEF8F2] text-[#044B2F] hover:bg-[#D5EEE2] flex items-center gap-2.5 cursor-pointer"
                 >
-                  <Camera className={`w-3.5 h-3.5 ${uploadingPartnerPhoto ? 'animate-pulse' : ''}`} />
+                  <Users className="w-4 h-4 text-[#0B7A4B]" />
+                  Mode Staff Mitra
                 </button>
-              )}
-            </div>
+                <Link
+                  to="/"
+                  onClick={() => setBizDrawerOpen(false)}
+                  className="px-3 py-2.5 rounded-xl text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
+                >
+                  <ArrowLeft className="w-4 h-4 text-[#0B7A4B]" />
+                  Kembali ke Katalog Publik
+                </Link>
+              </nav>
 
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 truncate">
+              <div className="p-3 border-t border-slate-100 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setBizDrawerOpen(false);
+                    await logout();
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Keluar Akun
+                </button>
+              </div>
+            </aside>
+          </div>,
+          (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
+        )}
+
+      <div className={`max-w-7xl mx-auto w-full flex-1 flex flex-col ${isMobileView ? 'px-3.5 py-3 space-y-3' : 'px-6 py-6 space-y-5'}`}>
+        {/* Emerald Wave Partner Hero Banner (hidden inside sub-pages that render tailored headers/heroes) */}
+        {tab === 'dashboard' && (
+        <section
+          className={`gratoz-pop relative overflow-hidden text-white shadow-[0_12px_26px_-14px_rgba(4,75,47,0.5)] ${
+            isMobileView ? 'rounded-[20px] px-3.5 py-3.5' : 'rounded-3xl px-6 py-5'
+          }`}
+          style={{
+            background: 'linear-gradient(122deg, #045A38 0%, #097A4B 48%, #0E9A5C 84%, #18B46C 100%)',
+          }}
+        >
+          <svg
+            viewBox="0 0 420 120"
+            fill="none"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="bizHeroWave1" x1="160" y1="0" x2="420" y2="120" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#34D399" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#4ADE80" stopOpacity="0.42" />
+              </linearGradient>
+              <linearGradient id="bizHeroWave2" x1="0" y1="120" x2="260" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#023F27" stopOpacity="0.52" />
+                <stop offset="100%" stopColor="#065F3B" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d="M0 84C90 104 190 62 292 86C352 100 390 58 420 34V120H0V84Z" fill="url(#bizHeroWave1)" />
+            <path d="M0 0H120C82 22 50 62 0 106V0Z" fill="url(#bizHeroWave2)" />
+          </svg>
+
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="relative shrink-0">
+                <div
+                  className={`${
+                    isMobileView ? 'w-[66px] h-[66px]' : 'w-[78px] h-[78px]'
+                  } rounded-full bg-white ring-[3px] ring-white/85 shadow-lg overflow-hidden`}
+                >
+                  <img
+                    src={
+                      activePartner?.logo_url ||
+                      activePartner?.cover_url ||
+                      user.avatar_url ||
+                      '/images/ayam-geprek.jpg'
+                    }
+                    alt={activePartner?.name || 'GRATOZ Business'}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                {canManageOffers && (
+                  <button
+                    type="button"
+                    onClick={() => partnerPhotoInputRef.current?.click()}
+                    disabled={uploadingPartnerPhoto}
+                    title="Upload Foto Profil Mitra"
+                    aria-label="Upload Foto Profil Mitra"
+                    className="gratoz-press absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#FFD23F] hover:bg-[#F5B700] text-slate-950 border-2 border-[#045A38] shadow-md flex items-center justify-center cursor-pointer"
+                  >
+                    <Camera className={`w-3 h-3 ${uploadingPartnerPhoto ? 'animate-pulse' : ''}`} />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setTab('profile')}
+                className="min-w-0 flex-1 space-y-1 text-left cursor-pointer group"
+              >
+                <h2
+                  className={`${
+                    isMobileView ? 'text-[17px]' : 'text-[22px]'
+                  } font-extrabold leading-tight tracking-tight text-white truncate group-hover:underline`}
+                >
                   {selectedBranch
                     ? selectedBranch.name
                     : isAllPartnersScope
                     ? 'Semua Gerai Mitra'
                     : activePartner?.name || 'GRATOZ Business'}
-                </h1>
-                <BadgeCheck className="w-4 h-4 text-[#0B7A4B] shrink-0" />
-                {dashboard?.permissions.is_staff && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold shrink-0">
-                    Kasir Cabang
+                </h2>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD23F] text-slate-950 text-[9.5px] font-extrabold shadow-2xs">
+                    <CheckCircle2 className="w-3 h-3 fill-[#0B7A4B] text-[#FFD23F]" />
+                    {dashboard?.permissions.is_staff ? 'Kasir Cabang' : 'Mitra Terverifikasi'}
                   </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                <span className="font-semibold text-slate-600">
-                  {isAllPartnersScope
-                    ? `${dashboard?.partners.length || 0} gerai terhubung`
-                    : activePartner?.business_type || 'Mitra GRATOZ'}
-                </span>
-                <span>•</span>
-                <span>
-                  {user.staff_assignment?.branch
-                    ? `${user.staff_assignment.branch.name} (${user.staff_assignment.branch.branch_code})`
-                    : selectedBranch
-                    ? `${selectedBranch.city} (${selectedBranch.branch_code})`
-                    : `${branches.length} cabang aktif`}
-                </span>
-              </div>
-
-              {canManageOffers && (
-                <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => partnerPhotoInputRef.current?.click()}
-                    disabled={uploadingPartnerPhoto}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] text-[11px] font-bold cursor-pointer transition"
-                  >
-                    <Camera className="w-3 h-3" />
-                    {uploadingPartnerPhoto ? 'Mengunggah...' : 'Upload Foto Profil'}
-                  </button>
-                  {dashboard && dashboard.partners.length > 1 && (
-                    <CustomSelect
-                      value={isAllPartnersScope ? 'all' : String(activePartner?.id || '')}
-                      onChange={(val) => {
-                        setActivePartnerScope(val === 'all' ? 'all' : Number(val));
-                        setActiveBranchId('all');
-                      }}
-                      ariaLabel="Pilih gerai mitra"
-                      size="sm"
-                      className="w-44"
-                      options={[
-                        { value: 'all', label: 'Semua Gerai', badge: `${dashboard.partners.length}` },
-                        ...dashboard.partners.map((p) => ({
-                          value: String(p.id),
-                          label: p.name,
-                          badge: p.business_type,
-                        })),
-                      ]}
-                    />
-                  )}
-                  {!isAllPartnersScope && activePartnerBranches.length > 1 && (
-                    <CustomSelect
-                      value={activeBranchId === 'all' ? 'all' : String(activeBranchId)}
-                      onChange={(val) => setActiveBranchId(val === 'all' ? 'all' : Number(val))}
-                      ariaLabel="Pilih cabang mitra"
-                      size="sm"
-                      className="w-44"
-                      options={[
-                        { value: 'all', label: 'Semua Cabang', badge: `${activePartnerBranches.length}` },
-                        ...activePartnerBranches.map((b) => ({
-                          value: String(b.id),
-                          label: b.name,
-                          badge: b.city,
-                        })),
-                      ]}
-                    />
-                  )}
                 </div>
-              )}
-            </div>
-          </div>
-
-          <div className={isMobileView ? 'grid grid-cols-2 gap-2.5 w-full' : 'flex items-center gap-2.5 shrink-0'}>
-            <button
-              type="button"
-              onClick={() => setTab('verify')}
-              className={`${
-                !canManageOffers && isMobileView ? 'col-span-2' : ''
-              } gratoz-press px-4 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap`}
-            >
-              <QrCode className="w-4 h-4 shrink-0" />
-              <span>Verifikasi QR</span>
-            </button>
-            {canManageOffers && (
-              <button
-                type="button"
-                onClick={() => setShowCreateOffer(true)}
-                className="gratoz-press px-4 py-2.5 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shadow-xs"
-              >
-                <Plus className="w-4 h-4 shrink-0" />
-                <span>Buat Penawaran</span>
+                <p className="flex items-center gap-1 text-[10.5px] text-emerald-50/95 truncate">
+                  <Utensils className="w-3 h-3 text-emerald-200 shrink-0" />
+                  <span className="truncate">
+                    {isAllPartnersScope
+                      ? `${dashboard?.partners.length || 0} gerai terhubung`
+                      : activePartner?.business_type || 'Food & Beverage'}
+                  </span>
+                </p>
+                <p className="flex items-center gap-1 text-[10.5px] text-emerald-50/95 truncate">
+                  <MapPin className="w-3 h-3 text-emerald-200 shrink-0" />
+                  <span className="truncate">
+                    {user.staff_assignment?.branch
+                      ? `${user.staff_assignment.branch.name} (${user.staff_assignment.branch.branch_code})`
+                      : partnerCityLabel}
+                  </span>
+                </p>
               </button>
+            </div>
+
+            {/* Right: Storefront Awning OPEN Sticker SVG */}
+            <svg
+              width={isMobileView ? '68' : '90'}
+              height={isMobileView ? '64' : '82'}
+              viewBox="0 0 88 80"
+              fill="none"
+              className="relative z-10 shrink-0 drop-shadow-[0_8px_14px_rgba(2,63,39,0.4)]"
+              aria-hidden="true"
+            >
+              {/* Shop wall */}
+              <rect x="10" y="34" width="68" height="40" rx="6" fill="#FFFFFF" />
+              <rect x="16" y="40" width="56" height="28" rx="4" fill="#0B7A4B" />
+              {/* Hanging OPEN sign */}
+              <path d="M36 40L44 33L52 40" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+              <rect x="24" y="45" width="40" height="17" rx="4" fill="#FFFFFF" />
+              <text x="44" y="57" textAnchor="middle" fill="#044B2F" fontSize="10.5" fontWeight="900" letterSpacing="0.6">OPEN</text>
+              {/* Orange & white striped awning */}
+              <path d="M12 12H76L82 32C82 36.4 78.4 40 74 40C69.6 40 66 36.4 66 32C66 36.4 62.4 40 58 40C53.6 40 50 36.4 50 32C50 36.4 46.4 40 42 40C37.6 40 34 36.4 34 32C34 36.4 30.4 40 26 40C21.6 40 18 36.4 18 32C18 36.4 14.4 40 10 40C7.8 40 6 38.2 6 36L12 12Z" fill="#FFF7ED" />
+              <path d="M12 12H24L18 36C18 38.2 15.5 40 12 40C8.5 40 6 38.2 6 36L12 12Z" fill="#F59E0B" />
+              <path d="M36 12H50L50 36C50 38.2 46.5 40 42 40C37.5 40 34 38.2 34 36L36 12Z" fill="#F59E0B" />
+              <path d="M62 12H76L82 36C82 38.2 78.5 40 74 40C69.5 40 66 38.2 66 36L62 12Z" fill="#F59E0B" />
+              {/* Awning top bar */}
+              <rect x="8" y="69" width="72" height="5" rx="2.5" fill="#E6F5EE" />
+            </svg>
+          </div>
+        </section>
+        )}
+
+        {/* Scope Selectors (when multiple partners or branches exist) */}
+        {canManageOffers && dashboard && (dashboard.partners.length > 1 || (!isAllPartnersScope && activePartnerBranches.length > 1)) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {dashboard.partners.length > 1 && (
+              <CustomSelect
+                value={isAllPartnersScope ? 'all' : String(activePartner?.id || '')}
+                onChange={(val) => {
+                  setActivePartnerScope(val === 'all' ? 'all' : Number(val));
+                  setActiveBranchId('all');
+                }}
+                ariaLabel="Pilih gerai mitra"
+                size="sm"
+                className="flex-1 min-w-[140px] max-w-[220px]"
+                options={[
+                  { value: 'all', label: 'Semua Gerai', badge: `${dashboard.partners.length}` },
+                  ...dashboard.partners.map((p) => ({
+                    value: String(p.id),
+                    label: p.name,
+                    badge: p.business_type,
+                  })),
+                ]}
+              />
+            )}
+            {!isAllPartnersScope && activePartnerBranches.length > 1 && (
+              <CustomSelect
+                value={activeBranchId === 'all' ? 'all' : String(activeBranchId)}
+                onChange={(val) => setActiveBranchId(val === 'all' ? 'all' : Number(val))}
+                ariaLabel="Pilih cabang mitra"
+                size="sm"
+                className="flex-1 min-w-[140px] max-w-[220px]"
+                options={[
+                  { value: 'all', label: 'Semua Cabang', badge: `${activePartnerBranches.length}` },
+                  ...activePartnerBranches.map((b) => ({
+                    value: String(b.id),
+                    label: b.name,
+                    badge: b.city,
+                  })),
+                ]}
+              />
             )}
           </div>
-        </div>
-      </div>
+        )}
 
-      {/* Navigation: Sleek Dropdown on Mobile, Clean Tabs on Desktop */}
-      {isMobileView ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-2.5 shadow-xs space-y-1">
-          <p className="px-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-            Menu Portal Mitra
-          </p>
-          <CustomSelect
-            value={tab}
-            onChange={(val) => setTab(val as BizTab)}
-            ariaLabel="Pilih Menu Portal Mitra"
-            icon={<LayoutDashboard className="w-4 h-4" />}
-            options={portalNavOptions.map((item) => ({
-              value: item.id,
-              label: item.label,
-              badge: item.badge,
-            }))}
-          />
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-1.5 pb-1">
-          {portalNavOptions.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition ${
-                  tab === item.id
-                    ? 'bg-[#0B7A4B] text-white shadow-xs'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {item.label}
-              </button>
-            );
-          })}
+      {/* Navigation: Desktop Clean Tabs (Mobile uses Left Slide-in Drawer + Quick Actions Grid) */}
+      {!isMobileView && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {portalNavOptions.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition ${
+                    tab === item.id
+                      ? 'bg-[#0B7A4B] text-white shadow-xs'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          {canManageOffers && (
+            <button
+              type="button"
+              onClick={() => setShowCreateOffer(true)}
+              className="gratoz-press px-4 py-2.5 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <Plus className="w-4 h-4" />
+              Buat Penawaran
+            </button>
+          )}
         </div>
       )}
 
       {/* TAB 1: DASHBOARD */}
       {tab === 'dashboard' && dashboard && (
-        <div key="biz-tab-dashboard" className="gratoz-page-enter space-y-4">
-          <div className="space-y-3">
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900">Ringkasan</h2>
-            {isMobileView ? (
-              <div className="space-y-2.5">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs">
-                    <p className="text-[11px] font-semibold text-slate-500">Total Klaim</p>
-                    <p className="text-[26px] leading-tight font-extrabold text-[#0B7A4B] mt-1">
-                      {dashboard.kpi.total_claims}
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      <span className="font-semibold text-[#0B7A4B]">{dashboard.kpi.active_vouchers_count} aktif</span> • {dashboard.kpi.pending_reservations_count} menunggu
-                    </p>
-                  </div>
+        <div key="biz-tab-dashboard" className="gratoz-page-enter space-y-3">
+          {dashboard.permissions.is_staff && (
+            <div className="rounded-2xl bg-gradient-to-r from-[#044B2F] to-[#0B7A4B] text-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <span className="inline-block px-2 py-0.5 rounded-full bg-[#F5B700] text-slate-950 text-[10px] font-extrabold uppercase">
+                  Mode Kasir / Petugas Cabang (ST-02)
+                </span>
+                <p className="text-sm font-extrabold">
+                  {user?.staff_assignment?.branch?.name || 'Cabang Penugasan Aktif'}
+                </p>
+                <p className="text-xs text-emerald-100">
+                  Hari ini: {dashboard.kpi.today_claims_count ?? 0} klaim masuk •{' '}
+                  {dashboard.kpi.today_redeemed_count ?? 0} voucher diverifikasi
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab('verify')}
+                className="px-4 py-2 rounded-xl bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-xs font-extrabold cursor-pointer shrink-0"
+              >
+                Buka Verifikasi Kasir →
+              </button>
+            </div>
+          )}
 
-                  <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs">
-                    <p className="text-[11px] font-semibold text-slate-500">Pelanggan Baru</p>
-                    <p className="text-[26px] leading-tight font-extrabold text-[#0B7A4B] mt-1">
-                      {dashboard.kpi.new_customer_redeemed}
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      <span className="font-semibold text-[#0B7A4B]">{dashboard.kpi.redeemed_count} ditebus</span> ({dashboard.kpi.redemption_rate}%)
-                    </p>
-                  </div>
-                </div>
+          {/* 4-Column KPI Row matching Reference */}
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setTab('claims')}
+              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer hover:border-emerald-200 transition"
+            >
+              <Ticket className="w-5 h-5 text-[#044B2F]" />
+              <span className="text-[17px] sm:text-2xl font-extrabold text-[#044B2F] leading-tight">
+                {dashboard.kpi.total_claims.toLocaleString('id-ID')}
+              </span>
+              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-600 leading-tight">
+                Total Klaim
+              </span>
+            </button>
 
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-slate-500">Penjualan Tambahan Sukarela</p>
-                    <p className="text-2xl leading-tight font-extrabold text-[#0B7A4B] mt-1 truncate">
-                      {formatRupiah(dashboard.kpi.voluntary_upsell_total)}
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Transaksi opsional di lokasi • Pelanggan lama: {dashboard.kpi.returning_customer_redeemed}
-                    </p>
-                  </div>
-                  <span className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#0B7A4B] flex items-center justify-center shrink-0">
-                    <TrendingUp className="w-5 h-5" />
+            <button
+              type="button"
+              onClick={() => setTab('claims')}
+              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer hover:border-emerald-200 transition"
+            >
+              <CheckCircle2 className="w-5 h-5 text-[#044B2F]" />
+              <span className="text-[17px] sm:text-2xl font-extrabold text-[#044B2F] leading-tight">
+                {dashboard.kpi.redeemed_count.toLocaleString('id-ID')}
+              </span>
+              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-600 leading-tight">
+                Telah Digunakan
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('claims')}
+              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer hover:border-emerald-200 transition"
+            >
+              <Users className="w-5 h-5 text-[#044B2F]" />
+              <span className="text-[17px] sm:text-2xl font-extrabold text-[#044B2F] leading-tight">
+                {dashboard.kpi.new_customer_redeemed.toLocaleString('id-ID')}
+              </span>
+              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-600 leading-tight">
+                Member Baru
+              </span>
+            </button>
+
+            <div className="bg-[#FFFDF2] rounded-2xl border border-[#F5E3AC]/80 shadow-2xs py-2.5 px-1.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5">
+              <Star className="w-5 h-5 fill-[#F5B700] text-[#F5B700]" />
+              <span className="text-[17px] sm:text-2xl font-extrabold text-[#044B2F] leading-tight">
+                {partnerRating > 0 ? partnerRating.toFixed(1).replace('.', ',') : '-'}
+              </span>
+              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-600 leading-tight truncate max-w-full">
+                ({partnerReviewCount} Ulasan)
+              </span>
+            </div>
+          </div>
+
+          {/* Program Aktif Cream Highlight Strip */}
+          <button
+            type="button"
+            onClick={() => setTab('offers')}
+            className="gratoz-press w-full text-left rounded-2xl bg-[#FFFBF0] border border-[#F5E3AC]/90 px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-2xs cursor-pointer hover:bg-[#FFF6DB] transition"
+          >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <span className="w-9 h-9 rounded-xl bg-[#FEF0C7] text-[#D97706] flex items-center justify-center shrink-0">
+                <Megaphone className="w-4 h-4 -rotate-12 stroke-[2.2]" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[12.5px] font-extrabold text-slate-900 leading-tight">
+                  Program Aktif
+                </p>
+                <p className="text-[10.5px] text-slate-600 truncate mt-0.5">
+                  {featuredOffer
+                    ? `${featuredOffer.title} – s.d. ${formatDateId(featuredOffer.ends_at)}`
+                    : 'Belum ada program penawaran aktif'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <span
+                className={`px-2.5 py-1 rounded-full text-[9.5px] font-extrabold ${
+                  featuredOffer ? 'bg-[#DCFCE7] text-[#044B2F]' : 'bg-slate-200 text-slate-600'
+                }`}
+              >
+                {featuredOffer ? 'Sedang Berjalan' : 'Kosong'}
+              </span>
+              <ChevronRight className="w-4 h-4 text-[#044B2F]" />
+            </div>
+          </button>
+
+          {/* 4 Quick Action Cards Row */}
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (canManageOffers) setShowCreateOffer(true);
+                else showToast('Khusus pemilik mitra untuk membuat penawaran.', 'info');
+              }}
+              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
+            >
+              <span className="relative">
+                <Ticket className="w-5 h-5 text-[#044B2F]" />
+                <Plus className="w-2.5 h-2.5 bg-[#0B7A4B] text-white rounded-full absolute -bottom-0.5 -right-1 p-0.5 stroke-[3]" />
+              </span>
+              <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15]">
+                Buat
+                <br />
+                Penawaran
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('offers')}
+              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
+            >
+              <ClipboardList className="w-5 h-5 text-[#044B2F]" />
+              <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15]">
+                Kelola
+                <br />
+                Penawaran
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('verify')}
+              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
+            >
+              <QrCode className="w-5 h-5 text-[#044B2F]" />
+              <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15]">
+                Scan
+                <br />
+                Voucher
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('reports')}
+              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
+            >
+              <BarChart3 className="w-5 h-5 text-[#044B2F]" />
+              <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15]">
+                Laporan
+                <br />
+                &amp; Statistik
+              </span>
+            </button>
+          </div>
+
+          {/* Performa & Tren Klaim Voucher Card */}
+          <div
+            ref={perfCardRef}
+            className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 sm:p-5 grid grid-cols-12 gap-3 items-start"
+          >
+            <div className="col-span-5 space-y-2 min-w-0">
+              <div className="flex items-center gap-1.5">
+                <BarChart3 className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                <h3 className="text-[11.5px] sm:text-sm font-extrabold text-slate-900 leading-tight truncate">
+                  Performa Mitra
+                </h3>
+              </div>
+              <div className="space-y-1.5 text-[10px] sm:text-xs">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="flex items-center gap-1 text-slate-600 truncate">
+                    <Ticket className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Klaim</span>
                   </span>
+                  <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.total_claims}</span>
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="flex items-center gap-1 text-slate-600 truncate">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Digunakan</span>
+                  </span>
+                  <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.redeemed_count}</span>
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="flex items-center gap-1 text-slate-600 truncate">
+                    <Users className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Pel. Baru</span>
+                  </span>
+                  <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.new_customer_redeemed}</span>
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="flex items-center gap-1 text-slate-600 truncate">
+                    <TrendingUp className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Konversi</span>
+                  </span>
+                  <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.redemption_rate}%</span>
                 </div>
               </div>
+            </div>
+
+            <div className="col-span-7 space-y-1 min-w-0 border-l border-slate-100 pl-2.5 sm:pl-4">
+              <h3 className="text-[11.5px] sm:text-sm font-extrabold text-slate-900 leading-tight truncate">
+                Tren Klaim Voucher
+              </h3>
+              <PartnerClaimsTrendChart claims={dashboard.recent_claims} />
+            </div>
+          </div>
+
+          {/* Aktivitas Terbaru Feed */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 sm:p-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-[13px] sm:text-base font-extrabold text-slate-900">
+                <Clock className="w-4 h-4 text-[#044B2F]" />
+                <span>Aktivitas Terbaru</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setTab('claims')}
+                className="text-[11px] font-extrabold text-[#0B7A4B] hover:underline cursor-pointer shrink-0"
+              >
+                Lihat Semua ›
+              </button>
+            </div>
+
+            {dashboard.recent_claims.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-400">
+                Belum ada aktivitas klaim atau penukaran voucher terbaru.
+              </p>
             ) : (
-              <div className="grid grid-cols-4 gap-3.5">
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
-                  <p className="text-[11px] font-semibold text-slate-500">Total Klaim Voucher</p>
-                  <p className="text-3xl font-extrabold text-[#0B7A4B] mt-1">{dashboard.kpi.total_claims}</p>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    <span className="text-[#0B7A4B] font-semibold">{dashboard.kpi.active_vouchers_count} aktif</span> • {dashboard.kpi.pending_reservations_count} menunggu
-                  </p>
-                </div>
+              <div className="divide-y divide-slate-100">
+                {dashboard.recent_claims.slice(0, 4).map((c) => {
+                  const isUsed = c.status === 'used';
+                  const isCancelled = c.status === 'cancelled' || c.status === 'no_show';
+                  const iconBoxCls = isUsed
+                    ? 'bg-[#E6F5EE] text-[#0B7A4B]'
+                    : isCancelled
+                    ? 'bg-amber-50 text-amber-600'
+                    : 'bg-emerald-50 text-[#044B2F]';
+                  const headline = isUsed
+                    ? 'Voucher digunakan'
+                    : c.status === 'pending'
+                    ? 'Reservasi menunggu konfirmasi'
+                    : isCancelled
+                    ? 'Voucher dibatalkan / No-Show'
+                    : 'Klaim voucher baru';
+                  const tsLabel = formatBizActivityTime(isUsed ? c.verified_at || c.claimed_at : c.claimed_at);
 
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
-                  <p className="text-[11px] font-semibold text-slate-500">Penukaran</p>
-                  <p className="text-3xl font-extrabold text-[#0B7A4B] mt-1">
-                    {dashboard.kpi.redeemed_count}{' '}
-                    <span className="text-sm font-bold text-slate-500">({dashboard.kpi.redemption_rate}%)</span>
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    No-show: {dashboard.kpi.no_show_count}
-                  </p>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
-                  <p className="text-[11px] font-semibold text-slate-500">Pelanggan Baru / Lama</p>
-                  <p className="text-3xl font-extrabold text-[#0B7A4B] mt-1">
-                    {dashboard.kpi.new_customer_redeemed} <span className="text-base text-slate-400">/</span>{' '}
-                    {dashboard.kpi.returning_customer_redeemed}
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Akuisisi baru vs kembali
-                  </p>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
-                  <p className="text-[11px] font-semibold text-slate-500">Penjualan Tambahan</p>
-                  <p className="text-2xl font-extrabold text-[#0B7A4B] mt-1 truncate">
-                    {formatRupiah(dashboard.kpi.voluntary_upsell_total)}
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Transaksi opsional di lokasi
-                  </p>
-                </div>
+                  return (
+                    <button
+                      key={`act-${c.id}`}
+                      type="button"
+                      onClick={() => setTab('claims')}
+                      className="w-full py-2.5 flex items-center gap-2.5 text-left hover:bg-emerald-50/40 rounded-xl px-1 transition cursor-pointer"
+                    >
+                      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${iconBoxCls}`}>
+                        {isUsed ? (
+                          <QrCode className="w-4 h-4" />
+                        ) : isCancelled ? (
+                          <Star className="w-4 h-4" />
+                        ) : (
+                          <UserPlus className="w-4 h-4" />
+                        )}
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[11.5px] sm:text-xs font-extrabold text-slate-900 truncate">
+                          {headline}
+                        </span>
+                        <span className="block text-[10px] sm:text-[11px] text-slate-500 truncate mt-0.5">
+                          {c.voucher_code} • {c.offer_title} ({c.member_name})
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1 shrink-0 text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
+                        <span>{tsLabel}</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
+
+          {/* Penjualan Tambahan Sukarela + Pelanggan Kembali (Compact Real Summary Bar) */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-semibold text-slate-500">Penjualan Tambahan Sukarela</p>
+              <p className="text-lg sm:text-xl font-extrabold text-[#0B7A4B] truncate">
+                {formatRupiah(dashboard.kpi.voluntary_upsell_total)}
+              </p>
+              <p className="text-[10px] text-slate-500">
+                Pelanggan kembali: {dashboard.kpi.returning_customer_redeemed} • No-show: {dashboard.kpi.no_show_count}
+              </p>
+            </div>
+            <span className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#0B7A4B] flex items-center justify-center shrink-0">
+              <TrendingUp className="w-5 h-5" />
+            </span>
+          </div>
+
+          {/* OW-13 Analitik Performa Penawaran Teratas */}
+          {dashboard.analytics?.top_offers && dashboard.analytics.top_offers.length > 0 && (
+            <div className={`bg-white border border-slate-200 space-y-3 ${isMobileView ? 'rounded-2xl p-4' : 'rounded-3xl p-5'}`}>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
+                  Analitik Penawaran Teratas
+                </h3>
+                <span className="text-[11px] font-bold text-[#0B7A4B]">Konversi Klaim → Tebus</span>
+              </div>
+              <div className={`grid gap-2.5 ${isMobileView ? 'grid-cols-1' : 'grid-cols-3'}`}>
+                {dashboard.analytics.top_offers.slice(0, 3).map((item) => (
+                  <div key={item.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <CategoryLogoBadge slug={item.category_slug} />
+                      <span className="text-[11px] font-extrabold text-[#0B7A4B]">
+                        {item.conversion_rate}% konversi
+                      </span>
+                    </div>
+                    <p className="font-bold text-slate-900 text-xs truncate">{item.title}</p>
+                    <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                      <div
+                        className="h-full bg-[#0B7A4B] rounded-full"
+                        style={{ width: `${Math.min(100, Math.max(4, item.conversion_rate))}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {item.claims_count} diklaim • {item.redeemed_count} ditebus
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className={`grid ${isMobileView ? 'grid-cols-1 gap-4' : 'grid-cols-2 gap-5'}`}>
             <div
@@ -1585,6 +2157,24 @@ export function BusinessPortalPage() {
         </div>
       )}
 
+      {/* TAB: PROFIL MITRA */}
+      {tab === 'profile' && photoUploadPartner && (
+        <PartnerProfileSection
+          partner={photoUploadPartner}
+          branch={selectedBranch || photoUploadPartner.branches?.[0] || branches[0] || null}
+          branches={photoUploadPartner.branches || branches}
+          offers={offers}
+          staffList={staffList}
+          ownerEmail={user.email}
+          canEdit={canManageOffers}
+          uploadingPhoto={uploadingPartnerPhoto}
+          onTriggerPhotoUpload={() => partnerPhotoInputRef.current?.click()}
+          onSaved={loadAll}
+          onNavigateTab={(target) => setTab(target)}
+          featuredOfferSlug={featuredOffer?.slug}
+        />
+      )}
+
       {/* TAB 2: VERIFIKASI QR / KODE (KASIR) */}
       {tab === 'verify' && (
         <div key="biz-tab-verify" className={`gratoz-page-enter grid ${isMobileView ? 'grid-cols-1 gap-4' : 'grid-cols-2 gap-5'}`}>
@@ -1678,6 +2268,18 @@ export function BusinessPortalPage() {
                         Biarkan 0 jika pengunjung hanya mengambil manfaat gratis tanpa pembelian tambahan.
                       </p>
                     </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Catatan / Bukti Serah Terima Kasir (ST-05 — Opsional)
+                      </label>
+                      <input
+                        type="text"
+                        value={verificationNote}
+                        onChange={(e) => setVerificationNote(e.target.value)}
+                        placeholder="Misal: Diserahkan di Kasir 1 sesuai benefit gratis"
+                        className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs"
+                      />
+                    </div>
                     <button
                       type="button"
                       disabled={verifying}
@@ -1715,514 +2317,117 @@ export function BusinessPortalPage() {
 
       {/* TAB 3: KELOLA PENAWARAN */}
       {tab === 'offers' && (
-        <div key="biz-tab-offers" ref={offersSectionRef} className="gratoz-page-enter space-y-3.5 scroll-mt-16 lg:scroll-mt-20">
-          <div className="flex flex-col gap-3">
-            {isMobileView ? (
-              <div className="w-full flex items-center justify-between gap-3">
-                <p className="text-xs font-extrabold text-slate-700">
-                  Daftar Penawaran ({filteredOffers.length})
-                </p>
-                <CustomSelect
-                  value={offerFilter}
-                  onChange={setOfferFilter}
-                  ariaLabel="Filter status penawaran"
-                  align="right"
-                  size="sm"
-                  className="w-44 shrink-0"
-                  icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-                  options={[
-                    { value: 'all', label: 'Semua Status' },
-                    { value: 'active', label: 'Aktif' },
-                    { value: 'review', label: 'Menunggu Review' },
-                    { value: 'paused', label: 'Dijeda' },
-                  ]}
-                />
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
-                  {[
-                    { id: 'all', label: 'Semua' },
-                    { id: 'active', label: 'Aktif' },
-                    { id: 'review', label: 'Review' },
-                    { id: 'paused', label: 'Dijeda' },
-                  ].map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setOfferFilter(t.id)}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                        offerFilter === t.id ? 'bg-[#0B7A4B] text-white' : 'text-slate-600'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="w-80">
-                  <PortalSearchBar
-                    value={offerSearch}
-                    onChange={setOfferSearch}
-                    onSubmit={() => setOffersPage(1)}
-                    placeholder="Cari nama penawaran, mitra, atau menu..."
-                  />
-                </div>
-              </div>
-            )}
-
-            {isMobileView && (
-              <PortalSearchBar
-                value={offerSearch}
-                onChange={setOfferSearch}
-                onSubmit={() => setOffersPage(1)}
-                placeholder="Cari nama penawaran, mitra, atau manfaat..."
-              />
-            )}
-
-            {!canManageOffers && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
-                <ShieldAlert className="w-4 h-4 shrink-0" />
-                Mode Petugas Cabang: pembuatan penawaran hanya untuk Pemilik Mitra
-              </span>
-            )}
-          </div>
-
-          {filteredOffers.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-1.5">
-              <p className="font-bold text-sm text-slate-800">Penawaran tidak ditemukan</p>
-              <p className="text-xs text-slate-500">Ubah kata kunci pencarian atau filter status.</p>
-            </div>
-          ) : (
-            <div key={`offers-p${offersPage}`} className={`gratoz-page-enter grid gap-3.5 ${isMobileView ? 'grid-cols-1' : 'grid-cols-2'}`}>
-              {pagedOffers.map((offer) => (
-                <div key={offer.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-                  <div className="flex items-start gap-3">
-                    <img
-                      src={offer.image_url || '/images/ayam-geprek.jpg'}
-                      alt={offer.title}
-                      className="w-14 h-14 rounded-xl object-cover shrink-0 bg-slate-100 border border-slate-200/70"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <CategoryLogoBadge slug={offer.category?.slug} />
-                          <span className="text-[11px] font-semibold text-slate-500 truncate">{offer.partner?.name}</span>
-                        </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-extrabold uppercase shrink-0">
-                          {offer.status}
-                        </span>
-                      </div>
-                      <h3 className="font-extrabold text-slate-900 text-base mt-1 leading-snug">{offer.title}</h3>
-                      <p className="text-xs font-semibold text-[#0B7A4B]">{offer.benefit_label}</p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-[11px] bg-slate-50 p-2.5 rounded-xl">
-                    <div>
-                      <span className="text-slate-400 block">Sisa Kuota</span>
-                      <span className="font-bold text-slate-800">{offer.quota_remaining}/{offer.quota_total}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Baru / Lama</span>
-                      <span className="font-bold text-slate-800">{offer.claimed_new_count} / {offer.claimed_returning_count}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Berlaku s.d</span>
-                      <span className="font-bold text-slate-800">{formatDateId(offer.ends_at)}</span>
-                    </div>
-                  </div>
-
-                  {offer.review_note && (
-                    <p className="text-xs text-amber-700 bg-amber-50 p-2.5 rounded-xl">
-                      Catatan Admin: {offer.review_note}
-                    </p>
-                  )}
-
-                  {canManageOffers && (
-                    <div className="flex gap-2 pt-1">
-                      {offer.status === 'active' && (
-                        <button
-                          type="button"
-                          onClick={() => handleOfferStatus(offer.id, 'paused')}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
-                        >
-                          <PauseCircle className="w-3.5 h-3.5" />
-                          Jeda
-                        </button>
-                      )}
-                      {offer.status === 'paused' && (
-                        <button
-                          type="button"
-                          onClick={() => handleOfferStatus(offer.id, 'active')}
-                          className="px-3 py-1.5 rounded-lg bg-[#0B7A4B] text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <PlayCircle className="w-3.5 h-3.5" />
-                          Aktifkan
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+        <ManageOffersSection
+          offers={offers}
+          canManageOffers={canManageOffers}
+          onCreateOffer={() => setShowCreateOffer(true)}
+          onOpenDetail={(offer) => {
+            setSelectedOfferId(offer.id);
+            setTab('offer_detail');
+          }}
+          onChangeStatus={handleOfferStatus}
+          page={offersPage}
+          pageSize={offersPageSize}
+          onPageChange={setOffersPage}
+          offersSectionRef={offersSectionRef}
+          renderPagination={(totalItems) => (
+            <PortalPagination
+              page={offersPage}
+              pageSize={offersPageSize}
+              totalItems={totalItems}
+              compact={isMobileView}
+              onPageChange={(next) => {
+                setOffersPage(next);
+                offersSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+            />
           )}
-
-          <PortalPagination
-            page={offersPage}
-            pageSize={offersPageSize}
-            totalItems={filteredOffers.length}
-            compact={isMobileView}
-            onPageChange={(next) => {
-              setOffersPage(next);
-              offersSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
-          />
-        </div>
+        />
       )}
 
-      {/* TAB 4: TRANSAKSI & KLAIM */}
+      {/* TAB 3B: DETAIL PENAWARAN */}
+      {tab === 'offer_detail' && (() => {
+        const activeDetailOffer = offers.find((o) => o.id === selectedOfferId) || offers[0] || null;
+        if (!activeDetailOffer) return null;
+        return (
+          <OfferDetailPartnerView
+            offer={activeDetailOffer}
+            claims={claims}
+            branches={branches}
+            canManageOffers={canManageOffers}
+            onRefresh={loadAll}
+            onOpenUsage={(oid) => {
+              setSelectedOfferId(oid);
+              setTab('claims');
+            }}
+            onOpenStats={(oid) => {
+              setSelectedOfferId(oid);
+              setTab('reports');
+            }}
+            onChangeStatus={handleOfferStatus}
+          />
+        );
+      })()}
+
+      {/* TAB 4: PENGGUNAAN VOUCHER */}
       {tab === 'claims' && (
-        <div key="biz-tab-claims" ref={claimsSectionRef} className="gratoz-page-enter space-y-3.5 scroll-mt-16 lg:scroll-mt-20">
-          <div className="flex flex-col gap-3">
-            {isMobileView ? (
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-extrabold text-slate-700">
-                  Daftar Klaim & Reservasi ({filteredClaims.length})
-                </p>
-                <CustomSelect
-                  value={claimFilter}
-                  onChange={setClaimFilter}
-                  ariaLabel="Filter status klaim"
-                  align="right"
-                  size="sm"
-                  className="w-40 shrink-0"
-                  icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-                  options={[
-                    { value: 'all', label: 'Semua Status' },
-                    { value: 'pending', label: 'Menunggu' },
-                    { value: 'active', label: 'Aktif' },
-                    { value: 'used', label: 'Berhasil' },
-                    { value: 'cancelled', label: 'Batal' },
-                    { value: 'no_show', label: 'No-Show' },
-                  ]}
-                />
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { id: 'all', label: 'Semua' },
-                    { id: 'pending', label: 'Menunggu' },
-                    { id: 'active', label: 'Aktif' },
-                    { id: 'used', label: 'Berhasil' },
-                    { id: 'cancelled', label: 'Batal' },
-                    { id: 'no_show', label: 'No-Show' },
-                  ].map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setClaimFilter(s.id)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer ${
-                        claimFilter === s.id
-                          ? 'bg-[#0B7A4B] text-white'
-                          : 'bg-white border border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="w-80">
-                  <PortalSearchBar
-                    value={claimSearch}
-                    onChange={setClaimSearch}
-                    onSubmit={() => setClaimsPage(1)}
-                    placeholder="Cari kode, member, atau cabang..."
-                  />
-                </div>
-              </div>
-            )}
-
-            {isMobileView && (
-              <PortalSearchBar
-                value={claimSearch}
-                onChange={setClaimSearch}
-                onSubmit={() => setClaimsPage(1)}
-                placeholder="Cari kode voucher, member, penawaran..."
-              />
-            )}
-          </div>
-
-          {filteredClaims.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-1.5">
-              <p className="font-bold text-sm text-slate-800">Data klaim tidak ditemukan</p>
-              <p className="text-xs text-slate-500">Coba ubah kata kunci pencarian atau filter status.</p>
-            </div>
-          ) : isMobileView ? (
-            <div key={`m-claims-p${claimsPage}`} className="gratoz-page-enter space-y-3">
-              {pagedClaims.map((c) => {
-                const badge = getClaimStatusBadge(c.status);
-                return (
-                  <div
-                    key={c.id}
-                    className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="px-2.5 py-1 rounded-lg bg-slate-100 font-mono text-xs font-extrabold text-slate-900 tracking-wide shrink-0">
-                          {c.voucher_code}
-                        </span>
-                        <CategoryLogoBadge slug={c.category_slug} />
-                      </div>
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${badge.cls}`}>
-                        {badge.label}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <CategoryIcon slug={c.category_slug || 'food'} variant="circle" size={44} />
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-extrabold text-slate-900 text-sm leading-snug">
-                          {c.offer_title}
-                        </h3>
-                        <p className="text-xs font-bold text-[#0B7A4B] mt-0.5">{c.benefit_label}</p>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-50 rounded-xl p-3 grid grid-cols-2 gap-3 text-[11px]">
-                      <div className="min-w-0">
-                        <p className="text-slate-400 font-medium">Member & Segmen</p>
-                        <p className="font-bold text-slate-900 truncate mt-0.5">{c.member_name}</p>
-                        <p className="text-[10px] font-semibold text-slate-500">
-                          {c.customer_segment === 'new_customer' ? 'Pelanggan Baru' : 'Pelanggan Lama'}
-                        </p>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-slate-400 font-medium">Cabang & Jadwal</p>
-                        <p className="font-bold text-slate-900 leading-snug mt-0.5">{c.branch_name}</p>
-                        {c.reservation_slot && (
-                          <p className="text-[10px] font-bold text-violet-700 mt-0.5">
-                            {formatDateId(c.reservation_date)} • {c.reservation_slot}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
-                      <div className="text-xs">
-                        <span className="text-slate-400 text-[11px]">Tambahan: </span>
-                        <span className="font-extrabold text-slate-800">
-                          {formatRupiah(c.voluntary_upsell_amount)}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        {c.status === 'pending' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleReservationDecision(c.id, 'approve')}
-                              className="px-3 py-1.5 rounded-lg bg-[#0B7A4B] text-white text-xs font-bold cursor-pointer"
-                            >
-                              Setujui
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleReservationDecision(c.id, 'reject')}
-                              className="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
-                            >
-                              Tolak
-                            </button>
-                          </>
-                        )}
-                        {c.status === 'active' && c.reservation_slot && (
-                          <button
-                            type="button"
-                            onClick={() => handleReservationDecision(c.id, 'no_show')}
-                            className="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 text-xs font-bold cursor-pointer"
-                          >
-                            No-Show
-                          </button>
-                        )}
-                        {c.status === 'active' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setVerifyCode(c.voucher_code);
-                              setTab('verify');
-                            }}
-                            className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold cursor-pointer"
-                          >
-                            Verifikasi
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div key={`d-claims-p${claimsPage}`} className="gratoz-page-enter bg-white rounded-3xl border border-slate-200 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase whitespace-nowrap">
-                    <tr>
-                      <th className="px-4 py-3.5">Kode</th>
-                      <th className="px-4 py-3.5">Penawaran</th>
-                      <th className="px-4 py-3.5">Member / Segmen</th>
-                      <th className="px-4 py-3.5">Cabang / Jadwal</th>
-                      <th className="px-4 py-3.5">Status</th>
-                      <th className="px-4 py-3.5">Tambahan</th>
-                      <th className="px-4 py-3.5 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {pagedClaims.map((c) => {
-                      const badge = getClaimStatusBadge(c.status);
-                      return (
-                        <tr key={c.id} className="hover:bg-slate-50/70 align-middle">
-                          <td className="px-4 py-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
-                            {c.voucher_code}
-                          </td>
-                          <td className="px-4 py-3.5 min-w-[220px]">
-                            <div className="flex items-center gap-2.5">
-                              <CategoryIcon slug={c.category_slug || 'food'} variant="circle" size={34} />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 mb-0.5">
-                                  <CategoryLogoBadge slug={c.category_slug} />
-                                </div>
-                                <p className="font-bold text-slate-900 leading-snug">{c.offer_title}</p>
-                                <p className="text-[11px] font-semibold text-[#0B7A4B] mt-0.5">{c.benefit_label}</p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3.5 min-w-[140px]">
-                            <p className="font-semibold text-slate-800">{c.member_name}</p>
-                            <span className="text-[10px] font-bold text-slate-500">
-                              {c.customer_segment === 'new_customer' ? 'Pelanggan Baru' : 'Pelanggan Lama'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 min-w-[180px] text-slate-600">
-                            <p className="font-medium text-slate-800">{c.branch_name}</p>
-                            {c.reservation_slot && (
-                              <p className="text-[11px] font-semibold text-violet-700 mt-0.5 whitespace-nowrap">
-                                {formatDateId(c.reservation_date)} • {c.reservation_slot}
-                              </p>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <span className={`px-2.5 py-1 rounded-full font-extrabold uppercase text-[10px] ${badge.cls}`}>
-                              {badge.label}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 font-semibold text-slate-700 whitespace-nowrap">
-                            {formatRupiah(c.voluntary_upsell_amount)}
-                          </td>
-                          <td className="px-4 py-3.5 whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {c.status === 'pending' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleReservationDecision(c.id, 'approve')}
-                                    className="px-2.5 py-1.5 rounded-lg bg-[#0B7A4B] text-white font-bold cursor-pointer"
-                                  >
-                                    Setujui
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleReservationDecision(c.id, 'reject')}
-                                    className="px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 font-bold cursor-pointer"
-                                  >
-                                    Tolak
-                                  </button>
-                                </>
-                              )}
-                              {c.status === 'active' && c.reservation_slot && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleReservationDecision(c.id, 'no_show')}
-                                  className="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 font-bold cursor-pointer"
-                                >
-                                  No-Show
-                                </button>
-                              )}
-                              {c.status === 'active' && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setVerifyCode(c.voucher_code);
-                                    setTab('verify');
-                                  }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold cursor-pointer"
-                                >
-                                  Verifikasi
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          <PortalPagination
-            page={claimsPage}
-            pageSize={claimsPageSize}
-            totalItems={filteredClaims.length}
-            compact={isMobileView}
-            onPageChange={(next) => {
-              setClaimsPage(next);
-              claimsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }}
-          />
-        </div>
+        <VoucherUsageSection
+          offers={offers}
+          selectedOfferId={selectedOfferId}
+          claims={claims}
+          branches={branches}
+          onSelectOfferDetail={(offer) => {
+            setSelectedOfferId(offer.id);
+            setTab('offer_detail');
+          }}
+          onOpenStats={(oid) => {
+            setSelectedOfferId(oid);
+            setTab('reports');
+          }}
+          onOpenVerify={() => setTab('verify')}
+          onReservationDecision={(vid, dec) => handleReservationDecision(vid, dec)}
+        />
       )}
 
-      {/* TAB 5: CABANG & PETUGAS */}
-      {tab === 'branches' && (
-        <div key="biz-tab-branches" className={`gratoz-page-enter grid ${isMobileView ? 'grid-cols-1 gap-4' : 'grid-cols-2 gap-5'}`}>
-          <div
-            ref={branchesSectionRef}
-            className={`scroll-mt-16 lg:scroll-mt-20 bg-white border border-slate-200 space-y-4 ${
-              isMobileView ? 'rounded-2xl p-4' : 'rounded-3xl p-6'
-            }`}
-          >
-            <h2 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-[#0B7A4B]" />
-              Cabang Mitra ({filteredBranches.length})
-            </h2>
+      {/* TAB 4B: LAPORAN & STATISTIK */}
+      {tab === 'reports' && (
+        <ReportsAnalyticsSection
+          offers={offers}
+          selectedOfferId={selectedOfferId}
+          onChangeSelectedOffer={setSelectedOfferId}
+          claims={claims}
+          branches={branches}
+        />
+      )}
 
+      {/* TAB 5: KELOLA CABANG & PETUGAS */}
+      {tab === 'branches' && (
+        <ManageBranchesSection
+          partner={photoUploadPartner}
+          branches={branches}
+          filteredBranches={filteredBranches}
+          pagedBranches={pagedBranches}
+          canManage={!dashboard?.permissions.is_staff}
+          onRefresh={loadAll}
+          onOpenProfile={() => setTab('profile')}
+          onOpenPerformance={() => {
+            setActiveBranchId('all');
+            setTab('dashboard');
+          }}
+          onSelectBranchPerformance={(branchId) => {
+            setActiveBranchId(branchId);
+            setTab('dashboard');
+          }}
+          branchesSectionRef={branchesSectionRef}
+          searchBar={
             <PortalSearchBar
               value={branchSearch}
               onChange={setBranchSearch}
               onSubmit={() => setBranchesPage(1)}
               placeholder="Cari nama cabang, kode, atau kota..."
             />
-
-            {filteredBranches.length === 0 ? (
-              <p className="py-5 text-center text-xs text-slate-400">
-                Cabang tidak ditemukan.
-              </p>
-            ) : (
-              <div key={`branches-p${branchesPage}`} className="gratoz-page-enter space-y-2.5">
-                {pagedBranches.map((b) => (
-                  <div key={b.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
-                    <div className="flex justify-between gap-2 font-bold text-slate-900">
-                      <span className="truncate">{b.name}</span>
-                      <span className="font-mono text-[#0B7A4B] shrink-0">{b.branch_code}</span>
-                    </div>
-                    <p className="text-slate-500 mt-0.5">{b.address} • {b.city}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
+          }
+          pagination={
             <PortalPagination
               page={branchesPage}
               pageSize={branchPageSize}
@@ -2233,79 +2438,59 @@ export function BusinessPortalPage() {
                 branchesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
             />
-
-            {!dashboard?.permissions.is_staff && (
-              <form onSubmit={handleCreateBranch} className="pt-3 border-t border-slate-100 space-y-2.5">
-                <p className="text-xs font-bold text-slate-800">Tambah Cabang Baru</p>
-                <input
-                  type="text"
-                  required
-                  value={branchName}
-                  onChange={(e) => setBranchName(e.target.value)}
-                  placeholder="Nama Cabang"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-                <input
-                  type="text"
-                  required
-                  value={branchAddress}
-                  onChange={(e) => setBranchAddress(e.target.value)}
-                  placeholder="Alamat Lengkap"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-                <input
-                  type="text"
-                  required
-                  value={branchCity}
-                  onChange={(e) => setBranchCity(e.target.value)}
-                  placeholder="Kota Cabang (mis. Bekasi, Bandung)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
-                />
-                <button type="submit" className="px-4 py-2 rounded-xl bg-[#0B7A4B] text-white text-xs font-bold cursor-pointer">
-                  Simpan Cabang
+          }
+          staffSection={
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[#0B7A4B]" />
+                  Tim &amp; Hak Akses ({staffList.length})
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setTab('staff')}
+                  className="text-xs font-extrabold text-[#0B7A4B] hover:underline cursor-pointer"
+                >
+                  Kelola Staf ›
                 </button>
-              </form>
-            )}
-          </div>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Atur anggota tim, peran (Admin, Operator, Viewer), cabang penugasan, dan status aktif staf di menu khusus Kelola Staf &amp; Akses.
+              </p>
+              <button
+                type="button"
+                onClick={() => setTab('staff')}
+                className="gratoz-press w-full py-2.5 rounded-full bg-[#E6F5EE] hover:bg-[#D5EEE2] text-[#044B2F] text-xs font-extrabold cursor-pointer"
+              >
+                Buka Kelola Staf &amp; Akses →
+              </button>
+            </div>
+          }
+        />
+      )}
 
-          <div
-            ref={staffSectionRef}
-            className={`scroll-mt-16 lg:scroll-mt-20 bg-white border border-slate-200 space-y-4 ${
-              isMobileView ? 'rounded-2xl p-4' : 'rounded-3xl p-6'
-            }`}
-          >
-            <h2 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#0B7A4B]" />
-              Petugas / Kasir Cabang ({filteredStaff.length})
-            </h2>
-
+      {/* TAB: KELOLA STAF & HAK AKSES */}
+      {tab === 'staff' && (
+        <ManageStaffSection
+          owner={user}
+          partner={photoUploadPartner}
+          branches={branches}
+          allStaff={staffList}
+          filteredStaff={filteredStaff}
+          pagedStaff={pagedStaff}
+          canManage={!dashboard?.permissions.is_staff}
+          onRefresh={loadAll}
+          onOpenProfile={() => setTab('profile')}
+          staffSectionRef={staffSectionRef}
+          searchBar={
             <PortalSearchBar
               value={staffSearch}
               onChange={setStaffSearch}
               onSubmit={() => setStaffPage(1)}
-              placeholder="Cari nama petugas, email, atau cabang..."
+              placeholder="Cari nama staf, email, peran, atau cabang..."
             />
-
-            {filteredStaff.length === 0 ? (
-              <p className="py-5 text-center text-xs text-slate-400">
-                Petugas cabang tidak ditemukan.
-              </p>
-            ) : (
-              <div key={`staff-p${staffPage}`} className="gratoz-page-enter space-y-2.5">
-                {pagedStaff.map((s) => (
-                  <div key={s.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
-                    <div className="flex justify-between gap-2 font-bold text-slate-900">
-                      <span className="truncate">{s.user?.name}</span>
-                      <span className="text-[#0B7A4B] shrink-0">{s.role_label}</span>
-                    </div>
-                    <p className="text-slate-500 mt-0.5">
-                      {s.user?.email} • Cabang: {s.branch?.name || 'Semua Cabang'}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-
+          }
+          pagination={
             <PortalPagination
               page={staffPage}
               pageSize={staffPageSize}
@@ -2316,55 +2501,8 @@ export function BusinessPortalPage() {
                 staffSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
             />
-
-            {!dashboard?.permissions.is_staff && (
-              <form onSubmit={handleCreateStaff} className="pt-3 border-t border-slate-100 space-y-2.5">
-                <p className="text-xs font-bold text-slate-800">Tambah Akun Kasir Terbatas</p>
-                <input
-                  type="text"
-                  required
-                  value={staffName}
-                  onChange={(e) => setStaffName(e.target.value)}
-                  placeholder="Nama Petugas"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-                <input
-                  type="email"
-                  required
-                  value={staffEmail}
-                  onChange={(e) => setStaffEmail(e.target.value)}
-                  placeholder="Email Login Petugas"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-                <CustomSelect
-                  value={staffBranchId}
-                  onChange={setStaffBranchId}
-                  ariaLabel="Cabang Tugas Petugas"
-                  size="sm"
-                  options={[
-                    { value: '', label: 'Semua Cabang' },
-                    ...branches.map((b) => ({
-                      value: String(b.id),
-                      label: b.name,
-                      badge: b.branch_code,
-                    })),
-                  ]}
-                />
-                <input
-                  type="password"
-                  required
-                  value={staffPassword}
-                  onChange={(e) => setStaffPassword(e.target.value)}
-                  placeholder="Kata Sandi"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-                <button type="submit" className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">
-                  Buat Akun Petugas
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
+          }
+        />
       )}
 
       {/* TAB 6: PUSAT BANTUAN MITRA */}
@@ -2397,237 +2535,18 @@ export function BusinessPortalPage() {
         </div>
       )}
 
-      {/* MODAL BUAT PENAWARAN */}
-      {showCreateOffer && (
-        <div
-          onClick={() => setShowCreateOffer(false)}
-          className="gratoz-backdrop fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleCreateOffer}
-            className="gratoz-pop bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl space-y-4 my-8 max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-slate-900">Buat Penawaran Baru</h2>
-              <button
-                type="button"
-                onClick={() => setShowCreateOffer(false)}
-                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
-              >
-                <XCircle className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Mitra Usaha</label>
-                <CustomSelect
-                  value={String(newOffer.partner_id)}
-                  onChange={(val) => setNewOffer({ ...newOffer, partner_id: Number(val) })}
-                  ariaLabel="Mitra Usaha"
-                  size="sm"
-                  options={(dashboard?.partners || []).map((p) => ({
-                    value: String(p.id),
-                    label: p.name,
-                  }))}
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Kategori Aktif</label>
-                <CustomSelect
-                  value={newOffer.category_slug}
-                  onChange={(val) => {
-                    const slug = val as 'food' | 'fun';
-                    setNewOffer({
-                      ...newOffer,
-                      category_slug: slug,
-                      subcategory: slug === 'fun' ? 'Karaoke' : 'Restoran',
-                      benefit_type: slug === 'fun' ? 'free_service' : 'free_product',
-                      reservation_mode: slug === 'fun' ? 'auto' : 'none',
-                    });
-                  }}
-                  ariaLabel="Kategori Aktif"
-                  size="sm"
-                  options={[
-                    { value: 'food', label: 'FOOD (Makanan & Minuman)' },
-                    { value: 'fun', label: 'FUN (Hiburan & Rekreasi)' },
-                  ]}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Judul Penawaran</label>
-                <input
-                  type="text"
-                  required
-                  value={newOffer.title}
-                  onChange={(e) => setNewOffer({ ...newOffer, title: e.target.value })}
-                  placeholder="Contoh: Es Kopi Susu Gratis Sore"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Subkategori</label>
-                <input
-                  type="text"
-                  required
-                  value={newOffer.subcategory}
-                  onChange={(e) => setNewOffer({ ...newOffer, subcategory: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Jenis Manfaat</label>
-                <CustomSelect
-                  value={newOffer.benefit_type}
-                  onChange={(val) => {
-                    const bt = val as 'free_product' | 'free_service' | 'bonus' | 'discount';
-                    const isFree = bt === 'free_product' || bt === 'free_service';
-                    setNewOffer({
-                      ...newOffer,
-                      benefit_type: bt,
-                      requires_purchase: isFree ? false : newOffer.requires_purchase,
-                    });
-                  }}
-                  ariaLabel="Jenis Manfaat"
-                  size="sm"
-                  options={[
-                    { value: 'free_product', label: 'Produk Gratis (FOOD)' },
-                    { value: 'free_service', label: 'Layanan/Fasilitas Gratis (FUN)' },
-                    { value: 'bonus', label: 'Bonus (Beli 1 Dapat Bonus)' },
-                    { value: 'discount', label: 'Diskon Berbayar' },
-                  ]}
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Label Manfaat</label>
-                <input
-                  type="text"
-                  required
-                  value={newOffer.benefit_label}
-                  onChange={(e) => setNewOffer({ ...newOffer, benefit_label: e.target.value })}
-                  placeholder="Contoh: Gratis 1 porsi / 1 jam gratis"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-            </div>
-
-            {/* Blueprint Compliance Check */}
-            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50 border border-emerald-100 text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={newOffer.requires_purchase}
-                disabled={newOffer.benefit_type === 'free_product' || newOffer.benefit_type === 'free_service'}
-                onChange={(e) => setNewOffer({ ...newOffer, requires_purchase: e.target.checked })}
-                className="mt-0.5"
-              />
-              <span>
-                <strong>Wajibkan pembelian menu/item lain</strong> (otomatis nonaktif untuk manfaat berlabel GRATIS sesuai Blueprint GRATOZ Pasal 2).
-              </span>
-            </label>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Deskripsi Manfaat</label>
-              <textarea
-                required
-                rows={2}
-                value={newOffer.description}
-                onChange={(e) => setNewOffer({ ...newOffer, description: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Total Kuota</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={newOffer.quota_total}
-                  onChange={(e) => setNewOffer({ ...newOffer, quota_total: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Kuota Baru</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={newOffer.quota_new_customer}
-                  onChange={(e) => setNewOffer({ ...newOffer, quota_new_customer: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Kuota Lama</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={newOffer.quota_returning_customer}
-                  onChange={(e) => setNewOffer({ ...newOffer, quota_returning_customer: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-            </div>
-
-            <div className={`grid ${isMobileView ? 'grid-cols-1' : 'grid-cols-2'} gap-3 text-xs`}>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Mode Reservasi</label>
-                <CustomSelect
-                  value={newOffer.reservation_mode}
-                  onChange={(val) => setNewOffer({ ...newOffer, reservation_mode: val as 'none' | 'auto' | 'approval' })}
-                  ariaLabel="Mode Reservasi"
-                  placement="top"
-                  size="sm"
-                  options={[
-                    { value: 'none', label: 'Tanpa Reservasi (Klaim Langsung)' },
-                    { value: 'auto', label: 'Reservasi Slot Otomatis (FUN)' },
-                    { value: 'approval', label: 'Reservasi Perlu Persetujuan Mitra' },
-                  ]}
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Status Publikasi</label>
-                <CustomSelect
-                  value={newOffer.submit_mode}
-                  onChange={(val) => setNewOffer({ ...newOffer, submit_mode: val as 'active' | 'review' })}
-                  ariaLabel="Status Publikasi"
-                  placement="top"
-                  size="sm"
-                  options={[
-                    { value: 'active', label: 'Publikasikan Langsung (Aktif)' },
-                    { value: 'review', label: 'Ajukan ke Review Admin GRATOZ' },
-                  ]}
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowCreateOffer(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2.5 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-xs font-bold cursor-pointer"
-              >
-                Simpan Penawaran
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {/* WIZARD BUAT PENAWARAN BARU — 4 Langkah Sesuai Blueprint & Referensi */}
+      <CreateOfferWizard
+        open={showCreateOffer}
+        partners={dashboard?.partners || []}
+        defaultPartnerId={photoUploadPartner?.id || 0}
+        branches={branches}
+        onClose={() => setShowCreateOffer(false)}
+        onSuccess={loadAll}
+      />
 
       {loading && <div className="text-xs text-slate-400">Memuat pembaruan data...</div>}
+      </div>
     </div>
   );
 }

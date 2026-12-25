@@ -1,0 +1,666 @@
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Coins,
+  Gift,
+  HelpCircle,
+  Info,
+  MapPin,
+  MessageCircle,
+  PenSquare,
+  Search,
+  Settings,
+  ShieldCheck,
+  Ticket,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { apiRequest } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import type { SupportTicket } from '../types/gratoz';
+
+type HelpTopicKey =
+  | 'voucher'
+  | 'account'
+  | 'location'
+  | 'promo'
+  | 'points'
+  | 'settings'
+  | 'security'
+  | 'about';
+
+interface HelpTopic {
+  key: HelpTopicKey;
+  label: string;
+  icon: typeof Ticket;
+}
+
+interface FaqItem {
+  topic: HelpTopicKey;
+  q: string;
+  a: string;
+}
+
+const HELP_TOPICS: HelpTopic[] = [
+  { key: 'voucher', label: 'Voucher & Klaim', icon: Ticket },
+  { key: 'account', label: 'Akun & Login', icon: UserIcon },
+  { key: 'location', label: 'Lokasi & Mitra', icon: MapPin },
+  { key: 'promo', label: 'Promo & Penawaran', icon: Gift },
+  { key: 'points', label: 'Poin GRATOZ', icon: Coins },
+  { key: 'settings', label: 'Pengaturan Aplikasi', icon: Settings },
+  { key: 'security', label: 'Keamanan & Privasi', icon: ShieldCheck },
+  { key: 'about', label: 'Tentang GRATOZ', icon: Info },
+];
+
+const FAQ_LIST: FaqItem[] = [
+  {
+    topic: 'voucher',
+    q: 'Bagaimana cara klaim voucher?',
+    a: 'Pilih penawaran FOOD atau FUN yang masih memiliki kuota, buka detail penawaran, lalu tekan tombol Ambil Voucher. Setelah klaim berhasil, QR dinamis langsung tersedia di menu Voucher Saya.',
+  },
+  {
+    topic: 'voucher',
+    q: 'Apakah bisa klaim lebih dari satu voucher?',
+    a: 'Ya, Anda dapat mengklaim voucher berbeda sesuai batas klaim masing-masing program (umumnya 1 voucher per member per program atau per periode). Cek label Maks. Klaim di detail voucher.',
+  },
+  {
+    topic: 'voucher',
+    q: 'Bagaimana jika QR voucher tidak bisa dipindai?',
+    a: 'Pastikan kecerahan layar ponsel cukup tinggi dan timer QR belum habis (tekan "Perbarui" jika 00:00). Petugas mitra juga dapat memverifikasi secara manual menggunakan Kode Voucher di bawah QR.',
+  },
+  {
+    topic: 'voucher',
+    q: 'Kapan voucher saya kedaluwarsa?',
+    a: 'Setiap voucher memiliki tanggal berlaku serta jam pengambilan yang tertera pada kartu dan halaman Detail Voucher. Gunakan sebelum tanggal berakhir agar tidak hangus otomatis.',
+  },
+  {
+    topic: 'promo',
+    q: 'Apakah klaim voucher GRATIS wajib membeli menu lain?',
+    a: 'Tidak. Seluruh penawaran berlabel GRATIS di GRATOZ wajib 100% gratis tanpa minimal pembelian. Pembelian tambahan di kasir bersifat sukarela.',
+  },
+  {
+    topic: 'account',
+    q: 'Bagaimana cara masuk dengan kode OTP?',
+    a: 'Buka halaman Masuk, pilih tab Daftar Baru atau opsi login OTP, masukkan nomor HP aktif Anda, lalu masukkan 6 digit kode OTP yang berlaku selama 10 menit.',
+  },
+  {
+    topic: 'location',
+    q: 'Bagaimana cara menemukan penawaran terdekat?',
+    a: 'Pilih kota atau izinkan akses lokasi GPS di dropdown lokasi / filter pencarian agar GRATOZ menampilkan penawaran terdekat lengkap dengan estimasi jarak dan rute peta.',
+  },
+  {
+    topic: 'points',
+    q: 'Bagaimana cara mendapatkan Poin GRATOZ?',
+    a: 'Setiap voucher yang berhasil digunakan dan diverifikasi oleh petugas mitra otomatis menambahkan +50 Poin Gratoz ke akun member Anda.',
+  },
+  {
+    topic: 'security',
+    q: 'Apakah harus mengunggah KTP saat mendaftar?',
+    a: 'Tidak perlu. GRATOZ menerapkan Privacy by Design dan hanya meminta nama tampilan, kota utama, serta nomor HP/email untuk verifikasi akun.',
+  },
+  {
+    topic: 'settings',
+    q: 'Bagaimana cara mengatur jenis notifikasi?',
+    a: 'Buka menu Notifikasi lalu tekan ikon Pengaturan (⚙) di kanan atas untuk mengaktifkan atau menonaktifkan kategori Voucher, Promo, Info, atau Akun sesuai kebutuhan.',
+  },
+  {
+    topic: 'about',
+    q: 'Bagaimana jika gerai mitra menolak voucher aktif saya?',
+    a: 'Silakan tekan tombol Kirim Pengaduan di bawah dan sertakan kode voucher terkait agar tim Operasional GRATOZ dapat segera menindaklanjuti laporan Anda.',
+  },
+];
+
+export function HelpCenterPage() {
+  const navigate = useNavigate();
+  const { user, isMobileView, mobilePreviewMode } = useAuth();
+  const { showToast } = useToast();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTopic, setActiveTopic] = useState<HelpTopicKey | null>(null);
+  const [showAllFaq, setShowAllFaq] = useState(false);
+  const [openFaqQuestion, setOpenFaqQuestion] = useState<string | null>(null);
+
+  const [ticketModalOpen, setTicketModalOpen] = useState(false);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketMessage, setTicketMessage] = useState('');
+  const [sendingTicket, setSendingTicket] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      setTickets([]);
+      return;
+    }
+    apiRequest<{ tickets: SupportTicket[] }>('/support-tickets')
+      .then((res) => setTickets(res.tickets || []))
+      .catch(() => {});
+  }, [user]);
+
+  const filteredTopics = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return HELP_TOPICS;
+    return HELP_TOPICS.filter((t) => t.label.toLowerCase().includes(q));
+  }, [searchQuery]);
+
+  const filteredFaqs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let list = FAQ_LIST;
+    if (activeTopic) {
+      list = list.filter((f) => f.topic === activeTopic);
+    }
+    if (q) {
+      list = list.filter(
+        (f) => f.q.toLowerCase().includes(q) || f.a.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [searchQuery, activeTopic]);
+
+  const visibleFaqs =
+    showAllFaq || activeTopic || searchQuery.trim()
+      ? filteredFaqs
+      : filteredFaqs.slice(0, 4);
+
+  const handleWhatsAppClick = () => {
+    showToast(
+      'Layanan WhatsApp resmi GRATOZ segera hadir. Silakan gunakan tombol Kirim Pengaduan untuk menghubungi tim kami.',
+      'info'
+    );
+  };
+
+  const handleOpenComplaint = () => {
+    if (!user) {
+      showToast('Silakan masuk terlebih dahulu untuk mengirim pengaduan.', 'info');
+      navigate('/login');
+      return;
+    }
+    setTicketModalOpen(true);
+  };
+
+  const handleSendTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendingTicket(true);
+    try {
+      const res = await apiRequest<{ message: string; ticket: SupportTicket }>(
+        '/support-tickets',
+        {
+          method: 'POST',
+          body: JSON.stringify({ subject: ticketSubject, message: ticketMessage }),
+        }
+      );
+      setTickets((prev) => [res.ticket, ...prev]);
+      setTicketSubject('');
+      setTicketMessage('');
+      showToast(res.message, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengirim pengaduan', 'error');
+    } finally {
+      setSendingTicket(false);
+    }
+  };
+
+  const complaintFormContent = (
+    <div className="space-y-4">
+      <p className="text-xs text-slate-600 leading-relaxed">
+        Laporkan kendala penukaran voucher, penolakan manfaat gratis di lokasi mitra, atau pertanyaan seputar akun Anda.
+      </p>
+
+      <form onSubmit={handleSendTicket} className="space-y-3">
+        <div>
+          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+            Subjek Pengaduan
+          </label>
+          <input
+            type="text"
+            required
+            value={ticketSubject}
+            onChange={(e) => setTicketSubject(e.target.value)}
+            placeholder="Mis. Voucher aktif tidak bisa dipindai di kasir"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+            Detail Kendala
+          </label>
+          <textarea
+            required
+            rows={4}
+            value={ticketMessage}
+            onChange={(e) => setTicketMessage(e.target.value)}
+            placeholder="Jelaskan kronologi singkat serta kode voucher atau nama mitra terkait..."
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={sendingTicket}
+          className="gratoz-press w-full py-3 rounded-full bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-xs font-extrabold shadow-sm cursor-pointer"
+        >
+          {sendingTicket ? 'Mengirim...' : 'Kirim Pengaduan ke Tim GRATOZ'}
+        </button>
+      </form>
+
+      {tickets.length > 0 && (
+        <div className="pt-3 border-t border-slate-100 space-y-2">
+          <p className="text-xs font-extrabold text-slate-800">Riwayat Tiket Anda</p>
+          {tickets.map((t) => (
+            <div
+              key={t.id}
+              className="p-3 rounded-2xl bg-slate-50 border border-slate-100 space-y-1"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-slate-900 truncate">{t.subject}</span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-[#0B7A4B] text-[10px] font-bold shrink-0">
+                  {t.status}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 leading-snug">{t.message}</p>
+              {t.response_note && (
+                <p className="text-[11px] text-[#0B7A4B] font-semibold pt-0.5">
+                  Balasan Admin: {t.response_note}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="flex-1 flex flex-col bg-[#F7FAF8]">
+      {/* Mobile Custom White Header */}
+      {isMobileView && (
+        <header className="sticky top-0 z-30 bg-white border-b border-slate-100 px-3 h-13 flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Kembali"
+            className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+          </button>
+          <Link to="/" className="inline-flex flex-col items-center leading-none shrink-0">
+            <span className="font-black text-[19px] tracking-tight text-[#044B2F]">GRATOZ</span>
+            <svg width="68" height="8" viewBox="0 0 110 14" fill="none" className="-mt-1" aria-hidden="true">
+              <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.4" strokeLinecap="round" />
+            </svg>
+          </Link>
+          <h1 className="text-[14px] font-extrabold text-slate-900 truncate">Pusat Bantuan</h1>
+        </header>
+      )}
+
+      <div
+        className={`max-w-4xl mx-auto w-full flex-1 flex flex-col ${
+          isMobileView ? 'px-3.5 py-3 space-y-3.5' : 'px-6 py-6 space-y-5'
+        }`}
+      >
+        {!isMobileView && (
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Kembali
+            </button>
+            <span className="text-xs font-bold text-[#044B2F]">Pusat Bantuan GRATOZ</span>
+          </div>
+        )}
+
+        {/* Emerald Wave Hero Banner */}
+        <section
+          className={`gratoz-pop relative overflow-hidden rounded-[20px] text-white flex items-center justify-between gap-2.5 shadow-[0_12px_26px_-14px_rgba(4,75,47,0.55)] ${
+            isMobileView ? 'px-3 pt-3 pb-3 min-h-[104px]' : 'px-6 py-5 min-h-[126px]'
+          }`}
+          style={{
+            background:
+              'linear-gradient(118deg, #035937 0%, #097A4B 48%, #0E9A5C 84%, #18B46C 100%)',
+          }}
+        >
+          {/* Layered Emerald Wave Vector Background */}
+          <svg
+            viewBox="0 0 420 116"
+            fill="none"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="helpWaveBright" x1="120" y1="0" x2="420" y2="116" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#34D399" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#4ADE80" stopOpacity="0.42" />
+              </linearGradient>
+              <linearGradient id="helpWaveDeep" x1="0" y1="116" x2="260" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#023F27" stopOpacity="0.52" />
+                <stop offset="100%" stopColor="#065F3B" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d="M0 78C64 98 128 64 196 86C262 108 334 52 420 26V116H0V78Z" fill="url(#helpWaveBright)" />
+            <path d="M0 98C80 112 138 64 218 92C298 120 356 76 420 52V116H0V98Z" fill="#22C55E" fillOpacity="0.2" />
+            <path d="M0 0H126C86 24 62 64 0 104V0Z" fill="url(#helpWaveDeep)" />
+          </svg>
+
+          {/* Left: Friendly Illustrated Customer Support Emblem */}
+          <div className="relative z-10 shrink-0 flex items-end self-end -mb-3">
+            <svg
+              width={isMobileView ? '74' : '90'}
+              height={isMobileView ? '84' : '102'}
+              viewBox="0 0 88 96"
+              fill="none"
+              aria-hidden="true"
+            >
+              {/* Subtle bright halo circle behind agent */}
+              <circle cx="44" cy="40" r="28" fill="#86EFAC" fillOpacity="0.28" />
+              {/* Green polo shoulders with G emblem */}
+              <path
+                d="M10 96C12 74 26 66 44 66C62 66 76 74 78 96H10Z"
+                fill="#045A38"
+              />
+              <path
+                d="M36 66L44 76L52 66"
+                stroke="#22C55E"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="57" cy="83" r="5" fill="#10B981" />
+              <text x="57" y="86.5" textAnchor="middle" fill="#FFFFFF" fontSize="8" fontWeight="900">G</text>
+              {/* Neck */}
+              <rect x="38" y="56" width="12" height="12" rx="5" fill="#F2C6A0" />
+              {/* Hair back */}
+              <path
+                d="M20 42C20 22 30 14 44 14C58 14 68 22 68 42C68 58 64 66 56 69H32C24 66 20 58 20 42Z"
+                fill="#291D1A"
+              />
+              {/* Face */}
+              <ellipse cx="44" cy="40" rx="16.5" ry="18.5" fill="#F8D2B4" />
+              {/* Bangs */}
+              <path
+                d="M27 36C31 25 41 21 53 23C59 24 61 30 61 36C55 29 48 28 40 31C35 33 30 34 27 36Z"
+                fill="#291D1A"
+              />
+              {/* Eyes & warm smile */}
+              <circle cx="38" cy="40" r="2" fill="#291D1A" />
+              <circle cx="50" cy="40" r="2" fill="#291D1A" />
+              <ellipse cx="34" cy="44" rx="2.4" ry="1.2" fill="#F4A096" fillOpacity="0.55" />
+              <ellipse cx="54" cy="44" rx="2.4" ry="1.2" fill="#F4A096" fillOpacity="0.55" />
+              <path
+                d="M38.5 47.5C40.5 51 47.5 51 49.5 47.5"
+                stroke="#B45309"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+              {/* Headset arch + earcup + mic boom */}
+              <path
+                d="M25 40C25 23 33 14 44 14C55 14 63 23 63 40"
+                stroke="#1F2937"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+              <rect x="21" y="36" width="7" height="14" rx="3.5" fill="#374151" />
+              <rect x="60" y="36" width="7" height="14" rx="3.5" fill="#374151" />
+              <path
+                d="M24.5 47C26 53 31 54.5 39 53.5"
+                stroke="#1F2937"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+              <circle cx="40.5" cy="53.2" r="2.2" fill="#1F2937" />
+            </svg>
+          </div>
+
+          {/* Middle Text */}
+          <div className="relative z-10 min-w-0 flex-1 space-y-1">
+            <h2
+              className={`${
+                isMobileView ? 'text-[16px]' : 'text-[22px]'
+              } font-extrabold leading-[1.15] tracking-tight text-white drop-shadow-2xs`}
+            >
+              Halo, ada yang
+              <br />
+              bisa kami bantu?
+            </h2>
+            <p
+              className={`${
+                isMobileView ? 'text-[9.5px]' : 'text-xs max-w-md'
+              } text-emerald-50/95 leading-snug`}
+            >
+              Temukan jawaban cepat, panduan penggunaan, atau sampaikan kendala Anda kepada tim GRATOZ.
+            </p>
+          </div>
+
+          {/* Right: Dual Chat Bubble Stickers (White + Golden Yellow) */}
+          <div className="relative z-10 shrink-0">
+            <svg
+              width={isMobileView ? '70' : '90'}
+              height={isMobileView ? '60' : '76'}
+              viewBox="0 0 96 80"
+              fill="none"
+              className="drop-shadow-[0_8px_14px_rgba(2,63,39,0.42)]"
+              aria-hidden="true"
+            >
+              {/* White back chat bubble */}
+              <path
+                d="M14 14C14 8.5 18.5 4 24 4H66C71.5 4 76 8.5 76 14V36C76 41.5 71.5 46 66 46H32L20 55V46H24C18.5 46 14 41.5 14 36V14Z"
+                fill="#FFFFFF"
+                transform="rotate(-8 45 28)"
+              />
+              <g transform="rotate(-8 45 28)">
+                <rect x="26" y="16" width="38" height="4.5" rx="2.2" fill="#0B7A4B" />
+                <rect x="26" y="25" width="30" height="4.5" rx="2.2" fill="#0B7A4B" />
+                <rect x="26" y="34" width="18" height="4.5" rx="2.2" fill="#10B981" />
+              </g>
+              {/* Yellow front chat bubble */}
+              <path
+                d="M44 46C44 41.6 47.6 38 52 38H84C88.4 38 92 41.6 92 46V60C92 64.4 88.4 68 84 68H80V75L71 68H52C47.6 68 44 64.4 44 60V46Z"
+                fill="#FFD23F"
+              />
+              <circle cx="58" cy="53" r="3" fill="#044B2F" />
+              <circle cx="68" cy="53" r="3" fill="#044B2F" />
+              <circle cx="78" cy="53" r="3" fill="#044B2F" />
+            </svg>
+          </div>
+        </section>
+
+        {/* Pill Search Bar */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#044B2F] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari bantuan... (contoh: cara klaim voucher)"
+            className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white border-[1.5px] border-[#0B7A4B]/55 text-xs text-slate-900 placeholder:text-slate-400 shadow-2xs focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
+          />
+        </div>
+
+        {/* Topik Bantuan 4×2 Grid */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[14px] font-extrabold text-slate-900">Topik Bantuan</h3>
+            {activeTopic && (
+              <button
+                type="button"
+                onClick={() => setActiveTopic(null)}
+                className="text-[11px] font-extrabold text-[#0B7A4B] hover:underline cursor-pointer"
+              >
+                Reset Topik
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-4 gap-2 sm:gap-3">
+            {filteredTopics.map((topic) => {
+              const Icon = topic.icon;
+              const selected = activeTopic === topic.key;
+              return (
+                <button
+                  key={topic.key}
+                  type="button"
+                  onClick={() => setActiveTopic(selected ? null : topic.key)}
+                  className={`gratoz-press rounded-2xl border p-2.5 sm:p-3.5 flex flex-col items-center justify-center gap-1.5 text-center transition cursor-pointer min-h-[78px] sm:min-h-[92px] ${
+                    selected
+                      ? 'bg-[#E6F5EE] border-[#0B7A4B] shadow-xs'
+                      : 'bg-white border-slate-200/80 hover:border-emerald-300 shadow-[0_2px_10px_-8px_rgba(15,23,42,0.2)]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-6 h-6 sm:w-7 sm:h-7 stroke-[1.9] ${
+                      selected ? 'text-[#044B2F]' : 'text-[#0B7A4B]'
+                    }`}
+                  />
+                  <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.18]">
+                    {topic.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* FAQ Accordion Section */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[14px] font-extrabold text-slate-900">
+              Pertanyaan yang Sering Ditanyakan (FAQ)
+            </h3>
+            {!activeTopic && !searchQuery.trim() && (
+              <button
+                type="button"
+                onClick={() => setShowAllFaq((prev) => !prev)}
+                className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#0B7A4B] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>{showAllFaq ? 'Ringkas' : 'Lihat Semua'}</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {visibleFaqs.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 text-center text-xs text-slate-500">
+              Tidak ditemukan FAQ yang cocok dengan pencarian Anda. Coba kata kunci lain atau kirim pengaduan ke tim kami.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {visibleFaqs.map((faq) => {
+                const isOpen = openFaqQuestion === faq.q;
+                return (
+                  <div
+                    key={faq.q}
+                    className={`rounded-2xl border overflow-hidden transition ${
+                      isOpen
+                        ? 'bg-[#F2FBF6] border-emerald-200'
+                        : 'bg-white border-slate-200/80 hover:border-emerald-200'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqQuestion(isOpen ? null : faq.q)}
+                      className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left cursor-pointer"
+                    >
+                      <HelpCircle className="w-[18px] h-[18px] text-[#0B7A4B] shrink-0" />
+                      <span className="flex-1 text-[11.5px] sm:text-xs font-extrabold text-slate-900 leading-snug">
+                        {faq.q}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-[#0B7A4B] shrink-0 transition-transform ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <div className="px-3.5 pb-3 pl-[42px] text-[11px] sm:text-xs text-slate-600 leading-relaxed">
+                        {faq.a}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Cream Hint Card */}
+        <div className="rounded-2xl bg-[#FFF9E8] border border-[#F5E3AC]/90 px-3.5 py-3 flex items-start gap-2.5 mt-auto">
+          <Info className="w-4 h-4 text-[#C27803] shrink-0 mt-0.5" />
+          <div className="text-[11px] sm:text-xs leading-snug">
+            <p className="font-extrabold text-slate-900">Belum menemukan jawaban?</p>
+            <p className="text-slate-700 mt-0.5">
+              Silakan hubungi tim kami melalui formulir pengaduan di bawah ini.
+            </p>
+          </div>
+        </div>
+
+        {/* Dual Pill Action Buttons */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={handleWhatsAppClick}
+            className="gratoz-press py-3 px-3 rounded-full bg-white hover:bg-emerald-50 border-[1.5px] border-[#0B7A4B]/55 text-[#044B2F] text-[11.5px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
+          >
+            <MessageCircle className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+            <span>Hubungi via WhatsApp</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenComplaint}
+            className="gratoz-press py-3 px-3 rounded-full bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-[11.5px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
+          >
+            <PenSquare className="w-4 h-4 shrink-0" />
+            <span>Kirim Pengaduan</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Complaint Form Modal / Bottom Sheet */}
+      {ticketModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className={`${
+              mobilePreviewMode ? 'absolute' : 'fixed'
+            } inset-0 z-50 flex ${isMobileView ? 'items-end' : 'items-center'} justify-center`}
+          >
+            <button
+              type="button"
+              aria-label="Tutup formulir pengaduan"
+              onClick={() => setTicketModalOpen(false)}
+              className="absolute inset-0 w-full h-full bg-slate-950/45 backdrop-blur-[2px] cursor-pointer"
+            />
+            <div
+              className={`gratoz-pop relative z-10 w-full max-w-md max-h-[84%] bg-white shadow-2xl flex flex-col overflow-hidden ${
+                isMobileView ? 'rounded-t-3xl' : 'rounded-3xl mx-4'
+              }`}
+            >
+              <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+                <h3 className="font-extrabold text-slate-900 text-sm">
+                  Kirim Pengaduan &amp; Riwayat Tiket
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setTicketModalOpen(false)}
+                  aria-label="Tutup"
+                  className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 overflow-y-auto no-scrollbar">
+                {complaintFormContent}
+              </div>
+            </div>
+          </div>,
+          (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
+        )}
+    </div>
+  );
+}

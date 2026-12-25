@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\AuditLog;
+use App\Models\Category;
 use App\Models\Offer;
 use App\Models\Partner;
 use App\Models\SupportTicket;
@@ -205,6 +206,246 @@ class AdminController extends Controller
         ]);
 
         return response()->json(['message' => 'Tiket bantuan diperbarui.', 'ticket' => $ticket]);
+    }
+
+    public function categories(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $categories = Category::withCount([
+            'offers',
+            'offers as active_offers_count' => fn ($q) => $q->where('status', 'active'),
+        ])->orderBy('sort_order')->get();
+
+        return response()->json(['categories' => $categories]);
+    }
+
+    public function updateCategoryStatus(Request $request, Category $category): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:active,coming_soon'],
+            'activation_note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $oldStatus = $category->status;
+        $category->update([
+            'status' => $validated['status'],
+            'activation_note' => $validated['activation_note'] ?? $category->activation_note,
+        ]);
+
+        AuditLogger::log(
+            $request->user()->id,
+            'category',
+            $category->id,
+            'category_activation_changed',
+            $oldStatus,
+            $validated['status'],
+            $validated['activation_note'] ?? "Pengaturan status kategori {$category->name} dari Admin Center"
+        );
+
+        return response()->json([
+            'message' => $validated['status'] === 'active'
+                ? "Kategori {$category->name} sekarang AKTIF di aplikasi GRATOZ."
+                : "Kategori {$category->name} diubah ke status Segera Hadir.",
+            'category' => $category->fresh(),
+        ]);
+    }
+
+    public function members(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $query = User::where('role', 'member')
+            ->withCount([
+                'vouchers',
+                'vouchers as redeemed_vouchers_count' => fn ($q) => $q->where('status', 'used'),
+                'vouchers as no_show_count' => fn ($q) => $q->where('status', 'no_show'),
+            ]);
+
+        if ($status = $request->query('status')) {
+            if ($status !== 'all') {
+                $query->where('account_status', $status);
+            }
+        }
+
+        if ($q = trim((string) $request->query('q', ''))) {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('name', 'like', "%{$q}%")
+                    ->orWhere('email', 'like', "%{$q}%")
+                    ->orWhere('phone', 'like', "%{$q}%")
+                    ->orWhere('member_number', 'like', "%{$q}%")
+                    ->orWhere('city', 'like', "%{$q}%");
+            });
+        }
+
+        return response()->json([
+            'members' => $query->latest('id')->get()->map(function (User $u) {
+                if (! $u->member_number) {
+                    $u->forceFill([
+                        'member_number' => 'GRZ-M-' . str_pad((string) $u->id, 5, '0', STR_PAD_LEFT),
+                    ])->saveQuietly();
+                }
+
+                return [
+                    'id' => $u->id,
+                    'member_number' => $u->member_number,
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'phone' => $u->phone,
+                    'city' => $u->city,
+                    'account_status' => $u->account_status ?? 'active',
+                    'risk_note' => $u->risk_note,
+                    'vouchers_count' => (int) $u->vouchers_count,
+                    'redeemed_vouchers_count' => (int) $u->redeemed_vouchers_count,
+                    'no_show_count' => (int) $u->no_show_count,
+                    'created_at' => $u->created_at,
+                ];
+            }),
+        ]);
+    }
+
+    public function updateMemberStatus(Request $request, User $user): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        if ($user->role !== 'member') {
+            abort(422, 'Hanya akun member yang dapat dikelola melalui modul ini.');
+        }
+
+        $validated = $request->validate([
+            'account_status' => ['required', 'in:active,restricted,suspended'],
+            'risk_note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $oldStatus = $user->account_status ?? 'active';
+        $user->update([
+            'account_status' => $validated['account_status'],
+            'risk_note' => $validated['risk_note'] ?? null,
+        ]);
+
+        AuditLogger::log(
+            $request->user()->id,
+            'user',
+            $user->id,
+            'member_status_updated',
+            $oldStatus,
+            $validated['account_status'],
+            $validated['risk_note'] ?? 'Moderasi kepatuhan member GRATOZ'
+        );
+
+        AppNotification::create([
+            'user_id' => $user->id,
+            'type' => 'system',
+            'title' => 'Pembaruan Status Akun GRATOZ',
+            'body' => match ($validated['account_status']) {
+                'suspended' => 'Akun Anda ditangguhkan sementara oleh Admin GRATOZ.',
+                'restricted' => 'Klaim voucher dibatasi sementara: ' . ($validated['risk_note'] ?: 'Mohon perhatikan kebijakan reservasi.'),
+                default => 'Status akun member Anda kembali aktif normal.',
+            },
+            'data' => ['account_status' => $validated['account_status']],
+        ]);
+
+        return response()->json([
+            'message' => 'Status member diperbarui.',
+            'member' => $user->fresh(),
+        ]);
+    }
+
+    public function vouchersMonitoring(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $query = Voucher::with(['offer:id,title,benefit_label', 'partner:id,name', 'branch:id,name', 'user:id,name,member_number']);
+
+        if ($filter = $request->query('filter')) {
+            if ($filter === 'flagged') {
+                $query->where('is_flagged', true);
+            } elseif ($filter !== 'all') {
+                $query->where('status', $filter);
+            }
+        }
+
+        return response()->json([
+            'vouchers' => $query->latest('id')->limit(60)->get(),
+        ]);
+    }
+
+    public function flagVoucher(Request $request, Voucher $voucher): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'is_flagged' => ['required', 'boolean'],
+            'flag_reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $voucher->update([
+            'is_flagged' => $validated['is_flagged'],
+            'flag_reason' => $validated['is_flagged'] ? ($validated['flag_reason'] ?: 'Ditandai untuk audit kewajaran klaim') : null,
+        ]);
+
+        AuditLogger::log(
+            $request->user()->id,
+            'voucher',
+            $voucher->id,
+            $validated['is_flagged'] ? 'voucher_flagged' : 'voucher_unflagged',
+            null,
+            $validated['is_flagged'] ? 'flagged' : 'normal',
+            $validated['flag_reason'] ?? null
+        );
+
+        return response()->json([
+            'message' => $validated['is_flagged'] ? 'Voucher ditandai untuk peninjauan.' : 'Tanda audit voucher dilepas.',
+            'voucher' => $voucher->fresh(['offer:id,title', 'partner:id,name', 'user:id,name']),
+        ]);
+    }
+
+    public function permissionsMatrix(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        return response()->json([
+            'matrix' => [
+                [
+                    'role' => 'member',
+                    'label' => 'End User / Member',
+                    'scope' => 'Konsumsi Manfaat & Voucher',
+                    'capabilities' => ['Jelajah penawaran FOOD & FUN', 'Klaim voucher GRATIS & QR dinamis', 'Ulasan, Favorit & Tiket Bantuan'],
+                ],
+                [
+                    'role' => 'partner_owner',
+                    'label' => 'Pemilik Mitra (GRATOZ Business)',
+                    'scope' => 'Bisnis & Cabang Miliknya',
+                    'capabilities' => ['Buat penawaran & simpan draft', 'Kelola kuota, cabang & petugas kasir', 'Verifikasi QR & analitik klaim mitra'],
+                ],
+                [
+                    'role' => 'partner_staff',
+                    'label' => 'Petugas / Kasir Gerai',
+                    'scope' => 'Cabang Tempat Bertugas',
+                    'capabilities' => ['Scan QR & konfirmasi tebus voucher', 'Approve/Reject/No-Show reservasi FUN', 'Catat bukti serah terima & upsell sukarela'],
+                ],
+                [
+                    'role' => 'marketing',
+                    'label' => 'GRATOZ Operations (Marketing)',
+                    'scope' => 'Akuisisi Mitra & Kampanye',
+                    'capabilities' => ['Pipeline prospek mitra FOOD & FUN', 'Relasi mitra aktif & keseimbangan kota', 'Kelola kampanye promosi lintas kategori'],
+                ],
+                [
+                    'role' => 'management',
+                    'label' => 'GRATOZ Management',
+                    'scope' => 'Eksekutif & Strategi (Read-Only Data)',
+                    'capabilities' => ['KPI eksekutif & performa FOOD vs FUN', 'Pertumbuhan kota & dampak program', 'Catat keputusan strategis & ekspansi'],
+                ],
+                [
+                    'role' => 'admin',
+                    'label' => 'Admin Operasional GRATOZ',
+                    'scope' => 'Tata Kelola Terpusat Sistem',
+                    'capabilities' => ['Aktivasi kategori terpusat (FOOD/FUN/dll)', 'Moderasi penawaran, mitra & akun member', 'Monitoring voucher, pengaduan & Audit Log'],
+                ],
+            ],
+        ]);
     }
 
     private function ensureAdmin(User $user): void

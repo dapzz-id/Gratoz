@@ -15,6 +15,7 @@ class Category extends Model
         'icon_key',
         'accent_color',
         'status',
+        'activation_note',
         'sort_order',
     ];
 

@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
-  CheckCircle2,
   Clock,
-  Copy,
   Gift,
   Heart,
   Info,
@@ -14,7 +12,6 @@ import {
   Ticket,
   Users,
 } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { FunTicketsGlyph } from '../components/CategoryIcon';
@@ -44,7 +41,6 @@ export function OfferDetailPage() {
   const [partySize, setPartySize] = useState<number>(1);
   const [loading, setLoading] = useState(true);
   const [claiming, setClaiming] = useState(false);
-  const [claimedVoucher, setClaimedVoucher] = useState<Voucher | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -127,18 +123,13 @@ export function OfferDetailPage() {
           }),
         }
       );
-      setClaimedVoucher(res.voucher);
       showToast(res.message, 'success');
+      navigate(`/vouchers/${res.voucher.id}`, { state: { justClaimed: true }, replace: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Klaim voucher gagal.', 'error');
     } finally {
       setClaiming(false);
     }
-  };
-
-  const copyCode = async (code: string) => {
-    await navigator.clipboard.writeText(code).catch(() => {});
-    showToast(`Kode ${code} disalin!`, 'success');
   };
 
   if (loading) {
@@ -174,93 +165,7 @@ export function OfferDetailPage() {
     );
   }
 
-  // Screen 6: Claim Success View!
-  if (claimedVoucher) {
-    return (
-      <div className={`flex-1 flex flex-col justify-center max-w-lg mx-auto w-full ${isMobileView ? 'px-4 py-4' : 'px-6 py-8'}`}>
-        <div className={`gratoz-pop bg-white border border-slate-200 text-center ${
-          isMobileView ? 'rounded-2xl shadow-md p-5 space-y-4' : 'rounded-3xl shadow-xl p-8 space-y-5'
-        }`}>
-          <div className="w-14 h-14 rounded-full bg-emerald-100 text-[#0B7A4B] flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-8 h-8" />
-          </div>
-
-          <div className="space-y-1.5">
-            <h1 className={`${isMobileView ? 'text-xl' : 'text-2xl'} font-extrabold text-slate-900`}>
-              {claimedVoucher.status === 'pending'
-                ? 'Permintaan Reservasi Terkirim!'
-                : 'Voucher Berhasil Diklaim!'}
-            </h1>
-            <p className={`${isMobileView ? 'text-xs' : 'text-sm'} text-slate-500 leading-relaxed`}>
-              {claimedVoucher.status === 'pending'
-                ? 'Menunggu konfirmasi kapasitas dari mitra. Cek status di menu Voucher Saya.'
-                : 'Tunjukkan kode atau QR di bawah ini ke kasir untuk mendapatkan manfaat gratis.'}
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-between gap-3">
-            <span className={`font-mono font-extrabold tracking-wider text-[#0B7A4B] truncate ${isMobileView ? 'text-lg' : 'text-xl'}`}>
-              {claimedVoucher.voucher_code}
-            </span>
-            <button
-              type="button"
-              onClick={() => copyCode(claimedVoucher.voucher_code)}
-              className="p-2 rounded-xl bg-white text-[#0B7A4B] border border-emerald-200 hover:bg-emerald-100 cursor-pointer shrink-0"
-              title="Salin kode"
-            >
-              <Copy className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex justify-center py-1">
-            <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <QRCodeSVG value={claimedVoucher.qr_token} size={isMobileView ? 148 : 136} />
-            </div>
-          </div>
-
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3 text-left">
-            <img
-              src={offer.image_url || getOfferFallbackSvg(offer.category?.slug, offer.title)}
-              alt={offer.title}
-              className="w-12 h-12 rounded-xl object-cover shrink-0"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="font-bold text-slate-900 text-sm truncate">{offer.title}</p>
-              <p className="text-xs text-[#0B7A4B] font-semibold truncate">{offer.benefit_label}</p>
-              <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                {claimedVoucher.branch?.name}
-                {claimedVoucher.reservation_slot
-                  ? ` • ${formatDateId(claimedVoucher.reservation_date)} (${claimedVoucher.reservation_slot})`
-                  : ''}
-              </p>
-            </div>
-          </div>
-
-          <div className="text-xs text-slate-500 flex items-center justify-between px-1">
-            <span>Berlaku hingga</span>
-            <span className="font-bold text-slate-800">{formatDateId(claimedVoucher.expires_at)}</span>
-          </div>
-
-          <div className="space-y-2.5 pt-1">
-            <Link
-              to={`/vouchers/${claimedVoucher.id}`}
-              className="w-full py-3 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-sm flex items-center justify-center gap-2"
-            >
-              <Ticket className="w-4 h-4 text-[#0B7A4B]" />
-              Lihat Detail & QR Dinamis
-            </Link>
-            <Link
-              to="/"
-              className="w-full py-3 px-4 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white font-bold text-sm block"
-            >
-              Kembali ke Beranda
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  // Screen 6 now navigates directly to /vouchers/:id with justClaimed state (Blueprint CU-09)
   const isFun = offer.category?.slug === 'fun';
   const activeBranch =
     offer.branches?.find((b) => b.id === selectedBranchId) || offer.branches?.[0];
@@ -490,10 +395,10 @@ export function OfferDetailPage() {
         type="button"
         disabled={claiming || (eligibility !== null && !eligibility.eligible)}
         onClick={handleClaim}
-        className={`w-full py-3.5 px-5 rounded-2xl font-extrabold text-sm text-white shadow-lg transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
+        className={`w-full py-3.5 px-5 rounded-2xl font-extrabold text-sm shadow-lg transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
           isFun
-            ? 'bg-violet-600 hover:bg-violet-700 shadow-violet-900/15'
-            : 'bg-[#0B7A4B] hover:bg-[#065F3B] shadow-emerald-900/15'
+            ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-violet-900/15'
+            : 'bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 shadow-amber-900/15'
         }`}
       >
         {claiming ? (
