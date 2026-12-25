@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Offer;
 use App\Models\Partner;
 use App\Models\PartnerBranch;
+use App\Models\PartnerMenuItem;
 use App\Models\PartnerStaff;
 use App\Models\User;
 use App\Models\Voucher;
@@ -157,6 +158,7 @@ class BusinessController extends Controller
             'requires_purchase' => ['boolean'],
             'purchase_requirement_note' => ['nullable', 'string', 'max:255'],
             'admin_fee_amount' => ['nullable', 'integer', 'min:0'],
+            'original_price' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'optional_upsell_note' => ['nullable', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:2000'],
             'terms' => ['nullable', 'array'],
@@ -229,6 +231,7 @@ class BusinessController extends Controller
                 ? 'Tanpa wajib membeli menu/produk lain.'
                 : ($validated['purchase_requirement_note'] ?? 'Syarat pembelian mengikuti ketentuan promo.'),
             'admin_fee_amount' => (int) ($validated['admin_fee_amount'] ?? 0),
+            'original_price' => (int) ($validated['original_price'] ?? 0),
             'optional_upsell_note' => $validated['optional_upsell_note'] ?? 'Pembelian tambahan bersifat sukarela dan bukan syarat klaim.',
             'min_purchase_label' => $isFreeBenefit ? 'Min. pembelian: Rp 0' : 'Sesuai syarat program',
             'description' => $validated['description'],
@@ -335,6 +338,7 @@ class BusinessController extends Controller
             'title' => ['sometimes', 'required', 'string', 'max:150'],
             'description' => ['sometimes', 'required', 'string', 'max:2000'],
             'benefit_label' => ['sometimes', 'required', 'string', 'max:100'],
+            'original_price' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'quota_total' => ['sometimes', 'required', 'integer', 'min:1', 'max:10000'],
             'claim_limit_per_member' => ['sometimes', 'required', 'integer', 'min:1', 'max:10'],
             'time_window_label' => ['nullable', 'string', 'max:80'],
@@ -879,6 +883,143 @@ class BusinessController extends Controller
             'message' => 'Profil mitra berhasil diperbarui.',
             'partner' => $partner->fresh('branches'),
         ]);
+    }
+
+    public function menuItems(Request $request): JsonResponse
+    {
+        [, $scopedPartnerIds] = $this->resolveScopedFilters($request);
+
+        $items = PartnerMenuItem::whereIn('partner_id', $scopedPartnerIds)
+            ->when($request->query('filter') === 'free', fn ($q) => $q->where('is_free', true))
+            ->when($request->query('filter') === 'paid', fn ($q) => $q->where('is_free', false))
+            ->orderByDesc('is_free')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'menu_items' => $items,
+        ]);
+    }
+
+    public function storeMenuItem(Request $request): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik atau admin mitra yang dapat menambahkan menu.');
+        }
+
+        $validated = $request->validate([
+            'partner_id' => ['required', 'integer', 'exists:partners,id'],
+            'name' => ['required', 'string', 'max:120'],
+            'category_label' => ['required', 'string', 'max:60'],
+            'description' => ['nullable', 'string', 'max:600'],
+            'price' => ['required', 'integer', 'min:0', 'max:100000000'],
+            'is_free' => ['boolean'],
+            'badge_text' => ['nullable', 'string', 'max:40'],
+            'image_url' => ['nullable', 'string', 'max:500'],
+            'is_available' => ['boolean'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        if (! $partners->pluck('id')->contains((int) $validated['partner_id'])) {
+            abort(403, 'Anda tidak mengelola mitra usaha tersebut.');
+        }
+
+        $item = PartnerMenuItem::create([
+            'partner_id' => (int) $validated['partner_id'],
+            'name' => trim($validated['name']),
+            'category_label' => trim($validated['category_label']),
+            'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
+            'price' => (int) $validated['price'],
+            'is_free' => (bool) ($validated['is_free'] ?? false),
+            'badge_text' => ! empty($validated['badge_text']) ? trim($validated['badge_text']) : null,
+            'image_url' => ! empty($validated['image_url']) ? trim($validated['image_url']) : null,
+            'is_available' => (bool) ($validated['is_available'] ?? true),
+            'sort_order' => (int) ($validated['sort_order'] ?? 0),
+        ]);
+
+        return response()->json([
+            'message' => 'Menu berhasil ditambahkan ke profil mitra.',
+            'menu_item' => $item,
+        ], 201);
+    }
+
+    public function updateMenuItem(Request $request, PartnerMenuItem $menuItem): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik atau admin mitra yang dapat mengubah menu.');
+        }
+
+        if (! $partners->pluck('id')->contains($menuItem->partner_id)) {
+            abort(403, 'Anda tidak mengelola menu mitra tersebut.');
+        }
+
+        $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'category_label' => ['sometimes', 'required', 'string', 'max:60'],
+            'description' => ['nullable', 'string', 'max:600'],
+            'price' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000000'],
+            'is_free' => ['sometimes', 'boolean'],
+            'badge_text' => ['nullable', 'string', 'max:40'],
+            'image_url' => ['nullable', 'string', 'max:500'],
+            'is_available' => ['sometimes', 'boolean'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $menuItem->fill($validated);
+        $menuItem->save();
+
+        return response()->json([
+            'message' => 'Menu berhasil diperbarui.',
+            'menu_item' => $menuItem->fresh(),
+        ]);
+    }
+
+    public function deleteMenuItem(Request $request, PartnerMenuItem $menuItem): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik atau admin mitra yang dapat menghapus menu.');
+        }
+
+        if (! $partners->pluck('id')->contains($menuItem->partner_id)) {
+            abort(403, 'Anda tidak mengelola menu mitra tersebut.');
+        }
+
+        $menuItem->delete();
+
+        return response()->json([
+            'message' => 'Menu berhasil dihapus dari profil mitra.',
+        ]);
+    }
+
+    public function uploadMenuItemPhoto(Request $request): JsonResponse
+    {
+        [, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik atau admin mitra yang dapat mengunggah foto menu.');
+        }
+
+        $request->validate([
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $file = $request->file('photo');
+        $dir = public_path('uploads/menu-items');
+        File::ensureDirectoryExists($dir);
+
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $filename = 'menu-' . $request->user()->id . '-' . time() . '-' . Str::lower(Str::random(6)) . '.' . $ext;
+        $file->move($dir, $filename);
+
+        $publicUrl = $request->getSchemeAndHttpHost() . '/uploads/menu-items/' . $filename;
+
+        return response()->json([
+            'message' => 'Foto menu berhasil diunggah.',
+            'url' => $publicUrl,
+        ], 201);
     }
 
     private function resolveScope(User $user): array

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppFeedback;
 use App\Models\AppNotification;
 use App\Models\AuditLog;
 use App\Models\Category;
@@ -37,6 +38,7 @@ class AdminController extends Controller
         $returningSegmentClaims = Voucher::where('customer_segment', 'returning_customer')->count();
         $voluntaryUpsellTotal = (int) Voucher::where('status', 'used')->sum('voluntary_upsell_amount');
         $openTicketsCount = SupportTicket::where('status', 'open')->count();
+        $newFeedbacksCount = AppFeedback::where('status', 'new')->count();
 
         return response()->json([
             'kpi' => [
@@ -54,6 +56,7 @@ class AdminController extends Controller
                 'returning_segment_claims' => $returningSegmentClaims,
                 'voluntary_upsell_total' => $voluntaryUpsellTotal,
                 'open_tickets_count' => $openTicketsCount,
+                'new_feedbacks_count' => $newFeedbacksCount,
             ],
         ]);
     }
@@ -445,6 +448,78 @@ class AdminController extends Controller
                     'capabilities' => ['Aktivasi kategori terpusat (FOOD/FUN/dll)', 'Moderasi penawaran, mitra & akun member', 'Monitoring voucher, pengaduan & Audit Log'],
                 ],
             ],
+        ]);
+    }
+
+    public function feedbacks(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $query = AppFeedback::with([
+            'user:id,name,role,email',
+            'reviewer:id,name',
+        ])->latest('id');
+
+        if ($status = $request->query('status')) {
+            if ($status !== 'all') {
+                $query->where('status', $status);
+            }
+        }
+
+        return response()->json([
+            'feedbacks' => $query->limit(200)->get(),
+        ]);
+    }
+
+    public function updateFeedbackStatus(Request $request, AppFeedback $feedback): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:new,reviewed,planned,done'],
+            'admin_note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $oldStatus = $feedback->status;
+        $feedback->update([
+            'status' => $validated['status'],
+            'admin_note' => array_key_exists('admin_note', $validated)
+                ? (trim((string) $validated['admin_note']) ?: null)
+                : $feedback->admin_note,
+            'reviewed_by_user_id' => $request->user()->id,
+            'reviewed_at' => now(),
+        ]);
+
+        if ($feedback->user_id) {
+            $statusLabelMap = [
+                'new' => 'Baru',
+                'reviewed' => 'Sedang Ditinjau',
+                'planned' => 'Masuk Roadmap Pengembangan',
+                'done' => 'Selesai Diterapkan',
+            ];
+            AppNotification::create([
+                'user_id' => $feedback->user_id,
+                'type' => 'system',
+                'title' => 'Pembaruan Masukan & Saran Anda',
+                'body' => 'Status: ' . ($statusLabelMap[$validated['status']] ?? $validated['status'])
+                    . ($feedback->admin_note ? " — {$feedback->admin_note}" : ''),
+                'data' => ['feedback_id' => $feedback->id],
+            ]);
+        }
+
+        AuditLogger::log(
+            $request->user()->id,
+            'feedback',
+            $feedback->id,
+            'admin_update_feedback',
+            $oldStatus,
+            $validated['status'],
+            $feedback->admin_note ?? 'Tindak lanjut masukan pengguna'
+        );
+
+        return response()->json([
+            'message' => 'Status masukan berhasil diperbarui.',
+            'feedback' => $feedback->fresh(['user:id,name,role,email', 'reviewer:id,name']),
         ]);
     }
 

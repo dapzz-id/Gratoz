@@ -18,7 +18,7 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -110,6 +110,11 @@ const FAQ_LIST: FaqItem[] = [
   },
   {
     topic: 'about',
+    q: 'Apa itu GRATOZ?',
+    a: 'GRATOZ adalah platform manfaat member dan peluang mitra yang menghadirkan penawaran gratis makanan & minuman (GRATOZ FOOD) serta hiburan (GRATOZ FUN) tanpa syarat pembelian tersembunyi.',
+  },
+  {
+    topic: 'about',
     q: 'Bagaimana jika gerai mitra menolak voucher aktif saya?',
     a: 'Silakan tekan tombol Kirim Pengaduan di bawah dan sertakan kode voucher terkait agar tim Operasional GRATOZ dapat segera menindaklanjuti laporan Anda.',
   },
@@ -117,11 +122,21 @@ const FAQ_LIST: FaqItem[] = [
 
 export function HelpCenterPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, isMobileView, mobilePreviewMode } = useAuth();
   const { showToast } = useToast();
 
+  const initialTopic = useMemo<HelpTopicKey | null>(() => {
+    const param = searchParams.get('topic');
+    return HELP_TOPICS.some((t) => t.key === param) ? (param as HelpTopicKey) : null;
+  }, [searchParams]);
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTopic, setActiveTopic] = useState<HelpTopicKey | null>(null);
+  const [activeTopic, setActiveTopic] = useState<HelpTopicKey | null>(initialTopic);
+
+  useEffect(() => {
+    setActiveTopic(initialTopic);
+  }, [initialTopic]);
   const [showAllFaq, setShowAllFaq] = useState(false);
   const [openFaqQuestion, setOpenFaqQuestion] = useState<string | null>(null);
 

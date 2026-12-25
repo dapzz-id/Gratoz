@@ -1,98 +1,64 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
-  Building2,
+  BarChart3,
+  Bell,
+  Calendar,
+  ChevronRight,
+  Clock,
+  FileText,
+  Gift,
+  Handshake,
+  Home,
   Lock,
   Mail,
   MapPin,
   Megaphone,
-  PauseCircle,
-  PlayCircle,
-  Plus,
-  TrendingUp,
-  UserCheck,
+  Menu,
+  Store,
+  Target,
+  UserPlus,
+  Users,
+  X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../../api/client';
-import { CustomSelect } from '../../components/CustomSelect';
 import { GratozLogo } from '../../components/GratozLogo';
+import { CampaignsModule } from '../../components/marketing/CampaignsModule';
+import {
+  KpiGrowthBarsSvg,
+  KpiStoreSvg,
+  KpiUsersSvg,
+  KpiVoucherPercentSvg,
+  MarketingHeroArtwork,
+} from '../../components/marketing/MarketingHeroArtwork.tsx';
+import {
+  EmeraldWaveSvg,
+  type MarketingOverviewResponse,
+  type MarketingView,
+} from '../../components/marketing/MarketingTypes.tsx';
+import { PartnersModule } from '../../components/marketing/PartnersModule';
+import { ProspectsModule } from '../../components/marketing/ProspectsModule';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import type { MarketingCampaign, PartnerProspect } from '../../types/gratoz';
-
-interface MarketingOverviewResponse {
-  kpi: {
-    total_prospects: number;
-    negotiating_count: number;
-    ready_to_activate: number;
-    active_partners: number;
-    active_campaigns: number;
-    covered_cities: number;
-  };
-  stage_counts: {
-    prospek: number;
-    dihubungi: number;
-    negosiasi: number;
-    siap_aktif: number;
-    ditolak: number;
-  };
-  prospects: PartnerProspect[];
-  campaigns: MarketingCampaign[];
-  city_coverage: { city: string; partners_count: number; branches_count: number }[];
-  partner_relations: {
-    id: number;
-    name: string;
-    category_focus: string;
-    business_type: string;
-    status: string;
-    rating: number;
-    active_offers_count: number;
-    total_claims_count: number;
-    redeemed_count: number;
-  }[];
-}
-
-type MarketingTab = 'pipeline' | 'coverage' | 'campaigns';
-
-const STAGE_LABEL: Record<string, string> = {
-  prospek: 'Prospek Baru',
-  dihubungi: 'Sudah Dihubungi',
-  negosiasi: 'Negosiasi Manfaat',
-  siap_aktif: 'Siap Aktif',
-  ditolak: 'Dibatalkan',
-};
+import { formatDateId } from '../../utils/format';
 
 export function MarketingPortalPage() {
-  const { user, loginWithPassword, isMobileView } = useAuth();
+  const { user, loginWithPassword, isMobileView, mobilePreviewMode, unreadNotifications } =
+    useAuth();
   const { showToast } = useToast();
 
   const isAuthorized = user?.role === 'marketing' || user?.role === 'admin';
-  const [tab, setTab] = useState<MarketingTab>('pipeline');
+  const [view, setView] = useState<MarketingView>('dashboard');
+  const [openProspectAdd, setOpenProspectAdd] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [data, setData] = useState<MarketingOverviewResponse | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPass, setLoginPass] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [newProspect, setNewProspect] = useState({
-    business_name: '',
-    category_slug: 'food',
-    city: 'Bekasi',
-    contact_name: '',
-    contact_phone: '',
-    estimated_monthly_quota: 200,
-    notes: '',
-  });
-
-  const [newCampaign, setNewCampaign] = useState({
-    title: '',
-    category_slug: 'food',
-    city: '',
-    channel: 'app_banner',
-    target_claims: 300,
-    budget_note: '',
-  });
-
-  const loadOverview = async () => {
+  const loadOverview = useCallback(async () => {
     if (!isAuthorized) return;
     try {
       const res = await apiRequest<MarketingOverviewResponse>('/operations/marketing/overview');
@@ -100,11 +66,11 @@ export function MarketingPortalPage() {
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal memuat Portal Marketing', 'error');
     }
-  };
+  }, [isAuthorized, showToast]);
 
   useEffect(() => {
     loadOverview();
-  }, [user]);
+  }, [loadOverview]);
 
   if (!isAuthorized) {
     const handleLogin = async (e: React.FormEvent) => {
@@ -122,10 +88,13 @@ export function MarketingPortalPage() {
 
     return (
       <div className="min-h-[calc(100vh-4rem)] bg-[#F5F7F6] flex items-center justify-center p-4 sm:p-6">
-        <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-lg space-y-5">
+        <div className="gratoz-pop max-w-md w-full bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-lg space-y-5">
           <div className="flex items-center justify-between">
             <GratozLogo compact />
-            <Link to="/" className="text-xs font-bold text-slate-500 hover:text-slate-900 inline-flex items-center gap-1">
+            <Link
+              to="/"
+              className="text-xs font-bold text-slate-500 hover:text-slate-900 inline-flex items-center gap-1"
+            >
               <ArrowLeft className="w-3.5 h-3.5" />
               Beranda
             </Link>
@@ -134,14 +103,18 @@ export function MarketingPortalPage() {
             <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#0B7A4B] text-[10px] font-extrabold uppercase">
               GRATOZ Operations
             </span>
-            <h1 className="text-xl font-extrabold text-slate-900">Portal Marketing & Partnership</h1>
+            <h1 className="text-xl font-extrabold text-slate-900">
+              Portal Marketing &amp; Partnership
+            </h1>
             <p className="text-xs text-slate-500">
-              Kelola prospek mitra FOOD & FUN, keseimbangan sebaran kota, dan kampanye promosi.
+              Kelola prospek mitra FOOD &amp; FUN, relasi mitra aktif, sebaran kota, dan kampanye promosi.
             </p>
           </div>
           <form onSubmit={handleLogin} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Email Tim Marketing</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Email Tim Marketing
+              </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -171,7 +144,7 @@ export function MarketingPortalPage() {
             <button
               type="submit"
               disabled={loggingIn}
-              className="w-full py-3 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white font-bold text-sm cursor-pointer"
+              className="gratoz-press w-full py-3 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white font-bold text-sm cursor-pointer"
             >
               {loggingIn ? 'Memverifikasi...' : 'Masuk Portal Marketing'}
             </button>
@@ -181,396 +154,536 @@ export function MarketingPortalPage() {
     );
   }
 
-  const handleAddProspect = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await apiRequest<{ message: string }>('/operations/marketing/prospects', {
-        method: 'POST',
-        body: JSON.stringify(newProspect),
-      });
-      showToast(res.message, 'success');
-      setNewProspect({
-        business_name: '',
-        category_slug: 'food',
-        city: 'Bekasi',
-        contact_name: '',
-        contact_phone: '',
-        estimated_monthly_quota: 200,
-        notes: '',
-      });
-      loadOverview();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal menambah prospek', 'error');
-    }
-  };
+  const kpi = data?.kpi;
+  const totalPartners = kpi?.active_partners ?? 0;
+  const totalMembers = kpi?.total_members ?? 0;
+  const redeemed30d = kpi?.redeemed_vouchers_30d ?? 0;
+  const growthPct = kpi?.member_growth_pct ?? 0;
+  const totalTargetCampaigns = (data?.campaigns || []).reduce((s, c) => s + (c.target_claims || 0), 0);
+  const totalAchievedCampaigns = (data?.campaigns || []).reduce((s, c) => s + (c.achieved_claims || 0), 0);
+  const partnerTarget = Math.max(totalPartners + (kpi?.ready_to_activate ?? 0) + 5, 25);
+  const partnerPct = Math.min(100, Math.round((totalPartners / partnerTarget) * 100));
+  const campaignPct =
+    totalTargetCampaigns > 0
+      ? Math.min(100, Math.round((totalAchievedCampaigns / totalTargetCampaigns) * 100))
+      : 0;
 
-  const handleUpdateStage = async (prospectId: number, stage: string) => {
-    try {
-      const res = await apiRequest<{ message: string }>(`/operations/marketing/prospects/${prospectId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ stage }),
-      });
-      showToast(res.message, 'success');
-      loadOverview();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal mengubah stage prospek', 'error');
-    }
-  };
+  // Honest recent activity feed built from real DB rows
+  const recentActivities = [
+    ...(data?.prospects || []).slice(0, 2).map((p) => ({
+      id: `p-${p.id}`,
+      icon: Store,
+      title: `Prospek: ${p.business_name}`,
+      sub: `${p.category_slug.toUpperCase()} • ${p.city} • ${p.contact_name}`,
+      time: formatDateId(p.created_at),
+      onClick: () => setView('prospects'),
+    })),
+    ...(data?.campaigns || []).slice(0, 2).map((c) => ({
+      id: `c-${c.id}`,
+      icon: Megaphone,
+      title: `Kampanye "${c.title}"`,
+      sub: `${c.achieved_claims}/${c.target_claims} klaim • ${c.status === 'active' ? 'Berjalan' : c.status}`,
+      time: formatDateId(c.starts_at),
+      onClick: () => setView('campaigns'),
+    })),
+    ...(kpi?.new_members_today
+      ? [
+          {
+            id: 'mem-today',
+            icon: Users,
+            title: `Pertumbuhan member +${kpi.new_members_today} hari ini`,
+            sub: `Total ${totalMembers} member terdaftar`,
+            time: 'Hari ini',
+            onClick: () => {},
+          },
+        ]
+      : []),
+  ].slice(0, 4);
 
-  const handleAddCampaign = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await apiRequest<{ message: string }>('/operations/marketing/campaigns', {
-        method: 'POST',
-        body: JSON.stringify(newCampaign),
-      });
-      showToast(res.message, 'success');
-      setNewCampaign({
-        title: '',
-        category_slug: 'food',
-        city: '',
-        channel: 'app_banner',
-        target_claims: 300,
-        budget_note: '',
-      });
-      loadOverview();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal membuat kampanye', 'error');
-    }
-  };
+  const navDrawerItems: Array<{ key: MarketingView; label: string; icon: typeof Store }> = [
+    { key: 'dashboard', label: 'Dashboard Marketing', icon: Home },
+    { key: 'prospects', label: 'Daftar Calon Mitra', icon: Handshake },
+    { key: 'partners', label: 'Mitra Aktif GRATOZ', icon: Store },
+    { key: 'campaigns', label: 'Kampanye & Promosi', icon: Megaphone },
+    { key: 'coverage', label: 'Sebaran Kota', icon: MapPin },
+  ];
 
-  const handleToggleCampaign = async (c: MarketingCampaign) => {
-    const nextStatus = c.status === 'active' ? 'paused' : 'active';
-    try {
-      const res = await apiRequest<{ message: string }>(`/operations/marketing/campaigns/${c.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      showToast(res.message, 'success');
-      loadOverview();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal mengubah kampanye', 'error');
-    }
-  };
+  const mainMenuItems = [
+    { label: 'Kelola\nCalon Mitra', icon: Handshake, onClick: () => setView('prospects') },
+    {
+      label: 'Registrasi &\nAktivasi Mitra',
+      icon: UserPlus,
+      onClick: () => {
+        setOpenProspectAdd(true);
+        setView('prospects');
+      },
+    },
+    { label: 'Kampanye\n& Promosi', icon: Megaphone, onClick: () => setView('campaigns') },
+    { label: 'Mitra Aktif\n& Program', icon: Store, onClick: () => setView('partners') },
+    { label: 'Program\nMember', icon: Users, onClick: () => setView('partners') },
+    { label: 'Sebaran\nKota', icon: MapPin, onClick: () => setView('coverage') },
+    { label: 'Laporan\n& Kinerja', icon: BarChart3, onClick: () => setView('campaigns') },
+    {
+      label: 'Materi &\nBranding',
+      icon: FileText,
+      onClick: () => showToast('Unduh materi QR & branding langsung dari halaman Profil Mitra.', 'info'),
+    },
+  ];
 
   return (
-    <div className={`max-w-7xl mx-auto w-full ${isMobileView ? 'px-4 py-4 space-y-4' : 'px-6 py-6 space-y-5'}`}>
-      {/* Forest-Green + Golden Header matching Blueprint Operations */}
-      <div className={`bg-gradient-to-br from-[#044B2F] via-[#065F3B] to-[#0B7A4B] text-white shadow-md flex flex-col gap-3 ${isMobileView ? 'rounded-2xl p-4' : 'rounded-3xl p-6'}`}>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-[#F5B700] text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
-              <Megaphone className="w-6 h-6" />
-            </div>
-            <div className="min-w-0">
-              <h1 className={`${isMobileView ? 'text-base' : 'text-xl'} font-extrabold`}>
-                Marketing & Partnership Operations
-              </h1>
-              <p className="text-xs text-emerald-100">
-                Akuisisi mitra FOOD & FUN, keseimbangan sebaran wilayah, & aktivasi kampanye (MP-01..07).
-              </p>
-            </div>
-          </div>
-          {!isMobileView && (
-            <Link
-              to="/management"
-              className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0"
-            >
-              Lihat Management →
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {/* KPI Strip */}
-      {data && (
-        <div className={`grid gap-3 ${isMobileView ? 'grid-cols-2' : 'grid-cols-4'}`}>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-[11px] font-semibold text-slate-500">Total Prospek Pipeline</p>
-            <p className="text-2xl font-extrabold text-[#0B7A4B] mt-1">{data.kpi.total_prospects}</p>
-            <p className="text-[11px] text-slate-500 mt-0.5">{data.kpi.negotiating_count} negosiasi / kontak</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-[11px] font-semibold text-slate-500">Siap Onboarding</p>
-            <p className="text-2xl font-extrabold text-[#D99B00] mt-1">{data.kpi.ready_to_activate}</p>
-            <p className="text-[11px] text-slate-500 mt-0.5">Kandidat tervalidasi GRATIS</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-[11px] font-semibold text-slate-500">Mitra & Sebaran Kota</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1">
-              {data.kpi.active_partners} <span className="text-xs font-bold text-slate-500">di {data.kpi.covered_cities} kota</span>
-            </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">Jaringan aktif FOOD & FUN</p>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-4">
-            <p className="text-[11px] font-semibold text-slate-500">Kampanye Aktif</p>
-            <p className="text-2xl font-extrabold text-[#0B7A4B] mt-1">{data.kpi.active_campaigns}</p>
-            <p className="text-[11px] text-slate-500 mt-0.5">Promosi ekosistem berjalan</p>
-          </div>
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-        {[
-          { id: 'pipeline' as const, label: 'Pipeline Akuisisi Mitra', icon: UserCheck },
-          { id: 'coverage' as const, label: 'Relasi & Keseimbangan Kota', icon: MapPin },
-          { id: 'campaigns' as const, label: 'Kampanye Promosi', icon: TrendingUp },
-        ].map((t) => {
-          const Icon = t.icon;
-          return (
+    <div className="flex-1 flex flex-col bg-[#F5F7F6]">
+      {/* Tailored Sticky Top Bar (Matches Images 1–7) */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 px-3.5 h-14 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          {view === 'dashboard' ? (
             <button
-              key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition ${
-                tab === t.id ? 'bg-[#0B7A4B] text-white' : 'bg-white border border-slate-200 text-slate-600'
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Menu Marketing"
+              className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setView('dashboard')}
+              aria-label="Kembali ke Dashboard Marketing"
+              className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+          )}
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="font-black text-[17px] tracking-tight text-[#044B2F]">GRATOZ</span>
+            <span className="px-2 py-0.5 rounded-full bg-[#FFD23F] text-slate-950 text-[9px] font-extrabold shrink-0">
+              Business
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-[#044B2F] text-[10px] font-extrabold shrink-0">
+              <Handshake className="w-3 h-3" />
+              Marketing &amp; Partnership
+            </span>
+          </div>
+        </div>
+
+        <Link
+          to="/notifications"
+          aria-label="Notifikasi"
+          className="relative w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] shrink-0"
+        >
+          <Bell className="w-[18px] h-[18px]" />
+          {unreadNotifications > 0 && (
+            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+          )}
+        </Link>
+      </header>
+
+      {/* Main Content Container */}
+      <div className={`max-w-5xl mx-auto w-full flex-1 ${isMobileView ? 'px-3.5 py-3 space-y-3' : 'px-6 py-5 space-y-4'}`}>
+        {/* IMAGE 1: DASHBOARD MARKETING & PARTNERSHIP */}
+        {view === 'dashboard' && (
+          <div key="mkt-dashboard" className="gratoz-page-enter space-y-3">
+            {/* Seamless Emerald Wave Hero + Overlapping White 4-KPI Sheet (Matches Reference Image) */}
+            <div
+              className={`${
+                isMobileView ? '-mx-3.5 -mt-3 rounded-none' : 'rounded-3xl overflow-hidden shadow-md'
               }`}
             >
-              <Icon className="w-4 h-4" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+              <section
+                className={`relative overflow-hidden text-white ${
+                  isMobileView ? 'px-4 pt-4 pb-8' : 'px-7 pt-6 pb-10'
+                }`}
+                style={{
+                  background:
+                    'linear-gradient(125deg, #034A2D 0%, #05643A 46%, #0D8C4E 80%, #19A84F 100%)',
+                }}
+              >
+                {/* Layered diagonal green ribbons matching reference background */}
+                <svg
+                  viewBox="0 0 420 130"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <linearGradient id="mHeroRibL" x1="0" y1="0" x2="180" y2="130" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#22C55E" stopOpacity="0.48" />
+                      <stop offset="100%" stopColor="#047857" stopOpacity="0.06" />
+                    </linearGradient>
+                    <linearGradient id="mHeroRibR" x1="250" y1="130" x2="420" y2="0" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#16A34A" stopOpacity="0.15" />
+                      <stop offset="100%" stopColor="#65D64B" stopOpacity="0.65" />
+                    </linearGradient>
+                  </defs>
+                  {/* Sweeping bottom-left bright green arc */}
+                  <path d="M0 36C44 68 82 96 146 130H0V36Z" fill="url(#mHeroRibL)" />
+                  {/* Sweeping bottom-right vibrant green arc */}
+                  <path d="M270 130C336 92 380 42 420 10V130H270Z" fill="url(#mHeroRibR)" />
+                  {/* Subtle top-left gloss wave */}
+                  <path d="M0 0H180C120 26 60 52 0 70V0Z" fill="#10B981" fillOpacity="0.14" />
+                </svg>
 
-      {tab === 'pipeline' && data && (
-        <div className={`grid gap-4 ${isMobileView ? 'grid-cols-1' : 'grid-cols-3'}`}>
-          <form onSubmit={handleAddProspect} className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3 h-fit">
-            <div className="flex items-center gap-2">
-              <Plus className="w-4 h-4 text-[#0B7A4B]" />
-              <h2 className="font-extrabold text-slate-900 text-sm">Tambah Prospek Mitra Baru</h2>
-            </div>
-            <input
-              type="text"
-              required
-              value={newProspect.business_name}
-              onChange={(e) => setNewProspect({ ...newProspect, business_name: e.target.value })}
-              placeholder="Nama Usaha (mis. Bakmi Nusantara — Kemang)"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <CustomSelect
-                value={newProspect.category_slug}
-                onChange={(v) => setNewProspect({ ...newProspect, category_slug: v })}
-                ariaLabel="Kategori"
-                size="sm"
-                options={[
-                  { value: 'food', label: 'FOOD' },
-                  { value: 'fun', label: 'FUN' },
-                ]}
-              />
-              <input
-                type="text"
-                required
-                value={newProspect.city}
-                onChange={(e) => setNewProspect({ ...newProspect, city: e.target.value })}
-                placeholder="Kota"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                required
-                value={newProspect.contact_name}
-                onChange={(e) => setNewProspect({ ...newProspect, contact_name: e.target.value })}
-                placeholder="Nama PIC / Pemilik"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-              />
-              <input
-                type="text"
-                value={newProspect.contact_phone}
-                onChange={(e) => setNewProspect({ ...newProspect, contact_phone: e.target.value })}
-                placeholder="No. WhatsApp PIC"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-              />
-            </div>
-            <textarea
-              rows={2}
-              value={newProspect.notes}
-              onChange={(e) => setNewProspect({ ...newProspect, notes: e.target.value })}
-              placeholder="Catatan penawaran & kesiapan kuota gratis..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 font-extrabold text-xs cursor-pointer"
-            >
-              Simpan Prospek
-            </button>
-          </form>
-
-          <div className={`${isMobileView ? '' : 'col-span-2'} space-y-3`}>
-            {data.prospects.map((p) => (
-              <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${
-                        p.category_slug === 'fun' ? 'bg-violet-100 text-violet-700' : 'bg-emerald-100 text-[#0B7A4B]'
-                      }`}>
-                        {p.category_slug.toUpperCase()}
-                      </span>
-                      <span className="text-xs font-bold text-slate-500">{p.city}</span>
-                    </div>
-                    <h3 className="font-extrabold text-slate-900 text-sm mt-1">{p.business_name}</h3>
-                    <p className="text-xs text-slate-500">
-                      PIC: {p.contact_name} {p.contact_phone ? `(${p.contact_phone})` : ''} • Estimasi kuota: {p.estimated_monthly_quota}/bln
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h1
+                      className={`${
+                        isMobileView ? 'text-[16.5px]' : 'text-[26px]'
+                      } font-extrabold leading-[1.15] tracking-tight text-white drop-shadow-2xs`}
+                    >
+                      Dashboard
+                      <br />
+                      <span className="whitespace-nowrap">Marketing &amp; Partnership</span>
+                    </h1>
+                    <p
+                      className={`${
+                        isMobileView ? 'text-[10.5px]' : 'text-xs'
+                      } text-emerald-50/92 leading-[1.32] max-w-[235px] sm:max-w-sm pt-0.5`}
+                    >
+                      Pengembangan mitra, promosi program, dan pertumbuhan pengguna GRATOZ.
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold uppercase">
-                    {STAGE_LABEL[p.stage] || p.stage}
-                  </span>
+
+                  {/* Custom 3D Megaphone + Storefront + Handshake + Chart Artwork */}
+                  <MarketingHeroArtwork
+                    className={
+                      isMobileView
+                        ? 'w-[126px] h-[88px] -mr-2 shrink-0'
+                        : 'w-[196px] h-[126px] shrink-0'
+                    }
+                  />
                 </div>
-                {p.notes && <p className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">{p.notes}</p>}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {(['prospek', 'dihubungi', 'negosiasi', 'siap_aktif', 'ditolak'] as const).map((stg) => (
-                    <button
-                      key={stg}
-                      type="button"
-                      onClick={() => handleUpdateStage(p.id, stg)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${
-                        p.stage === stg
-                          ? 'bg-[#0B7A4B] text-white'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {STAGE_LABEL[stg]}
-                    </button>
-                  ))}
+              </section>
+
+              {/* Overlapping White Rounded Top Sheet with 4 Pastel KPI Tiles */}
+              <div
+                className={`relative z-10 -mt-5 bg-white ${
+                  isMobileView ? 'rounded-t-[24px] px-3 pt-3 pb-2' : 'rounded-t-[28px] px-5 pt-4 pb-4'
+                } shadow-[0_-6px_18px_-12px_rgba(3,46,28,0.28)]`}
+              >
+                <div className="grid grid-cols-4 gap-2">
+                  <div className="rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] px-1.5 py-2.5 text-center flex flex-col items-center justify-center">
+                    <KpiStoreSvg className="w-6.5 h-6.5 sm:w-7.5 sm:h-7.5 mb-1" />
+                    <p className="text-[16px] sm:text-xl font-extrabold text-slate-900 leading-none tracking-tight">
+                      {totalPartners.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[9px] sm:text-[10.5px] font-semibold text-slate-700 mt-1.5 leading-tight">
+                      Mitra Aktif
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#EEF6FF] border border-[#D7E9FF] px-1.5 py-2.5 text-center flex flex-col items-center justify-center">
+                    <KpiUsersSvg className="w-6.5 h-6.5 sm:w-7.5 sm:h-7.5 mb-1" />
+                    <p className="text-[16px] sm:text-xl font-extrabold text-slate-900 leading-none tracking-tight">
+                      {totalMembers.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[9px] sm:text-[10.5px] font-semibold text-slate-700 mt-1.5 leading-tight">
+                      Member Aktif
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#FFF9EB] border border-[#FCE9BA] px-1.5 py-2.5 text-center flex flex-col items-center justify-center">
+                    <KpiVoucherPercentSvg className="w-6.5 h-6.5 sm:w-7.5 sm:h-7.5 mb-1" />
+                    <p className="text-[16px] sm:text-xl font-extrabold text-slate-900 leading-none tracking-tight">
+                      {redeemed30d.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[8.5px] sm:text-[10px] font-semibold text-slate-700 mt-1.5 leading-[1.15]">
+                      Voucher Digunakan
+                      <br />
+                      <span className="text-slate-500 font-medium">(30 Hari)</span>
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#FFF1F3] border border-[#FCD9DF] px-1.5 py-2.5 text-center flex flex-col items-center justify-center">
+                    <KpiGrowthBarsSvg className="w-6.5 h-6.5 sm:w-7.5 sm:h-7.5 mb-1" />
+                    <p className="text-[16px] sm:text-xl font-extrabold text-slate-900 leading-none tracking-tight">
+                      +{growthPct}%
+                    </p>
+                    <p className="text-[8.5px] sm:text-[10px] font-semibold text-slate-700 mt-1.5 leading-[1.15]">
+                      Pertumbuhan
+                      <br />
+                      Member
+                    </p>
+                  </div>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            </div>
 
-      {tab === 'coverage' && data && (
-        <div className={`grid gap-4 ${isMobileView ? 'grid-cols-1' : 'grid-cols-2'}`}>
-          <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
-            <h2 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-[#0B7A4B]" />
-              Sebaran Mitra per Kota (MP-06)
-            </h2>
-            <div className="space-y-2">
-              {data.city_coverage.map((c) => (
-                <div key={c.city} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-900">{c.city}</span>
-                  <span className="text-slate-600">
-                    <strong className="text-[#0B7A4B]">{c.partners_count}</strong> mitra • {c.branches_count} cabang aktif
+            {/* Target & Pencapaian Card */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <Target className="w-4 h-4 text-[#0B7A4B]" />
+                  Target &amp; Pencapaian
+                </h2>
+                <span className="px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-600 inline-flex items-center gap-1">
+                  <Calendar className="w-3 h-3 text-[#0B7A4B]" />
+                  Data Live
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold">
+                    <span className="text-slate-700">Mitra Aktif vs Target</span>
+                    <span>
+                      <span className="text-slate-600">{totalPartners} / {partnerTarget}</span>{' '}
+                      <strong className="text-[#0B7A4B] ml-1">{partnerPct}%</strong>
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#0B7A4B] to-[#22C55E] transition-all duration-500"
+                      style={{ width: `${partnerPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold">
+                    <span className="text-slate-700">Realisasi Klaim Kampanye</span>
+                    <span>
+                      <span className="text-slate-600">{totalAchievedCampaigns} / {totalTargetCampaigns || 0}</span>{' '}
+                      <strong className="text-[#0B7A4B] ml-1">{campaignPct}%</strong>
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#0B7A4B] to-[#22C55E] transition-all duration-500"
+                      style={{ width: `${campaignPct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Menu Utama 4x2 Grid */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2.5">
+              <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                <Gift className="w-4 h-4 text-[#0B7A4B]" />
+                Menu Utama
+              </h2>
+              <div className="grid grid-cols-4 gap-2">
+                {mainMenuItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={item.onClick}
+                      className="gratoz-press rounded-2xl bg-[#F1FAF5] hover:bg-[#E4F6EC] border border-emerald-100/90 py-3 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer transition"
+                    >
+                      <Icon className="w-5 h-5 text-[#0B7A4B]" />
+                      <span className="text-[9.5px] font-extrabold text-[#044B2F] leading-[1.15] whitespace-pre-line">
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Aktivitas Terbaru */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-[#0B7A4B]" />
+                  Aktivitas Terbaru
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setView('prospects')}
+                  className="text-[11px] font-bold text-[#0B7A4B] inline-flex items-center gap-0.5 cursor-pointer hover:underline"
+                >
+                  Lihat Semua <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {recentActivities.length === 0 ? (
+                <p className="text-xs text-slate-500 py-3 text-center">Belum ada aktivitas terbaru.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {recentActivities.map((act) => {
+                    const Icon = act.icon;
+                    return (
+                      <button
+                        key={act.id}
+                        type="button"
+                        onClick={act.onClick}
+                        className="w-full py-2.5 flex items-center gap-2.5 text-left hover:bg-emerald-50/40 rounded-xl px-1 cursor-pointer transition"
+                      >
+                        <span className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-100 text-[#0B7A4B] flex items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4" />
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-extrabold text-slate-900 truncate">{act.title}</p>
+                          <p className="text-[10.5px] text-slate-500 truncate">{act.sub}</p>
+                        </div>
+                        <span className="text-[9.5px] font-semibold text-slate-400 shrink-0">
+                          {act.time}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* IMAGES 2, 3, 4: PROSPECTS MODULE */}
+        {view === 'prospects' && data && (
+          <ProspectsModule
+            prospects={data.prospects}
+            stageCounts={data.stage_counts}
+            activePartnersCount={totalPartners}
+            onReload={loadOverview}
+            onBackDashboard={() => setView('dashboard')}
+            onOpenPartners={() => setView('partners')}
+            openAddOnMount={openProspectAdd}
+            onConsumeAddOnMount={() => setOpenProspectAdd(false)}
+          />
+        )}
+
+        {/* IMAGES 5, 6: ACTIVE PARTNERS MODULE */}
+        {view === 'partners' && data && (
+          <PartnersModule
+            partners={data.partner_relations}
+            totalActiveOffers={kpi?.total_active_offers ?? 0}
+            redeemedVouchers30d={redeemed30d}
+            memberGrowthPct={growthPct}
+            onAddNewPartnerProspect={() => {
+              setOpenProspectAdd(true);
+              setView('prospects');
+            }}
+          />
+        )}
+
+        {/* IMAGE 7: CAMPAIGNS MODULE */}
+        {view === 'campaigns' && data && (
+          <CampaignsModule
+            campaigns={data.campaigns}
+            redeemed30d={redeemed30d}
+            active30d={kpi?.active_vouchers_30d ?? 0}
+            expired30d={kpi?.expired_vouchers_30d ?? 0}
+            total30d={kpi?.total_vouchers_30d ?? 0}
+            onReload={loadOverview}
+          />
+        )}
+
+        {/* COVERAGE VIEW */}
+        {view === 'coverage' && data && (
+          <div key="mkt-coverage" className="gratoz-page-enter space-y-3">
+            <section
+              className={`relative overflow-hidden text-white shadow-[0_12px_26px_-14px_rgba(4,75,47,0.5)] ${
+                isMobileView ? 'rounded-[20px] px-4 py-3.5' : 'rounded-3xl px-6 py-5'
+              }`}
+              style={{
+                background: 'linear-gradient(122deg, #045A38 0%, #097A4B 48%, #0E9A5C 84%, #18B46C 100%)',
+              }}
+            >
+              <EmeraldWaveSvg idPrefix="covWave" />
+              <div className="relative z-10 flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                  <MapPin className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-[15px] sm:text-lg font-extrabold">Sebaran Mitra per Kota</h2>
+                  <p className="text-[10.5px] sm:text-xs text-emerald-50/90">
+                    {data.city_coverage.length} kota aktif dengan cabang terverifikasi GRATOZ.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {data.city_coverage.map((city) => (
+                <div
+                  key={city.city}
+                  className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-9 h-9 rounded-xl bg-emerald-50 text-[#0B7A4B] flex items-center justify-center shrink-0">
+                      <MapPin className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-slate-900">{city.city}</p>
+                      <p className="text-[11px] text-slate-500">{city.partners_count} mitra usaha</p>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#044B2F] text-[10.5px] font-extrabold">
+                    {city.branches_count} cabang
                   </span>
                 </div>
               ))}
             </div>
           </div>
+        )}
+      </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
-            <h2 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-[#0B7A4B]" />
-              Relasi Mitra Aktif Teratas (MP-05)
-            </h2>
-            <div className="space-y-2">
-              {data.partner_relations.slice(0, 8).map((p) => (
-                <div key={p.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
-                  <div>
-                    <p className="font-bold text-slate-900">{p.name}</p>
-                    <p className="text-[11px] text-slate-500">
-                      {p.category_focus.toUpperCase()} • {p.active_offers_count} penawaran aktif
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-extrabold text-[#0B7A4B]">{p.total_claims_count} klaim</p>
-                    <p className="text-[10px] text-slate-500">{p.redeemed_count} ditebus</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === 'campaigns' && data && (
-        <div className={`grid gap-4 ${isMobileView ? 'grid-cols-1' : 'grid-cols-3'}`}>
-          <form onSubmit={handleAddCampaign} className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3 h-fit">
-            <h2 className="font-extrabold text-slate-900 text-sm">Buat Kampanye Promosi (MP-07)</h2>
-            <input
-              type="text"
-              required
-              value={newCampaign.title}
-              onChange={(e) => setNewCampaign({ ...newCampaign, title: e.target.value })}
-              placeholder="Judul kampanye"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <CustomSelect
-                value={newCampaign.category_slug}
-                onChange={(v) => setNewCampaign({ ...newCampaign, category_slug: v })}
-                ariaLabel="Kategori"
-                size="sm"
-                options={[
-                  { value: 'food', label: 'FOOD' },
-                  { value: 'fun', label: 'FUN' },
-                  { value: 'all', label: 'Semua' },
-                ]}
-              />
-              <input
-                type="text"
-                value={newCampaign.city}
-                onChange={(e) => setNewCampaign({ ...newCampaign, city: e.target.value })}
-                placeholder="Kota (opsional)"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-              />
-            </div>
-            <input
-              type="number"
-              min={10}
-              value={newCampaign.target_claims}
-              onChange={(e) => setNewCampaign({ ...newCampaign, target_claims: Number(e.target.value) })}
-              placeholder="Target Klaim"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-            />
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white font-bold text-xs cursor-pointer"
+      {/* Left Slide-in Drawer */}
+      {drawerOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={() => setDrawerOpen(false)}
+            className={`${mobilePreviewMode ? 'absolute' : 'fixed'} inset-0 z-50 bg-slate-950/45 backdrop-blur-[2px] flex`}
+          >
+            <aside
+              onClick={(e) => e.stopPropagation()}
+              className="gratoz-pop w-[270px] max-w-[82%] h-full bg-white shadow-2xl flex flex-col"
             >
-              Luncurkan Kampanye
-            </button>
-          </form>
-
-          <div className={`${isMobileView ? '' : 'col-span-2'} space-y-3`}>
-            {data.campaigns.map((c) => {
-              const pct = c.target_claims > 0 ? Math.min(100, Math.round((c.achieved_claims / c.target_claims) * 100)) : 0;
-              return (
-                <div key={c.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-[#0B7A4B]">
-                        {c.category_slug.toUpperCase()} {c.city ? `• ${c.city}` : '• Nasional'}
-                      </span>
-                      <h3 className="font-extrabold text-slate-900 text-sm mt-1">{c.title}</h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleCampaign(c)}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      {c.status === 'active' ? <PauseCircle className="w-3.5 h-3.5" /> : <PlayCircle className="w-3.5 h-3.5" />}
-                      {c.status === 'active' ? 'Jeda' : 'Aktifkan'}
-                    </button>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div className="h-full bg-[#F5B700] rounded-full" style={{ width: `${pct}%` }} />
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Realisasi: <strong>{c.achieved_claims}</strong> / {c.target_claims} klaim ({pct}%)
-                  </p>
+              <div
+                className="p-4 text-white flex items-center justify-between"
+                style={{ background: 'linear-gradient(135deg, #045A38 0%, #0B7A4B 100%)' }}
+              >
+                <div>
+                  <p className="text-xs font-extrabold">Marketing &amp; Partnership</p>
+                  <p className="text-[10.5px] text-emerald-100 truncate">{user?.name}</p>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <nav className="p-3 space-y-1 flex-1 text-xs font-bold">
+                {navDrawerItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = view === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => {
+                        setView(item.key);
+                        setDrawerOpen(false);
+                      }}
+                      className={`w-full px-3 py-2.5 rounded-xl flex items-center gap-2.5 cursor-pointer transition ${
+                        active ? 'bg-emerald-50 text-[#044B2F] font-extrabold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 text-[#0B7A4B]" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+                <div className="my-2 border-t border-slate-100" />
+                <Link
+                  to="/"
+                  onClick={() => setDrawerOpen(false)}
+                  className="w-full px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-slate-600 hover:bg-slate-50"
+                >
+                  <Home className="w-4 h-4 text-slate-400" />
+                  Kembali ke Beranda
+                </Link>
+              </nav>
+            </aside>
+          </div>,
+          (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
+        )}
     </div>
   );
 }

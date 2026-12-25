@@ -174,6 +174,7 @@ export function CreateOfferWizard({
 
   // Step 2: Detail & Kuota
   const [benefitDetail, setBenefitDetail] = useState('');
+  const [originalPrice, setOriginalPrice] = useState('');
   const [quotaMode, setQuotaMode] = useState<QuotaMode>('daily');
   const [quotaAmount, setQuotaAmount] = useState(50);
   const [claimFrequency, setClaimFrequency] = useState<ClaimFrequency>('daily');
@@ -442,6 +443,7 @@ export function CreateOfferWizard({
           title: title.trim(),
           benefit_type: benefitTypePayload,
           benefit_label: benefitLabel,
+          original_price: Math.max(0, Number(originalPrice.replace(/\D/g, '')) || 0),
           requires_purchase: offerType === 'free' ? false : requiresPurchase,
           purchase_requirement_note:
             offerType === 'free' ? undefined : purchaseNote.trim() || undefined,
@@ -483,6 +485,7 @@ export function CreateOfferWizard({
       setTitle('');
       setDescription('');
       setBenefitDetail('');
+      setOriginalPrice('');
       setPhotos([]);
       setExtraTerms('');
       setDeclared(false);
@@ -888,6 +891,34 @@ export function CreateOfferWizard({
               <p className="text-right text-[10px] font-semibold text-slate-400 -mt-0.5">
                 {benefitDetail.length}/200
               </p>
+            </div>
+
+            {/* Harga Asli / Normal (Dicoret -> Rp 0) */}
+            <div className="space-y-1">
+              <label className="text-xs font-extrabold text-slate-900 block">
+                Harga Asli / Normal <span className="text-[10px] font-semibold text-slate-400">(Opsional)</span>
+              </label>
+              <p className="text-[10px] text-slate-500">
+                Ditampilkan dicoret menjadi <strong className="text-[#0B7A4B]">Rp 0</strong> agar member tahu nilai manfaat aslinya.
+              </p>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  value={originalPrice}
+                  onChange={(e) => setOriginalPrice(e.target.value)}
+                  placeholder="Contoh: 18000"
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#0B7A4B]"
+                />
+                {Number(originalPrice.replace(/\D/g, '')) > 0 && (
+                  <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold flex items-baseline gap-1.5 shrink-0">
+                    <span className="text-slate-400 line-through">
+                      Rp {Number(originalPrice.replace(/\D/g, '')).toLocaleString('id-ID')}
+                    </span>
+                    <span className="text-[#0B7A4B] font-extrabold">Rp 0</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Kuota Penawaran */}

@@ -35,8 +35,6 @@ interface AuthContextValue {
   mobilePreviewMode: boolean;
   setMobilePreviewMode: (val: boolean) => void;
   isMobileView: boolean;
-  hasEntered: boolean;
-  enterApp: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -58,9 +56,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const explicitRequestRef = useRef<boolean>(false);
 
   const [mobilePreviewMode, setMobilePreviewMode] = useState<boolean>(false);
-  const [hasEntered, setHasEntered] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? sessionStorage.getItem('gratoz_entered') === '1' : false
-  );
   const [isNarrowScreen, setIsNarrowScreen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 1024 : false
   );
@@ -172,13 +167,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const effectiveCity = isRealtimeActive ? 'Semua Kota' : fallbackCity;
   const city = fallbackCity;
 
-  const enterApp = useCallback(() => {
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('gratoz_entered', '1');
-    }
-    setHasEntered(true);
-  }, []);
-
   useEffect(() => {
     const onResize = () => setIsNarrowScreen(window.innerWidth < 1024);
     window.addEventListener('resize', onResize);
@@ -230,7 +218,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setAuthToken(res.token);
     setUser(res.user);
-    enterApp();
     await refreshUnreadNotifications();
     return res.user;
   };
@@ -249,7 +236,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setAuthToken(res.token);
     setUser(res.user);
-    enterApp();
     await refreshUnreadNotifications();
     return res.user;
   };
@@ -261,7 +247,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setAuthToken(res.token);
     setUser(res.user);
-    enterApp();
     await refreshUnreadNotifications();
     return res.user;
   };
@@ -277,10 +262,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthToken(null);
       setUser(null);
       setUnreadNotifications(0);
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('gratoz_entered');
-      }
-      setHasEntered(false);
     }
   };
 
@@ -310,8 +291,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         mobilePreviewMode,
         setMobilePreviewMode,
         isMobileView,
-        hasEntered,
-        enterApp,
       }}
     >
       {children}

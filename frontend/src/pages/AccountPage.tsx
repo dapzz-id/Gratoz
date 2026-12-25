@@ -16,6 +16,7 @@ import {
   LogOut,
   MapPin,
   Megaphone,
+  MessageSquareHeart,
   Phone,
   Settings,
   Shield,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
+import { FeedbackModal } from '../components/FeedbackModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -68,6 +70,7 @@ export function AccountPage() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<AccountPanelKey | null>(null);
   const [desktopPanel, setDesktopPanel] = useState<AccountPanelKey>('profile');
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -583,11 +586,17 @@ export function AccountPage() {
           subtitle="Panduan, pertanyaan umum, dan hubungi kami"
           to="/help"
         />
+        <MenuRowButton
+          icon={MessageSquareHeart}
+          title="Masukan & Saran"
+          subtitle="Kirim saran fitur atau masukan ke tim Admin GRATOZ"
+          onClick={() => setFeedbackOpen(true)}
+        />
         <MenuRowLink
           icon={Info}
           title="Tentang GRATOZ"
           subtitle="Informasi aplikasi, syarat & ketentuan, dan kebijakan privasi"
-          to="/welcome"
+          to="/help?topic=about"
         />
       </div>
 
@@ -853,6 +862,12 @@ export function AccountPage() {
           </div>,
           (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
         )}
+
+      <FeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        pageContext="/account"
+      />
     </div>
   );
 }

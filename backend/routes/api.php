@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\FeedbackController;
 use App\Http\Controllers\Api\V1\MemberVoucherController;
 use App\Http\Controllers\Api\V1\OperationsController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/offers/{slugOrId}', [CatalogController::class, 'showOffer']);
     Route::get('/partners', [CatalogController::class, 'partners']);
     Route::get('/partners/{slugOrId}', [CatalogController::class, 'showPartner']);
+    Route::post('/feedback', [FeedbackController::class, 'store']);
 
     // Authenticated endpoints
     Route::middleware('auth:sanctum')->group(function () {
@@ -53,6 +55,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/support-tickets', [MemberVoucherController::class, 'tickets']);
         Route::post('/support-tickets', [MemberVoucherController::class, 'createTicket']);
+        Route::get('/feedback/mine', [FeedbackController::class, 'mine']);
 
         // GRATOZ Business (Partner Owner & Branch Staff)
         Route::prefix('business')->group(function () {
@@ -74,6 +77,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/staff', [BusinessController::class, 'staff']);
             Route::post('/staff', [BusinessController::class, 'storeStaff']);
             Route::patch('/staff/{staff}', [BusinessController::class, 'updateStaff']);
+            Route::get('/menu-items', [BusinessController::class, 'menuItems']);
+            Route::post('/menu-items', [BusinessController::class, 'storeMenuItem']);
+            Route::post('/menu-items/photo', [BusinessController::class, 'uploadMenuItemPhoto']);
+            Route::patch('/menu-items/{menuItem}', [BusinessController::class, 'updateMenuItem']);
+            Route::delete('/menu-items/{menuItem}', [BusinessController::class, 'deleteMenuItem']);
         });
 
         // Admin GRATOZ Governance
@@ -93,6 +101,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/audit-logs', [AdminController::class, 'auditLogs']);
             Route::get('/support-tickets', [AdminController::class, 'tickets']);
             Route::patch('/support-tickets/{ticket}', [AdminController::class, 'resolveTicket']);
+            Route::get('/feedbacks', [AdminController::class, 'feedbacks']);
+            Route::patch('/feedbacks/{feedback}', [AdminController::class, 'updateFeedbackStatus']);
         });
 
         // GRATOZ Operations: Marketing & Management Portals

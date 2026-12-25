@@ -31,7 +31,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../api/client';
 import { CategoryIcon, FoodGlyph, FunTicketsGlyph } from '../../components/CategoryIcon';
 import { CreateOfferWizard } from '../../components/CreateOfferWizard';
@@ -424,8 +424,11 @@ export function BusinessPortalPage() {
   const staffSectionRef = useRef<HTMLDivElement>(null);
 
   // Cashier Verification & Business Auth State
+  const [searchParams] = useSearchParams();
   const [verifyCode, setVerifyCode] = useState('');
-  const [bizAuthView, setBizAuthView] = useState<'landing' | 'login' | 'register'>('landing');
+  const [bizAuthView, setBizAuthView] = useState<'landing' | 'login' | 'register'>(() =>
+    searchParams.get('mode') === 'register' ? 'register' : 'landing'
+  );
   const [bizLoginId, setBizLoginId] = useState('');
   const [bizLoginPass, setBizLoginPass] = useState('');
   const [bizLoggingIn, setBizLoggingIn] = useState(false);

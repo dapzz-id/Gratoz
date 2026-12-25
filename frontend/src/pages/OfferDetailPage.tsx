@@ -180,6 +180,14 @@ export function OfferDetailPage() {
         <p className={`font-extrabold text-slate-900 leading-tight mt-1 ${isMobileView ? 'text-xs' : 'text-sm'}`}>
           {offer.benefit_label}
         </p>
+        {!offer.requires_purchase && (offer.original_price ?? 0) > 0 && (
+          <div className="flex items-baseline gap-1 flex-wrap mt-1">
+            <span className="text-[10px] font-semibold text-slate-400 line-through">
+              {formatRupiah(offer.original_price ?? 0)}
+            </span>
+            <span className="text-[11px] font-extrabold text-[#0B7A4B]">Rp 0</span>
+          </div>
+        )}
       </div>
       <div className={`${isMobileView ? 'p-2.5 rounded-xl' : 'p-3 rounded-2xl'} bg-slate-50 border border-slate-200/70 flex flex-col justify-between min-w-0`}>
         <div className={`flex items-center gap-1 font-semibold text-slate-500 whitespace-nowrap ${isMobileView ? 'text-[10px]' : 'text-[11px] gap-1.5'}`}>
@@ -205,18 +213,18 @@ export function OfferDetailPage() {
   const transparencyBannerEl = (
     <div className={`${isMobileView ? 'p-3.5 rounded-2xl' : 'p-4 rounded-2xl'} border flex items-start gap-2.5 ${offer.requires_purchase ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50/80 border-emerald-200'}`}>
       <ShieldCheck className={`w-5 h-5 shrink-0 mt-0.5 ${offer.requires_purchase ? 'text-amber-600' : 'text-[#0B7A4B]'}`} />
-      <div className="text-xs space-y-1 min-w-0">
-        <p className="font-extrabold text-slate-900 leading-snug">
+      <div className="space-y-1 min-w-0">
+        <p className="text-[13px] font-extrabold text-slate-900 leading-snug">
           {offer.requires_purchase
             ? 'Transparansi Program BONUS / Pembelian'
-            : 'Jaminan Manfaat GRATIS GRATOZ (Tanpa Wajib Beli Menu Lain)'}
+            : 'Jaminan Manfaat GRATIS GRATOZ'}
         </p>
-        <p className="text-slate-700 leading-relaxed">
+        <p className="text-xs text-slate-700 leading-relaxed">
           {offer.purchase_requirement_note}
           {offer.admin_fee_amount > 0 && ` • Biaya administrasi: ${formatRupiah(offer.admin_fee_amount)}.`}
         </p>
         {offer.optional_upsell_note && (
-          <p className="text-slate-500 italic">{offer.optional_upsell_note}</p>
+          <p className="text-[11.5px] text-slate-500 italic leading-relaxed">{offer.optional_upsell_note}</p>
         )}
       </div>
     </div>
@@ -491,7 +499,12 @@ export function OfferDetailPage() {
           <div className="space-y-1.5">
             <h1 className="text-xl font-extrabold text-slate-900 leading-snug">{offer.title}</h1>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-600">{offer.partner?.name}</p>
+              <Link
+                to={`/mitra/${offer.partner?.slug}`}
+                className="text-xs font-bold text-[#0B7A4B] hover:underline inline-flex items-center gap-0.5"
+              >
+                {offer.partner?.name} ›
+              </Link>
               <div className="flex items-center gap-2.5 text-xs font-bold">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-700">
                   <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
@@ -582,7 +595,12 @@ export function OfferDetailPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h1 className="text-3xl font-extrabold text-slate-900">{offer.title}</h1>
-                  <p className="text-sm font-semibold text-slate-600 mt-1">{offer.partner?.name}</p>
+                  <Link
+                    to={`/mitra/${offer.partner?.slug}`}
+                    className="text-sm font-bold text-[#0B7A4B] hover:underline mt-1 inline-flex items-center gap-0.5"
+                  >
+                    {offer.partner?.name} ›
+                  </Link>
                 </div>
                 <div className="flex items-center gap-3 text-xs font-bold">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700">

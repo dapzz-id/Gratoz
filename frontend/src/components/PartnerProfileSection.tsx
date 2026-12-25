@@ -16,6 +16,7 @@ import {
   MessageCircle,
   Pencil,
   Phone,
+  QrCode,
   ShieldCheck,
   Store,
   Users,
@@ -28,8 +29,10 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Offer, PartnerBranch, PartnerSummary } from '../types/gratoz';
 import { PartnerMapCard } from './PartnerMapCard';
+import { PartnerMenuSection } from './PartnerMenuSection';
+import { PartnerQrModal } from './PartnerQrModal';
 
-type ProfileSubTab = 'info' | 'ops' | 'gallery' | 'team';
+type ProfileSubTab = 'menu' | 'info' | 'ops' | 'gallery' | 'team';
 
 export interface PartnerStaffRow {
   id: number;
@@ -82,10 +85,11 @@ export function PartnerProfileSection({
 }: PartnerProfileSectionProps) {
   const { isMobileView, mobilePreviewMode } = useAuth();
   const { showToast } = useToast();
-  const [subTab, setSubTab] = useState<ProfileSubTab>('info');
+  const [subTab, setSubTab] = useState<ProfileSubTab>('menu');
   const [editMode, setEditMode] = useState<'none' | 'business' | 'contact'>('none');
   const [saving, setSaving] = useState(false);
   const [showMapModal, setShowMapModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const [formName, setFormName] = useState(partner.name);
   const [formCategory, setFormCategory] = useState<'food' | 'fun' | 'both'>(
@@ -105,7 +109,8 @@ export function PartnerProfileSection({
   }, [partner.id, partner.name, partner.category_focus, partner.business_type, partner.description, partner.phone]);
 
   const primaryBranch = branch || branches[0] || null;
-  const publicPreviewHref = featuredOfferSlug ? `/offers/${featuredOfferSlug}` : '/category/food';
+  const publicPreviewHref = `/mitra/${partner.slug}`;
+  void featuredOfferSlug;
   const categoryLabel = getCategoryFocusLabel(partner.category_focus);
   const isVerified = (partner.status || 'active') === 'active';
   const verificationStatusLabel =
@@ -160,6 +165,7 @@ export function PartnerProfileSection({
   );
 
   const subTabs: Array<{ key: ProfileSubTab; label: string }> = [
+    { key: 'menu', label: 'Menu' },
     { key: 'info', label: 'Informasi Bisnis' },
     { key: 'ops', label: 'Operasional' },
     { key: 'gallery', label: 'Galeri' },
@@ -270,6 +276,31 @@ export function PartnerProfileSection({
         </div>
       </section>
 
+      {/* QR Code Profil Mitra Card (Scan & Download PNG untuk Tamu/Member Belum Login) */}
+      <div className="bg-white rounded-2xl border border-emerald-200/85 shadow-2xs p-3 sm:px-4 sm:py-3.5 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-[#0B7A4B] flex items-center justify-center shrink-0">
+            <QrCode className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-[13px] font-extrabold text-slate-900 truncate">
+              QR Code Profil Mitra
+            </p>
+            <p className="text-[10.5px] text-slate-500 leading-snug">
+              Download QR agar tamu/member belum login bisa scan &amp; lihat menu {partner.name}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowQrModal(true)}
+          className="gratoz-press px-3 py-2 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-[10.5px] font-extrabold inline-flex items-center gap-1 shrink-0 shadow-xs cursor-pointer"
+        >
+          <QrCode className="w-3.5 h-3.5" />
+          Download QR
+        </button>
+      </div>
+
       {/* 4-Tab Pill Switcher */}
       <div
         role="tablist"
@@ -296,6 +327,11 @@ export function PartnerProfileSection({
           );
         })}
       </div>
+
+      {/* TAB: MENU (DEFAULT) */}
+      {subTab === 'menu' && (
+        <PartnerMenuSection partner={partner} canEdit={canEdit} />
+      )}
 
       {/* TAB: INFORMASI BISNIS */}
       {subTab === 'info' && (
@@ -740,6 +776,12 @@ export function PartnerProfileSection({
           </div>,
           (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
         )}
+      <PartnerQrModal
+        open={showQrModal}
+        onClose={() => setShowQrModal(false)}
+        partner={partner}
+        primaryBranch={primaryBranch}
+      />
     </div>
   );
 }

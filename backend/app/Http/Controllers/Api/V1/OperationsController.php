@@ -45,15 +45,34 @@ class OperationsController extends Controller
             ->orderByDesc('branches_count')
             ->get();
 
-        $partnerRelationFeed = Partner::withCount([
-            'offers',
-            'offers as active_offers_count' => fn ($q) => $q->where('status', 'active'),
-            'vouchers as total_claims_count',
-            'vouchers as redeemed_count' => fn ($q) => $q->where('status', 'used'),
+        $partnerRelationFeed = Partner::with([
+            'branches:id,partner_id,city,district,address,phone',
+            'owner:id,name,email,phone',
+            'offers' => fn ($q) => $q->where('status', 'active')
+                ->select('id', 'partner_id', 'title', 'slug', 'benefit_label', 'quota_total', 'quota_remaining', 'starts_at', 'ends_at', 'image_url', 'status'),
         ])
+            ->withCount([
+                'offers',
+                'offers as active_offers_count' => fn ($q) => $q->where('status', 'active'),
+                'vouchers as total_claims_count',
+                'vouchers as redeemed_count' => fn ($q) => $q->where('status', 'used'),
+            ])
             ->orderByDesc('total_claims_count')
-            ->limit(15)
-            ->get(['id', 'name', 'category_focus', 'business_type', 'status', 'rating', 'logo_url']);
+            ->get(['id', 'owner_id', 'name', 'slug', 'category_focus', 'business_type', 'status', 'rating', 'review_count', 'logo_url', 'cover_url', 'phone', 'description', 'created_at']);
+
+        $totalMembers = User::where('role', 'member')->count();
+        $newMembersToday = User::where('role', 'member')->whereDate('created_at', today())->count();
+        $thirtyDaysAgo = now()->subDays(30);
+        $vouchers30d = Voucher::where('claimed_at', '>=', $thirtyDaysAgo);
+        $redeemed30d = (clone $vouchers30d)->where('status', 'used')->count();
+        $active30d = (clone $vouchers30d)->whereIn('status', ['active', 'pending'])->count();
+        $expired30d = (clone $vouchers30d)->whereIn('status', ['expired', 'cancelled', 'no_show'])->count();
+        $totalVouchers30d = (clone $vouchers30d)->count();
+        $totalActiveOffers = Offer::where('status', 'active')->count();
+        $membersBefore30d = User::where('role', 'member')->where('created_at', '<', $thirtyDaysAgo)->count();
+        $memberGrowthPct = $membersBefore30d > 0
+            ? round((($totalMembers - $membersBefore30d) / $membersBefore30d) * 100)
+            : ($totalMembers > 0 ? 100 : 0);
 
         return response()->json([
             'kpi' => [
@@ -63,6 +82,14 @@ class OperationsController extends Controller
                 'active_partners' => Partner::where('status', 'active')->count(),
                 'active_campaigns' => $campaigns->where('status', 'active')->count(),
                 'covered_cities' => $cityCoverage->count(),
+                'total_members' => $totalMembers,
+                'new_members_today' => $newMembersToday,
+                'member_growth_pct' => $memberGrowthPct,
+                'total_active_offers' => $totalActiveOffers,
+                'redeemed_vouchers_30d' => $redeemed30d,
+                'active_vouchers_30d' => $active30d,
+                'expired_vouchers_30d' => $expired30d,
+                'total_vouchers_30d' => $totalVouchers30d,
             ],
             'stage_counts' => [
                 'prospek' => (int) ($stageCounts['prospek'] ?? 0),

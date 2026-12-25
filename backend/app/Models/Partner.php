@@ -55,4 +55,9 @@ class Partner extends Model
     {
         return $this->hasMany(Voucher::class);
     }
+
+    public function menuItems(): HasMany
+    {
+        return $this->hasMany(PartnerMenuItem::class)->orderBy('sort_order')->orderBy('id');
+    }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  BarChart3,
   Bell,
   Building2,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   Lock,
   LogOut,
   MapPin,
+  Megaphone,
   Menu,
   QrCode,
   Search,
@@ -901,7 +903,7 @@ export function HomePage() {
             </div>
           </div>
         ) : (
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory -mx-3.5 px-3.5 pb-1">
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-3.5 -mx-3.5 px-3.5 pb-1">
             {items.slice(0, 10).map((offer) => (
               <OfferCard
                 key={offer.id}
@@ -939,8 +941,58 @@ export function HomePage() {
 
       return (
         <div className="flex-1 bg-[#F7FAF8] pb-4">
-          {/* Unified Seamless White + Double Emerald Wave Member Hero Header */}
-          <section className="relative bg-white overflow-hidden min-h-[178px] flex flex-col justify-between">
+          {/* Sticky Top Bar: Hamburger + Left-Aligned GRATOZ Smile Logo | Bell + Avatar */}
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md px-3 pt-2.5 pb-1.5 border-b border-slate-100/80 shadow-[0_3px_12px_-10px_rgba(15,23,42,0.22)] flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMemberDrawerOpen((v) => !v)}
+                aria-label="Menu cepat"
+                className="w-8 h-8 mt-0.5 rounded-full hover:bg-slate-100/80 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
+              >
+                {memberDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-[21px] h-[21px] stroke-[2.2]" />}
+              </button>
+
+              <Link to="/" className="inline-flex flex-col items-start leading-none select-none shrink-0">
+                <div className="inline-flex flex-col items-center leading-none">
+                  <span className="font-black text-[23px] tracking-tight text-[#044B2F]">GRATOZ</span>
+                  <svg width="76" height="9" viewBox="0 0 110 14" fill="none" className="-mt-1" aria-hidden="true">
+                    <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.4" strokeLinecap="round" />
+                  </svg>
+                </div>
+                <span className="text-[8.5px] font-bold text-slate-800 mt-0.5 pl-0.5 tracking-tight">
+                  Pengen Gratis, buka Gratoz
+                </span>
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-1.5 pt-0.5 shrink-0">
+              <Link
+                to="/notifications"
+                aria-label="Notifikasi"
+                className="relative w-8 h-8 rounded-full hover:bg-slate-100/80 flex items-center justify-center text-[#044B2F] transition"
+              >
+                <Bell className="w-[19px] h-[19px] stroke-[2.1]" />
+                {unreadNotifications > 0 && (
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+                )}
+              </Link>
+              <Link
+                to="/account"
+                aria-label="Profil Saya"
+                className="w-8 h-8 rounded-full bg-[#0B7A4B] text-white font-extrabold text-xs flex items-center justify-center overflow-hidden ring-2 ring-emerald-100 shadow-2xs shrink-0"
+              >
+                {user.avatar_url ? (
+                  <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
+                ) : (
+                  user.name.charAt(0).toUpperCase()
+                )}
+              </Link>
+            </div>
+          </header>
+
+          {/* Unified Seamless White + Double Emerald Wave Member Hero */}
+          <section className="relative bg-white overflow-hidden min-h-[144px] flex flex-col justify-end">
             {/* Layered Emerald Double S-Wave Sweeping Up Behind the Plate */}
             <svg
               viewBox="0 0 412 140"
@@ -982,56 +1034,6 @@ export function HomePage() {
               />
             </svg>
 
-            {/* Top Bar: Hamburger + Left-Aligned GRATOZ Smile Logo | Bell + Avatar */}
-            <header className="relative z-20 px-3 pt-2.5 pb-1 flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setMemberDrawerOpen((v) => !v)}
-                  aria-label="Menu cepat"
-                  className="w-8 h-8 mt-0.5 rounded-full hover:bg-slate-100/80 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
-                >
-                  {memberDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-[21px] h-[21px] stroke-[2.2]" />}
-                </button>
-
-                <Link to="/" className="inline-flex flex-col items-start leading-none select-none shrink-0">
-                  <div className="inline-flex flex-col items-center leading-none">
-                    <span className="font-black text-[23px] tracking-tight text-[#044B2F]">GRATOZ</span>
-                    <svg width="76" height="9" viewBox="0 0 110 14" fill="none" className="-mt-1" aria-hidden="true">
-                      <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.4" strokeLinecap="round" />
-                    </svg>
-                  </div>
-                  <span className="text-[8.5px] font-bold text-slate-800 mt-0.5 pl-0.5 tracking-tight">
-                    Pengen Gratis, buka Gratoz
-                  </span>
-                </Link>
-              </div>
-
-              <div className="flex items-center gap-1.5 pt-0.5 shrink-0">
-                <Link
-                  to="/notifications"
-                  aria-label="Notifikasi"
-                  className="relative w-8 h-8 rounded-full hover:bg-slate-100/80 flex items-center justify-center text-[#044B2F] transition"
-                >
-                  <Bell className="w-[19px] h-[19px] stroke-[2.1]" />
-                  {unreadNotifications > 0 && (
-                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
-                  )}
-                </Link>
-                <Link
-                  to="/account"
-                  aria-label="Profil Saya"
-                  className="w-8 h-8 rounded-full bg-[#0B7A4B] text-white font-extrabold text-xs flex items-center justify-center overflow-hidden ring-2 ring-emerald-100 shadow-2xs shrink-0"
-                >
-                  {user.avatar_url ? (
-                    <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
-                  ) : (
-                    user.name.charAt(0).toUpperCase()
-                  )}
-                </Link>
-              </div>
-            </header>
-
             {/* Greeting Text on Emerald Wave + Cutout Plate Overlapping the Wave Seam */}
             <div className="relative z-10 px-4 pt-5 pb-8 pr-[136px] space-y-0.5">
               <p className="text-[12.5px] font-semibold text-emerald-50 leading-snug drop-shadow-2xs">
@@ -1047,13 +1049,28 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* Bright Circular Dish Cutout Floating Over Wave Seam */}
-            <img
-              src="/images/member-greeting-dish.png"
-              alt="Menu spesial GRATOZ"
-              className="absolute right-2.5 bottom-[14px] z-10 w-[116px] h-[116px] object-contain pointer-events-none select-none"
-              style={{ filter: 'drop-shadow(0 10px 16px rgba(2, 46, 28, 0.36))' }}
-            />
+            {/* Bright Circular Dish Cutout Floating & Spinning Over Wave Seam */}
+            <div
+              className="gratoz-dish-float absolute right-3 bottom-[15px] z-10 w-[114px] h-[114px] pointer-events-none select-none"
+              style={{ filter: 'drop-shadow(0 12px 18px rgba(2, 46, 28, 0.38))' }}
+            >
+              {/* Soft warm halo behind plate */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full bg-radial from-[#FFD23F]/30 via-emerald-200/15 to-transparent scale-110"
+              />
+              {/* Counter-rotating golden dashed orbital ring */}
+              <div
+                aria-hidden="true"
+                className="gratoz-dish-ring-spin absolute -inset-[5px] rounded-full border-[1.5px] border-dashed border-[#FFD23F]/70"
+              />
+              {/* Smooth turntable-spinning dish cutout */}
+              <img
+                src="/images/member-greeting-dish.png"
+                alt="Menu spesial GRATOZ"
+                className="gratoz-dish-spin relative w-full h-full object-contain rounded-full"
+              />
+            </div>
           </section>
 
           {/* Left Slide-in Sidebar Drawer (via Portal so it hugs frame left edge cleanly) */}
@@ -1202,12 +1219,32 @@ export function HomePage() {
                     <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Portal Mitra &amp; Operasional
                     </p>
+                    {(user.role === 'marketing' || user.role === 'admin') && (
+                      <Link
+                        to="/marketing"
+                        onClick={() => setMemberDrawerOpen(false)}
+                        className="px-3 py-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200/70 text-[#0B7A4B] font-extrabold flex items-center gap-3"
+                      >
+                        <Megaphone className="w-4 h-4 shrink-0" />
+                        <span>Marketing &amp; Partnership</span>
+                      </Link>
+                    )}
+                    {(user.role === 'management' || user.role === 'admin') && (
+                      <Link
+                        to="/management"
+                        onClick={() => setMemberDrawerOpen(false)}
+                        className="px-3 py-2.5 rounded-xl hover:bg-emerald-50/60 text-[#044B2F] flex items-center gap-3"
+                      >
+                        <BarChart3 className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                        <span>Executive Management</span>
+                      </Link>
+                    )}
                     <Link
                       to="/business"
                       onClick={() => setMemberDrawerOpen(false)}
                       className="px-3 py-2.5 rounded-xl bg-emerald-50/70 text-[#0B7A4B] flex items-center gap-3"
                     >
-                      <Building2 className="w-4 h-4" />
+                      <Building2 className="w-4 h-4 shrink-0" />
                       GRATOZ Business
                     </Link>
                     <Link
@@ -1447,7 +1484,7 @@ export function HomePage() {
                   </button>
                 </div>
               ) : (
-                <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory -mx-3.5 px-3.5 pb-1">
+                <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-3.5 -mx-3.5 px-3.5 pb-1">
                   {offers.slice(0, 12).map((offer) => (
                     <div key={offer.id} className="w-[184px] shrink-0 snap-start flex flex-col">
                       <OfferCard
@@ -1461,27 +1498,89 @@ export function HomePage() {
               )}
             </section>
 
-            {/* Cream Partner Recruitment Banner */}
-            <section className="rounded-2xl bg-gradient-to-r from-[#FFF9E6] via-[#FFF6D6] to-[#FFF1C4] border border-[#F5E3AC]/90 px-3 py-3 shadow-xs flex items-center gap-2.5">
-              <StorefrontPartnerEmblem className="w-11 h-11 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <h3 className="text-[11.5px] font-extrabold leading-[1.22] tracking-tight text-slate-900">
+            {/* Cream Partner Recruitment / Dashboard Banner (adapts cleanly for logged-in mitra) */}
+            {(() => {
+              const isOwnerOrAdmin =
+                user.role === 'partner_owner' || user.role === 'admin';
+              const isStaff = user.role === 'partner_staff';
+              const isMarketing = user.role === 'marketing';
+              const isManagement = user.role === 'management';
+              const targetHref = isMarketing
+                ? '/marketing'
+                : isManagement
+                ? '/management'
+                : '/business';
+              const bannerHeading = isMarketing ? (
+                <>
+                  Kembali ke Portal
+                  <br />
+                  Marketing &amp; Partnership
+                </>
+              ) : isManagement ? (
+                <>
+                  Kembali ke Portal
+                  <br />
+                  Executive Management
+                </>
+              ) : isOwnerOrAdmin ? (
+                <>
+                  Kelola Usaha Anda
+                  <br />
+                  di GRATOZ Business
+                </>
+              ) : isStaff ? (
+                <>
+                  Portal Operasional
+                  <br />
+                  Staff Mitra GRATOZ
+                </>
+              ) : (
+                <>
                   Ajak Usaha Anda
                   <br />
                   Bergabung Jadi Mitra GRATOZ
-                </h3>
-                <p className="text-[9.5px] leading-[1.3] text-slate-600 mt-1">
-                  Berikan manfaat gratis, jangkau lebih banyak pelanggan, dan tumbuh bersama.
-                </p>
-              </div>
-              <Link
-                to="/business"
-                className="gratoz-press inline-flex items-center gap-0.5 px-3 py-2 rounded-full bg-gradient-to-b from-[#0D7E52] to-[#044B2F] text-white font-bold text-[11px] shadow-sm shrink-0 whitespace-nowrap"
-              >
-                <span>Daftar Mitra</span>
-                <ChevronRight className="w-3.5 h-3.5 stroke-[2.5]" />
-              </Link>
-            </section>
+                </>
+              );
+              const bannerSubtitle = isMarketing
+                ? 'Kelola prospek calon mitra, mitra aktif, sebaran kota, dan kampanye promosi.'
+                : isManagement
+                ? 'Pantau KPI eksekutif, performa FOOD vs FUN, dan keputusan strategis.'
+                : isOwnerOrAdmin
+                ? 'Pantau performa, kelola menu gratis/berbayar, penawaran, dan validasi cabang.'
+                : isStaff
+                ? 'Scan & validasi voucher member serta pantau riwayat layanan cabang hari ini.'
+                : 'Berikan manfaat gratis, jangkau lebih banyak pelanggan, dan tumbuh bersama.';
+              const bannerCta = isMarketing
+                ? 'Portal Marketing'
+                : isManagement
+                ? 'Portal Exec'
+                : isOwnerOrAdmin
+                ? 'Dashboard Mitra'
+                : isStaff
+                ? 'Portal Staf'
+                : 'Daftar Mitra';
+
+              return (
+                <section className="rounded-2xl bg-gradient-to-r from-[#FFF9E6] via-[#FFF6D6] to-[#FFF1C4] border border-[#F5E3AC]/90 px-3 py-3 shadow-xs flex items-center gap-2.5">
+                  <StorefrontPartnerEmblem className="w-11 h-11 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[11.5px] font-extrabold leading-[1.22] tracking-tight text-slate-900">
+                      {bannerHeading}
+                    </h3>
+                    <p className="text-[9.5px] leading-[1.3] text-slate-600 mt-1">
+                      {bannerSubtitle}
+                    </p>
+                  </div>
+                  <Link
+                    to={targetHref}
+                    className="gratoz-press inline-flex items-center gap-0.5 px-3 py-2 rounded-full bg-gradient-to-b from-[#0D7E52] to-[#044B2F] text-white font-bold text-[11px] shadow-sm shrink-0 whitespace-nowrap"
+                  >
+                    <span>{bannerCta}</span>
+                    <ChevronRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                  </Link>
+                </section>
+              );
+            })()}
           </div>
 
           <ComingSoonModal
@@ -1993,32 +2092,82 @@ export function HomePage() {
         </div>
 
         <div className="bg-gradient-to-br from-[#044B2F] via-[#065F3B] to-[#0B7A4B] text-white rounded-3xl p-7 flex flex-col justify-between gap-5 shadow-md">
-          <div className="space-y-2.5">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F5B700] uppercase tracking-wider">
-              <Building2 className="w-3.5 h-3.5" />
-              Bergabung Jadi Mitra GRATOZ
-            </span>
-            <h3 className="text-xl font-extrabold leading-snug">
-              Ubah Kapasitas Kosong & Anggaran Promosi Jadi Pelanggan Nyata
-            </h3>
-            <p className="text-xs text-emerald-100 leading-relaxed">
-              Kelola kuota pelanggan baru/lama, verifikasi QR di cabang, dan pantau transaksi tambahan sukarela.
-            </p>
-            <ul className="space-y-1 text-xs text-emerald-50 pt-1">
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#F5B700]" /> Atur kuota baru vs lama (mis. 70/30)
-              </li>
-              <li className="flex items-center gap-1.5">
-                <Ticket className="w-3.5 h-3.5 text-[#F5B700]" /> Kontrol akses kasir per cabang
-              </li>
-            </ul>
-          </div>
-          <Link
-            to={user ? '/business' : '/register'}
-            className="gratoz-press w-full py-3 px-4 rounded-xl bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-xs font-extrabold text-center shadow-md transition"
-          >
-            Daftar / Masuk GRATOZ Business →
-          </Link>
+          {(() => {
+            const isOwnerOrAdmin =
+              user?.role === 'partner_owner' || user?.role === 'admin';
+            const isStaff = user?.role === 'partner_staff';
+            const isMarketing = user?.role === 'marketing';
+            const isManagement = user?.role === 'management';
+            const targetHref = isMarketing
+              ? '/marketing'
+              : isManagement
+              ? '/management'
+              : user
+              ? '/business'
+              : '/register';
+            return (
+              <>
+                <div className="space-y-2.5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F5B700] uppercase tracking-wider">
+                    <Building2 className="w-3.5 h-3.5" />
+                    {isMarketing
+                      ? 'Portal Marketing & Partnership'
+                      : isManagement
+                      ? 'Portal Executive Management'
+                      : isOwnerOrAdmin
+                      ? 'Portal GRATOZ Business'
+                      : isStaff
+                      ? 'Portal Staff Mitra'
+                      : 'Bergabung Jadi Mitra GRATOZ'}
+                  </span>
+                  <h3 className="text-xl font-extrabold leading-snug">
+                    {isMarketing
+                      ? 'Kelola Prospek Mitra, Relasi Aktif & Kampanye'
+                      : isManagement
+                      ? 'Pantau KPI Eksekutif & Keputusan Strategis'
+                      : isOwnerOrAdmin
+                      ? 'Kelola Penawaran, Menu & Performa Mitra Anda'
+                      : isStaff
+                      ? 'Validasi Voucher & Pantau Layanan Cabang Anda'
+                      : 'Ubah Kapasitas Kosong & Anggaran Promosi Jadi Pelanggan Nyata'}
+                  </h3>
+                  <p className="text-xs text-emerald-100 leading-relaxed">
+                    {isMarketing
+                      ? 'Akses cepat kembali ke Dashboard Marketing & Partnership untuk menindaklanjuti prospek dan memantau efektivitas kampanye.'
+                      : isManagement
+                      ? 'Pantau pertumbuhan member, perbandingan FOOD vs FUN, serta kebijakan ekspansi kota.'
+                      : isOwnerOrAdmin
+                      ? 'Atur kuota penawaran, kelola menu gratis (Rp 0) & berbayar, unduh QR profil mitra, dan pantau cabang secara real-time.'
+                      : isStaff
+                      ? 'Lakukan scan QR voucher member, konfirmasi penyerahan manfaat, dan cek riwayat verifikasi hari ini.'
+                      : 'Kelola kuota pelanggan baru/lama, verifikasi QR di cabang, dan pantau transaksi tambahan sukarela.'}
+                  </p>
+                  <ul className="space-y-1 text-xs text-emerald-50 pt-1">
+                    <li className="flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#F5B700]" /> Atur kuota baru vs lama (mis. 70/30)
+                    </li>
+                    <li className="flex items-center gap-1.5">
+                      <Ticket className="w-3.5 h-3.5 text-[#F5B700]" /> Kontrol akses kasir per cabang
+                    </li>
+                  </ul>
+                </div>
+                <Link
+                  to={targetHref}
+                  className="gratoz-press w-full py-3 px-4 rounded-xl bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-xs font-extrabold text-center shadow-md transition"
+                >
+                  {isMarketing
+                    ? 'Buka Dashboard Marketing →'
+                    : isManagement
+                    ? 'Buka Portal Management →'
+                    : isOwnerOrAdmin
+                    ? 'Buka Dashboard Mitra →'
+                    : isStaff
+                    ? 'Buka Portal Staff Mitra →'
+                    : 'Daftar / Masuk GRATOZ Business →'}
+                </Link>
+              </>
+            );
+          })()}
         </div>
       </section>
 

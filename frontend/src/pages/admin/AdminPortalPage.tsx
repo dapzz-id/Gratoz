@@ -9,8 +9,10 @@ import {
   Layers,
   Lock,
   Mail,
+  MessageSquareHeart,
   MessageSquareWarning,
   ShieldCheck,
+  Star,
   Store,
   Ticket,
   Users,
@@ -23,6 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import type {
   AdminOverviewResponse,
+  AppFeedback,
   AuditLogEntry,
   Category,
   Offer,
@@ -39,6 +42,7 @@ type AdminTab =
   | 'members'
   | 'vouchers'
   | 'tickets'
+  | 'feedbacks'
   | 'audit'
   | 'roles';
 
@@ -92,6 +96,9 @@ export function AdminPortalPage() {
   const [vouchers, setVouchers] = useState<AdminVoucherRow[]>([]);
   const [rolesMatrix, setRolesMatrix] = useState<RoleMatrixRow[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [feedbacks, setFeedbacks] = useState<AppFeedback[]>([]);
+  const [feedbackFilter, setFeedbackFilter] = useState<'all' | AppFeedback['status']>('all');
+  const [feedbackNotes, setFeedbackNotes] = useState<Record<number, string>>({});
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPass, setAdminPass] = useState('');
@@ -100,7 +107,7 @@ export function AdminPortalPage() {
   const loadAll = async () => {
     if (!isAdmin) return;
     try {
-      const [ov, cat, of, pt, mb, vc, rm, tk, au] = await Promise.all([
+      const [ov, cat, of, pt, mb, vc, rm, tk, fb, au] = await Promise.all([
         apiRequest<AdminOverviewResponse>('/admin/overview'),
         apiRequest<{ categories: Category[] }>('/admin/categories'),
         apiRequest<{ offers: Offer[] }>('/admin/offers'),
@@ -109,6 +116,7 @@ export function AdminPortalPage() {
         apiRequest<{ vouchers: AdminVoucherRow[] }>('/admin/vouchers'),
         apiRequest<{ matrix: RoleMatrixRow[] }>('/admin/roles-matrix'),
         apiRequest<{ tickets: SupportTicket[] }>('/admin/support-tickets'),
+        apiRequest<{ feedbacks: AppFeedback[] }>('/admin/feedbacks'),
         apiRequest<{ audit_logs: AuditLogEntry[] }>('/admin/audit-logs'),
       ]);
       setOverview(ov);
@@ -119,6 +127,7 @@ export function AdminPortalPage() {
       setVouchers(vc.vouchers);
       setRolesMatrix(rm.matrix);
       setTickets(tk.tickets);
+      setFeedbacks(fb.feedbacks || []);
       setAuditLogs(au.audit_logs);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal memuat Admin GRATOZ', 'error');
@@ -355,6 +364,27 @@ export function AdminPortalPage() {
     }
   };
 
+  const updateFeedbackStatus = async (feedbackId: number, status: AppFeedback['status']) => {
+    try {
+      const note = feedbackNotes[feedbackId];
+      const res = await apiRequest<{ message: string; feedback: AppFeedback }>(
+        `/admin/feedbacks/${feedbackId}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status,
+            admin_note: note !== undefined ? note : undefined,
+          }),
+        }
+      );
+      setFeedbacks((prev) => prev.map((f) => (f.id === feedbackId ? res.feedback : f)));
+      showToast(res.message, 'success');
+      loadAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui masukan', 'error');
+    }
+  };
+
   const toggleCategoryStatus = async (cat: Category, nextStatus: 'active' | 'coming_soon') => {
     try {
       const res = await apiRequest<{ message: string }>(`/admin/categories/${cat.id}`, {
@@ -452,6 +482,7 @@ export function AdminPortalPage() {
           { id: 'members', label: `Member (${members.length})`, icon: Users },
           { id: 'vouchers', label: 'Monitoring Voucher', icon: Ticket },
           { id: 'tickets', label: `Tiket (${overview?.kpi.open_tickets_count ?? 0})`, icon: MessageSquareWarning },
+          { id: 'feedbacks', label: `Masukan & Saran (${overview?.kpi.new_feedbacks_count ?? feedbacks.filter((f) => f.status === 'new').length})`, icon: MessageSquareHeart },
           { id: 'audit', label: 'Jejak Audit', icon: FileSearch },
           { id: 'roles', label: 'Hak Akses', icon: Lock },
         ].map((t) => {
@@ -665,6 +696,174 @@ export function AdminPortalPage() {
           ))}
         </div>
       )}
+
+      {tab === 'feedbacks' && (() => {
+        const filteredFb = feedbacks.filter(
+          (f) => feedbackFilter === 'all' || f.status === feedbackFilter
+        );
+        const rated = feedbacks.filter((f) => typeof f.rating === 'number' && f.rating > 0);
+        const avgRating =
+          rated.length > 0
+            ? (rated.reduce((s, f) => s + (f.rating || 0), 0) / rated.length).toFixed(1)
+            : '-';
+        const catLabels: Record<AppFeedback['category'], string> = {
+          feature: 'Fitur Baru',
+          ui_ux: 'Tampilan / UI',
+          bug: 'Kendala / Bug',
+          partner: 'Saran Mitra',
+          suggestion: 'Masukan Umum',
+        };
+        const statusMeta: Record<AppFeedback['status'], { label: string; cls: string }> = {
+          new: { label: 'Baru', cls: 'bg-sky-100 text-sky-800' },
+          reviewed: { label: 'Ditinjau', cls: 'bg-amber-100 text-amber-800' },
+          planned: { label: 'Masuk Roadmap', cls: 'bg-violet-100 text-violet-800' },
+          done: { label: 'Selesai', cls: 'bg-emerald-100 text-[#044B2F]' },
+        };
+
+        return (
+          <div key="adm-feedbacks" className="gratoz-page-enter space-y-3">
+            {/* Summary Strip */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="bg-white rounded-2xl border border-slate-200 p-3 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Total Masukan</p>
+                <p className="text-xl font-extrabold text-slate-900 mt-0.5">{feedbacks.length}</p>
+              </div>
+              <div className="bg-sky-50/80 rounded-2xl border border-sky-200 p-3 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-sky-700">Masukan Baru</p>
+                <p className="text-xl font-extrabold text-sky-900 mt-0.5">
+                  {feedbacks.filter((f) => f.status === 'new').length}
+                </p>
+              </div>
+              <div className="bg-amber-50/80 rounded-2xl border border-amber-200 p-3 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-800">Rata-rata Rating</p>
+                <p className="text-xl font-extrabold text-slate-900 mt-0.5 inline-flex items-center gap-1 justify-center">
+                  <Star className="w-4 h-4 fill-[#F5B700] text-[#F5B700]" />
+                  {avgRating}
+                </p>
+              </div>
+            </div>
+
+            {/* Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {(
+                [
+                  { id: 'all', label: `Semua (${feedbacks.length})` },
+                  { id: 'new', label: 'Baru' },
+                  { id: 'reviewed', label: 'Ditinjau' },
+                  { id: 'planned', label: 'Roadmap' },
+                  { id: 'done', label: 'Selesai' },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setFeedbackFilter(pill.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition ${
+                    feedbackFilter === pill.id
+                      ? 'bg-[#0B7A4B] text-white'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Feedback Cards */}
+            {filteredFb.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-1.5">
+                <MessageSquareHeart className="w-8 h-8 text-slate-300 mx-auto" />
+                <p className="text-sm font-bold text-slate-700">Belum ada masukan &amp; saran</p>
+                <p className="text-xs text-slate-500">
+                  Saran yang dikirim pengguna dari menu Akun → Masukan &amp; Saran akan langsung tampil di sini.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredFb.map((fb) => {
+                  const st = statusMeta[fb.status] || statusMeta.new;
+                  const noteVal = feedbackNotes[fb.id] ?? fb.admin_note ?? '';
+                  return (
+                    <div
+                      key={fb.id}
+                      className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${st.cls}`}>
+                            {st.label}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                            {catLabels[fb.category] || fb.category}
+                          </span>
+                          {fb.rating && (
+                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-extrabold text-amber-800">
+                              <Star className="w-3 h-3 fill-[#F5B700] text-[#F5B700]" />
+                              {fb.rating}/5
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10.5px] text-slate-400">
+                          {formatDateTimeId(fb.created_at)}
+                        </span>
+                      </div>
+
+                      <p className="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+                        {fb.message}
+                      </p>
+
+                      <p className="text-[11px] text-slate-500">
+                        Pengirim:{' '}
+                        <strong className="text-slate-700">
+                          {fb.user?.name || fb.sender_name || 'Pengguna Tamu'}
+                        </strong>
+                        {fb.user?.role ? ` (${fb.user.role})` : ''}
+                        {fb.sender_contact ? ` • ${fb.sender_contact}` : ''}
+                        {fb.page_context ? ` • Halaman: ${fb.page_context}` : ''}
+                      </p>
+
+                      <div className={`pt-2 border-t border-slate-100 flex gap-2 ${isMobileView ? 'flex-col' : 'flex-row items-center'}`}>
+                        <input
+                          type="text"
+                          value={noteVal}
+                          onChange={(e) =>
+                            setFeedbackNotes((prev) => ({ ...prev, [fb.id]: e.target.value }))
+                          }
+                          placeholder="Tulis balasan / catatan tindak lanjut (opsional)..."
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
+                        />
+                        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => updateFeedbackStatus(fb.id, 'reviewed')}
+                            className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold cursor-pointer"
+                          >
+                            Ditinjau
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateFeedbackStatus(fb.id, 'planned')}
+                            className="px-3 py-1.5 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-900 text-[11px] font-bold cursor-pointer"
+                          >
+                            Roadmap
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateFeedbackStatus(fb.id, 'done')}
+                            className="px-3 py-1.5 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Selesai
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {tab === 'audit' && (
         <div key="adm-audit" className="gratoz-page-enter bg-white rounded-3xl border border-slate-200 overflow-hidden">

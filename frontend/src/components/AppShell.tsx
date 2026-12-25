@@ -79,6 +79,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         location.pathname === '/notifications' ||
         location.pathname === '/account' ||
         location.pathname === '/help' ||
+        location.pathname.startsWith('/mitra/') ||
+        location.pathname.startsWith('/marketing') ||
         location.pathname.startsWith('/business') ||
         location.pathname.startsWith('/vouchers/') ||
         (location.pathname === '/' && Boolean(user))));
@@ -247,39 +249,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               } inset-x-0 bottom-0 z-40 px-3 pb-3 pt-6 bg-gradient-to-t from-[#F5F7F6]/90 via-[#F5F7F6]/40 to-transparent pointer-events-none`}
             >
               <div
-                className="relative max-w-md mx-auto w-full h-[64px] pointer-events-auto select-none"
+                className="relative max-w-md mx-auto w-full h-[62px] pointer-events-auto select-none"
                 style={{ filter: 'drop-shadow(0 10px 24px rgba(15, 23, 42, 0.14))' }}
               >
-                {/* Layer 1: Smooth Sliding Symmetrical SVG Notch Inside Rounded Pill */}
+                {/* Layer 1: Symmetrical SVG Notch Inside Rounded Pill */}
                 <div className="absolute inset-0 rounded-[22px] overflow-hidden pointer-events-none">
                   <div className="relative h-full mx-3.5">
                     <div
-                      className="absolute inset-y-0 left-0 w-1/5 transition-transform duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      className="absolute inset-y-0 left-0 w-1/5"
                       style={{ transform: `translateX(${activeIndex * 100}%)` }}
                     >
-                      <div className="absolute top-0 left-1/2 -translate-x-1/2 flex items-stretch h-[64px]">
+                      <div className="absolute top-0 left-1/2 -translate-x-1/2 flex items-stretch h-[62px]">
                         <div className="w-[520px] shrink-0 bg-white border-y border-slate-200/80" />
                         <svg
                           width="84"
-                          height="64"
-                          viewBox="0 0 84 64"
+                          height="62"
+                          viewBox="0 0 84 62"
                           fill="none"
                           xmlns="http://www.w3.org/2000/svg"
-                          className="w-[84px] h-[64px] -mx-[1px] shrink-0"
+                          className="w-[84px] h-[62px] -mx-[1px] shrink-0"
                           aria-hidden="true"
                         >
                           <path
-                            d="M 0 0 L 4 0 C 19 0, 17 32, 42 32 C 67 32, 65 0, 80 0 L 84 0 L 84 64 L 0 64 Z"
+                            d="M 0 0 C 11 0, 12 31, 42 31 C 72 31, 73 0, 84 0 L 84 62 L 0 62 Z"
                             fill="#FFFFFF"
                           />
                           <path
-                            d="M 0 0.5 L 4 0.5 C 19 0.5, 17 32.5, 42 32.5 C 67 32.5, 65 0.5, 80 0.5 L 84 0.5"
+                            d="M 0 0.5 C 11 0.5, 12 31.5, 42 31.5 C 72 31.5, 73 0.5, 84 0.5"
                             stroke="#E2E8F0"
                             strokeOpacity="0.85"
                             strokeWidth="1"
                           />
                           <path
-                            d="M 0 63.5 L 84 63.5"
+                            d="M 0 61.5 L 84 61.5"
                             stroke="#E2E8F0"
                             strokeOpacity="0.85"
                             strokeWidth="1"
@@ -287,26 +289,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </svg>
                         <div className="w-[520px] shrink-0 bg-white border-y border-slate-200/80" />
                       </div>
-                    </div>
-                  </div>
-                </div>
 
-                {/* Layer 2: Floating Orb Gliding Smoothly to Active Tab */}
-                <div className="absolute inset-y-0 left-3.5 right-3.5 pointer-events-none z-10">
-                  <div
-                    className="absolute inset-y-0 left-0 w-1/5 transition-transform duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                    style={{ transform: `translateX(${activeIndex * 100}%)` }}
-                  >
-                    <div className="absolute left-1/2 -translate-x-1/2 -top-[21px]">
-                      <div className="w-[46px] h-[46px] rounded-full bg-gradient-to-br from-[#10B981] via-[#0B7A4B] to-[#065F3B] text-white flex items-center justify-center shadow-[0_10px_22px_-3px_rgba(11,122,75,0.55)] ring-4 ring-white">
-                        <ActiveIcon key={navItems[activeIndex].to} className="w-5 h-5 gratoz-nav-pop stroke-[2.3]" />
+                      {/* Cap recedes downward so the notch opens as the orb rises */}
+                      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[84px] h-[32px] overflow-hidden">
+                        <div
+                          key={navItems[activeIndex].to}
+                          className="w-full h-full bg-white gratoz-notch-reveal"
+                        />
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Layer 3: 5 Evenly Spaced Tab Links */}
-                <div className="relative z-20 px-3.5 grid grid-cols-5 h-full items-end">
+                {/* Layer 2: Floating Orb Rising From Bottom Into Active Slot */}
+                <div className="absolute inset-y-0 left-3.5 right-3.5 pointer-events-none z-10">
+                  <div
+                    className="absolute inset-y-0 left-0 w-1/5"
+                    style={{ transform: `translateX(${activeIndex * 100}%)` }}
+                  >
+                    <div className="absolute left-1/2 -translate-x-1/2 -top-[24px]">
+                      <div
+                        key={navItems[activeIndex].to}
+                        className="gratoz-nav-orb-rise w-[46px] h-[46px] rounded-full bg-gradient-to-br from-[#10B981] via-[#0B7A4B] to-[#065F3B] text-white flex items-center justify-center shadow-[0_10px_22px_-3px_rgba(11,122,75,0.55)] ring-4 ring-white"
+                      >
+                        <ActiveIcon className="w-5 h-5 gratoz-nav-pop stroke-[2.25]" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Layer 3: 5 Evenly Spaced, Vertically Centered Tab Links */}
+                <div className="relative z-20 px-3.5 grid grid-cols-5 h-full items-stretch">
                   {navItems.map((item, idx) => {
                     const Icon = item.icon;
                     const active = idx === activeIndex;
@@ -315,21 +328,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={item.to}
                         to={item.to}
-                        className="gratoz-press h-full flex flex-col items-center justify-end pb-2 group"
+                        className="gratoz-press h-full flex flex-col items-center justify-center gap-1 group"
                       >
                         <span
-                          className={`transition-all duration-200 ${
+                          className={`w-5 h-5 flex items-center justify-center transition-all duration-200 ${
                             active
-                              ? 'opacity-0 scale-50 pointer-events-none h-[18px]'
-                              : 'opacity-100 scale-100 text-slate-400 group-hover:text-slate-700 h-[18px] flex items-center justify-center'
+                              ? 'opacity-0 scale-50 pointer-events-none'
+                              : 'opacity-100 scale-100 text-slate-400 group-hover:text-slate-700'
                           }`}
                         >
-                          <Icon className="w-[18px] h-[18px]" />
+                          <Icon className="w-5 h-5" />
                         </span>
                         <span
-                          className={`text-[10px] leading-none mt-1 transition-all duration-200 ${
+                          key={active ? `${item.to}-active` : item.to}
+                          className={`text-[10px] leading-[11px] transition-colors duration-200 ${
                             active
-                              ? 'font-extrabold text-[#0B7A4B] translate-y-0'
+                              ? 'font-extrabold text-[#0B7A4B] gratoz-nav-label-rise'
                               : 'font-semibold text-slate-400 group-hover:text-slate-700'
                           }`}
                         >
@@ -537,7 +551,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     Penawaran Favorit
                   </Link>
                   <Link
-                    to="/welcome"
+                    to="/help?topic=about"
                     onClick={() => setMenuOpen(false)}
                     className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-semibold"
                   >

@@ -21,6 +21,24 @@ export interface PartnerSummary {
   cover_url?: string;
   status?: string;
   branches?: PartnerBranch[];
+  offers?: Offer[];
+  menu_items?: PartnerMenuItem[];
+}
+
+export interface PartnerMenuItem {
+  id: number;
+  partner_id: number;
+  name: string;
+  category_label: string;
+  description: string | null;
+  price: number;
+  is_free: boolean;
+  badge_text: string | null;
+  image_url: string | null;
+  is_available: boolean;
+  sort_order: number;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface PartnerBranch {
@@ -102,6 +120,7 @@ export interface Offer {
   requires_purchase: boolean;
   purchase_requirement_note: string | null;
   admin_fee_amount: number;
+  original_price?: number;
   optional_upsell_note: string | null;
   min_purchase_label: string;
   description: string;
@@ -290,7 +309,25 @@ export interface AdminOverviewResponse {
     returning_segment_claims: number;
     voluntary_upsell_total: number;
     open_tickets_count: number;
+    new_feedbacks_count?: number;
   };
+}
+
+export interface AppFeedback {
+  id: number;
+  user_id: number | null;
+  sender_name: string | null;
+  sender_contact: string | null;
+  category: 'feature' | 'ui_ux' | 'bug' | 'partner' | 'suggestion';
+  rating: number | null;
+  message: string;
+  page_context: string | null;
+  status: 'new' | 'reviewed' | 'planned' | 'done';
+  admin_note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  user?: { id: number; name: string; role: UserRole; email?: string | null } | null;
+  reviewer?: { id: number; name: string } | null;
 }
 
 export interface AuditLogEntry {

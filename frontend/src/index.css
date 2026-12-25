@@ -121,13 +121,90 @@
 
 @keyframes gratoz-nav-pop {
   0% {
-    transform: scale(0.82) translateY(3px);
+    transform: scale(0.75) translateY(4px);
   }
-  55% {
-    transform: scale(1.16) translateY(-3px);
+  60% {
+    transform: scale(1.14) translateY(-1px);
   }
   100% {
-    transform: scale(1.06) translateY(-1px);
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes gratoz-nav-orb-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(36px) scale(0.42);
+  }
+  32% {
+    opacity: 1;
+    transform: translateY(10px) scale(0.88);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gratoz-notch-reveal {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+
+@keyframes gratoz-nav-label-rise {
+  0% {
+    opacity: 0.6;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gratoz-dish-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gratoz-dish-ring-spin {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes gratoz-dish-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes gratoz-lock-bob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(2deg);
   }
 }
 
@@ -167,7 +244,39 @@
 }
 
 .gratoz-nav-pop {
-  animation: gratoz-nav-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gratoz-nav-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gratoz-nav-orb-rise {
+  animation: gratoz-nav-orb-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gratoz-notch-reveal {
+  animation: gratoz-notch-reveal 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gratoz-nav-label-rise {
+  animation: gratoz-nav-label-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gratoz-dish-spin {
+  animation: gratoz-dish-spin 22s linear infinite;
+  will-change: transform;
+}
+
+.gratoz-dish-ring-spin {
+  animation: gratoz-dish-ring-spin 34s linear infinite;
+  will-change: transform;
+}
+
+.gratoz-dish-float {
+  animation: gratoz-dish-float 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.gratoz-lock-bob {
+  animation: gratoz-lock-bob 3.6s ease-in-out infinite;
+  will-change: transform;
 }
 
 .gratoz-press {
@@ -190,8 +299,18 @@
   .gratoz-dropdown,
   .gratoz-toast,
   .gratoz-heart-pop,
-  .gratoz-nav-pop {
+  .gratoz-nav-pop,
+  .gratoz-nav-orb-rise,
+  .gratoz-nav-label-rise,
+  .gratoz-dish-spin,
+  .gratoz-dish-ring-spin,
+  .gratoz-dish-float,
+  .gratoz-lock-bob {
     animation: none !important;
+  }
+  .gratoz-notch-reveal {
+    animation: none !important;
+    opacity: 0 !important;
   }
   button:not(:disabled):active,
   .gratoz-press:active {

@@ -2247,5 +2247,10 @@ class GratozSeeder extends Seeder
                 ],
             ]);
         }
+
+        $this->call([
+            OfferOriginalPriceSeeder::class,
+            PartnerMenuItemSeeder::class,
+        ]);
     }
 }

@@ -21,6 +21,7 @@ class Offer extends Model
         'requires_purchase',
         'purchase_requirement_note',
         'admin_fee_amount',
+        'original_price',
         'optional_upsell_note',
         'min_purchase_label',
         'description',
@@ -54,6 +55,8 @@ class Offer extends Model
     {
         return [
             'requires_purchase' => 'boolean',
+            'original_price' => 'integer',
+            'admin_fee_amount' => 'integer',
             'is_featured' => 'boolean',
             'terms' => 'array',
             'available_slots' => 'array',

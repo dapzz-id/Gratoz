@@ -245,7 +245,8 @@ class CatalogController extends Controller
     {
         $partner = Partner::with([
             'branches' => fn ($q) => $q->where('is_active', true),
-            'offers' => fn ($q) => $q->where('status', 'active')->with(['category:id,slug,name,accent_color', 'branches:id,name,city,distance_km']),
+            'offers' => fn ($q) => $q->where('status', 'active')->with(['category:id,slug,name,accent_color', 'branches:id,name,city,district,distance_km,operating_hours']),
+            'menuItems' => fn ($q) => $q->where('is_available', true)->orderByDesc('is_free')->orderBy('sort_order')->orderBy('id'),
         ])
             ->where(is_numeric($slugOrId) ? 'id' : 'slug', $slugOrId)
             ->firstOrFail();

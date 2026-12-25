@@ -2,7 +2,7 @@ import { Calendar, Clock, Heart, MapPin, Star, Ticket } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { FoodGlyph, FunTicketsGlyph } from './CategoryIcon';
 import type { Offer } from '../types/gratoz';
-import { formatDateId, getOfferFallbackSvg } from '../utils/format';
+import { formatDateId, formatRupiah, getOfferFallbackSvg } from '../utils/format';
 
 interface OfferCardProps {
   offer: Offer;
@@ -29,6 +29,8 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
   const badgeClasses = isBonus
     ? 'bg-amber-500 text-white'
     : 'bg-[#0B7A4B] text-white';
+  const originalPrice = offer.original_price ?? 0;
+  const showStrikeFree = !offer.requires_purchase && originalPrice > 0;
 
   if (layout === 'member_card') {
     const shortPartnerLabel = (offer.partner?.name || 'GRATOZ')
@@ -118,6 +120,14 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
                 <Calendar className="w-2.5 h-2.5 text-slate-400 shrink-0" />
                 <span className="truncate">s.d. {formatDateId(offer.ends_at)}</span>
               </p>
+              {showStrikeFree && (
+                <p className="flex items-baseline gap-1 pt-0.5">
+                  <span className="text-[8.5px] text-slate-400 line-through font-semibold">
+                    {formatRupiah(originalPrice)}
+                  </span>
+                  <span className="text-[10.5px] font-extrabold text-[#0B7A4B]">Rp 0</span>
+                </p>
+              )}
             </Link>
 
             <Link
@@ -227,6 +237,14 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
               <MapPin className="w-3 h-3 text-[#0B7A4B] shrink-0" />
               <span className="truncate">{locationText}</span>
             </p>
+            {showStrikeFree && (
+              <div className="flex items-baseline gap-1.5 pt-0.5">
+                <span className="text-[10.5px] font-semibold text-slate-400 line-through">
+                  {formatRupiah(originalPrice)}
+                </span>
+                <span className="text-[12.5px] font-extrabold text-[#0B7A4B]">Rp 0</span>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[9.5px] pt-0.5 border-t border-slate-100">
@@ -343,6 +361,14 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
             <MapPin className="w-3 h-3 text-[#0B7A4B] shrink-0" />
             <span className="truncate">{locationText}</span>
           </p>
+          {showStrikeFree && (
+            <div className="flex items-baseline gap-1 pt-0.5">
+              <span className="text-[9px] text-slate-400 line-through font-semibold">
+                {formatRupiah(originalPrice)}
+              </span>
+              <span className="text-[11px] font-extrabold text-[#0B7A4B]">Rp 0</span>
+            </div>
+          )}
           <div className="mt-auto pt-1 flex items-center justify-between gap-1 text-[8.5px] text-slate-500">
             <span className="inline-flex items-center gap-0.5 font-semibold truncate min-w-0">
               {isFun ? (
@@ -433,9 +459,18 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
                 <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A4B] shrink-0" />
                 <span className="truncate">{offer.benefit_label}</span>
               </span>
-              <p className="text-[10px] text-slate-400 truncate">
-                {offer.requires_purchase ? offer.min_purchase_label : 'Tanpa syarat beli (Rp 0)'}
-              </p>
+              {showStrikeFree ? (
+                <div className="flex items-baseline gap-1.5 mt-0.5">
+                  <span className="text-[10.5px] font-semibold text-slate-400 line-through">
+                    {formatRupiah(originalPrice)}
+                  </span>
+                  <span className="text-[12.5px] font-extrabold text-[#0B7A4B]">Rp 0</span>
+                </div>
+              ) : (
+                <p className="text-[10px] text-slate-400 truncate">
+                  {offer.requires_purchase ? offer.min_purchase_label : 'Tanpa syarat beli (Rp 0)'}
+                </p>
+              )}
             </div>
             <Link
               to={`/offers/${offer.slug}`}
@@ -522,14 +557,25 @@ export function OfferCard({ offer, layout = 'grid', onToggleFavorite }: OfferCar
         </div>
 
         <div className="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-[#0B7A4B]">{offer.benefit_label}</span>
-            <span className="text-[11px] font-semibold text-slate-500">
-              {offer.reservation_mode !== 'none' ? 'Reservasi Slot' : 'Klaim Langsung'}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-[#0B7A4B] truncate">{offer.benefit_label}</span>
+            {showStrikeFree ? (
+              <span className="inline-flex items-baseline gap-1.5 shrink-0">
+                <span className="text-[11px] font-semibold text-slate-400 line-through">
+                  {formatRupiah(originalPrice)}
+                </span>
+                <span className="text-xs font-extrabold text-[#0B7A4B]">Rp 0</span>
+              </span>
+            ) : (
+              <span className="text-[11px] font-semibold text-slate-500 shrink-0">
+                {offer.reservation_mode !== 'none' ? 'Reservasi Slot' : 'Klaim Langsung'}
+              </span>
+            )}
           </div>
           <p className="text-[11px] text-slate-500">
-            {offer.requires_purchase ? offer.min_purchase_label : 'Tanpa wajib beli menu lain (Rp 0)'}
+            {offer.requires_purchase
+              ? offer.min_purchase_label
+              : `Tanpa wajib beli menu lain • ${offer.reservation_mode !== 'none' ? 'Reservasi Slot' : 'Klaim Langsung'}`}
           </p>
         </div>
 
