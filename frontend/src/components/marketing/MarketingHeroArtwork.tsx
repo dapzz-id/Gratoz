@@ -437,3 +437,113 @@ export function KpiMegaphoneGreenSvg({ className = 'w-7 h-7' }: { className?: st
     </svg>
   );
 }
+
+export function AdminStorePlusOutlineSvg({ className = 'w-11 h-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 46 44" fill="none" className={className} aria-hidden="true">
+      <path d="M5 17 L9 7 H35 L39 17" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 17 C5 19.8 7.2 22 10 22 C12.8 22 15 19.8 15 17 C15 19.8 17.2 22 20 22 C22.8 22 25 19.8 25 17 C25 19.8 27.2 22 30 22 C32.8 22 35 19.8 35 17 C35 19.8 37 22 39 20" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8 21.5 V36 H25" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="14" y="27" width="8" height="9" rx="1.5" stroke="#FFFFFF" strokeWidth="2.4" />
+      <circle cx="34" cy="31" r="8.5" fill="#FFFFFF" stroke="#0B7A4B" strokeWidth="2" />
+      <path d="M34 26.8 V35.2 M29.8 31 H38.2" stroke="#0B7A4B" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function AdminChecklistUserSvg({ className = 'w-[74px] h-[68px]' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 88 82" fill="none" className={className} aria-hidden="true">
+      {/* Yellow-bordered Clipboard */}
+      <rect x="12" y="10" width="52" height="60" rx="8" fill="#FFFFFF" stroke="#FDE047" strokeWidth="4" />
+      <rect x="27" y="4" width="22" height="11" rx="4" fill="#FDE047" />
+      <rect x="32" y="7" width="12" height="5" rx="2" fill="#0B7A4B" />
+      {/* Check rows */}
+      <path d="M21 26 L24.5 29.5 L30 23.5" stroke="#0B9E4E" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="35" y="25" width="21" height="3.5" rx="1.75" fill="#CBD5E1" />
+      <path d="M21 40 L24.5 43.5 L30 37.5" stroke="#0B9E4E" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="35" y="39" width="21" height="3.5" rx="1.75" fill="#CBD5E1" />
+      <path d="M21 54 L24.5 57.5 L30 51.5" stroke="#0B9E4E" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="35" y="53" width="16" height="3.5" rx="1.75" fill="#CBD5E1" />
+      {/* Overlapping Golden User Badge */}
+      <circle cx="62" cy="54" r="16.5" fill="#F5B700" stroke="#FFFFFF" strokeWidth="3.2" />
+      <circle cx="62" cy="49.5" r="4.6" fill="#FFFFFF" />
+      <path d="M53.5 62 C53.5 57.5 57.2 55 62 55 C66.8 55 70.5 57.5 70.5 62" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+export function KpiDocGreenSvg({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
+      <path d="M9 5.5 H19 L24 10.5 V25.5 C24 26.6 23.1 27.5 22 27.5 H9 C7.9 27.5 7 26.6 7 25.5 V7.5 C7 6.4 7.9 5.5 9 5.5 Z" fill="#DCFCE7" stroke="#0B9E4E" strokeWidth="2.1" strokeLinejoin="round" />
+      <path d="M19 5.5 V10.5 H24" stroke="#0B9E4E" strokeWidth="2.1" strokeLinejoin="round" />
+      <path d="M11 15 H20 M11 19 H20 M11 23 H16" stroke="#0B9E4E" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function KpiHourglassBlueSvg({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
+      <path d="M9 6 H23 M9 26 H23" stroke="#0284C7" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M10.5 6 C10.5 11 14 14 16 16 C18 14 21.5 11 21.5 6" stroke="#0284C7" strokeWidth="2.1" fill="#E0F2FE" />
+      <path d="M10.5 26 C10.5 21 14 18 16 16 C18 18 21.5 21 21.5 26" stroke="#0284C7" strokeWidth="2.1" fill="#BAE6FD" />
+    </svg>
+  );
+}
+
+export function KpiXCircleRedSvg({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
+      <circle cx="16" cy="16" r="10.5" fill="#FFE4E6" stroke="#E11D48" strokeWidth="2.2" />
+      <path d="M12 12 L20 20 M20 12 L12 20" stroke="#E11D48" strokeWidth="2.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function AdminClipboardUserOutlineSvg({ className = 'w-11 h-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 46 48" fill="none" className={className} aria-hidden="true">
+      {/* Clipboard body */}
+      <rect
+        x="4"
+        y="8"
+        width="28"
+        height="34"
+        rx="5"
+        fill="#0B7A4B"
+        fillOpacity="0.28"
+        stroke="#FFFFFF"
+        strokeWidth="2.6"
+      />
+      {/* Top clip */}
+      <rect x="12" y="4" width="12" height="7.5" rx="2.5" fill="#FFFFFF" />
+      {/* Checklist lines */}
+      <path d="M10 19 L12.2 21.2 L16 17.4" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M19.5 19.5 H26" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" />
+      <path d="M10 26.5 L12.2 28.7 L16 24.9" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M19.5 27 H26" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" />
+      <path d="M10 34 H17" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" />
+      {/* Overlapping outlined user badge */}
+      <circle cx="33" cy="34" r="9.5" fill="#05643A" stroke="#05643A" strokeWidth="2.5" />
+      <circle cx="33" cy="29.8" r="4" stroke="#FFFFFF" strokeWidth="2.5" />
+      <path d="M25.5 41 C25.5 37.2 28.8 35 33 35 C37.2 35 40.5 37.2 40.5 41" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function KpiUserPlusVioletSvg({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
+      <circle cx="13.5" cy="11" r="4.2" fill="#EDE9FE" stroke="#7C3AED" strokeWidth="2.1" />
+      <path
+        d="M6 25 C6 20.6 9.3 18 13.5 18 C17.7 18 21 20.6 21 25"
+        stroke="#7C3AED"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <path d="M24 12.5 V19.5 M20.5 16 H27.5" stroke="#7C3AED" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}

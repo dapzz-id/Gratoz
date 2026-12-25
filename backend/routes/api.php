@@ -92,6 +92,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/offers', [AdminController::class, 'offers']);
             Route::post('/offers/{offer}/moderate', [AdminController::class, 'moderateOffer']);
             Route::get('/partners', [AdminController::class, 'partners']);
+            Route::post('/partners', [AdminController::class, 'storePartner']);
             Route::post('/partners/{partner}/status', [AdminController::class, 'updatePartnerStatus']);
             Route::get('/members', [AdminController::class, 'members']);
             Route::patch('/members/{user}/status', [AdminController::class, 'updateMemberStatus']);

@@ -82,6 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         location.pathname.startsWith('/mitra/') ||
         location.pathname.startsWith('/marketing') ||
         location.pathname.startsWith('/business') ||
+        (location.pathname.startsWith('/admin') && isAdminAuthorized) ||
         location.pathname.startsWith('/vouchers/') ||
         (location.pathname === '/' && Boolean(user))));
 
@@ -135,7 +136,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   to="/admin"
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
                     location.pathname.startsWith('/admin')
-                      ? 'bg-slate-900 text-white'
+                      ? 'bg-[#044B2F] text-white'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >

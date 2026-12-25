@@ -8,6 +8,11 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(GratozSeeder::class);
+        $this->call([
+            GratozSeeder::class,
+            OfferOriginalPriceSeeder::class,
+            PartnerMenuItemSeeder::class,
+            PartnerApplicationsDemoSeeder::class,
+        ]);
     }
 }

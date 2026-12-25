@@ -1498,19 +1498,27 @@ export function HomePage() {
               )}
             </section>
 
-            {/* Cream Partner Recruitment / Dashboard Banner (adapts cleanly for logged-in mitra) */}
+            {/* Cream Partner Recruitment / Portal Banner (adapts cleanly per role) */}
             {(() => {
-              const isOwnerOrAdmin =
-                user.role === 'partner_owner' || user.role === 'admin';
+              const isAdmin = user.role === 'admin';
+              const isOwner = user.role === 'partner_owner';
               const isStaff = user.role === 'partner_staff';
               const isMarketing = user.role === 'marketing';
               const isManagement = user.role === 'management';
-              const targetHref = isMarketing
+              const targetHref = isAdmin
+                ? '/admin'
+                : isMarketing
                 ? '/marketing'
                 : isManagement
                 ? '/management'
                 : '/business';
-              const bannerHeading = isMarketing ? (
+              const bannerHeading = isAdmin ? (
+                <>
+                  Kembali ke Portal
+                  <br />
+                  Admin Operasional
+                </>
+              ) : isMarketing ? (
                 <>
                   Kembali ke Portal
                   <br />
@@ -1522,7 +1530,7 @@ export function HomePage() {
                   <br />
                   Executive Management
                 </>
-              ) : isOwnerOrAdmin ? (
+              ) : isOwner ? (
                 <>
                   Kelola Usaha Anda
                   <br />
@@ -1541,20 +1549,24 @@ export function HomePage() {
                   Bergabung Jadi Mitra GRATOZ
                 </>
               );
-              const bannerSubtitle = isMarketing
+              const bannerSubtitle = isAdmin
+                ? 'Verifikasi program, kelola mitra, pantau voucher, transaksi, dan layanan GRATOZ.'
+                : isMarketing
                 ? 'Kelola prospek calon mitra, mitra aktif, sebaran kota, dan kampanye promosi.'
                 : isManagement
                 ? 'Pantau KPI eksekutif, performa FOOD vs FUN, dan keputusan strategis.'
-                : isOwnerOrAdmin
+                : isOwner
                 ? 'Pantau performa, kelola menu gratis/berbayar, penawaran, dan validasi cabang.'
                 : isStaff
                 ? 'Scan & validasi voucher member serta pantau riwayat layanan cabang hari ini.'
                 : 'Berikan manfaat gratis, jangkau lebih banyak pelanggan, dan tumbuh bersama.';
-              const bannerCta = isMarketing
+              const bannerCta = isAdmin
+                ? 'Dashboard Admin'
+                : isMarketing
                 ? 'Portal Marketing'
                 : isManagement
                 ? 'Portal Exec'
-                : isOwnerOrAdmin
+                : isOwner
                 ? 'Dashboard Mitra'
                 : isStaff
                 ? 'Portal Staf'
@@ -1562,7 +1574,13 @@ export function HomePage() {
 
               return (
                 <section className="rounded-2xl bg-gradient-to-r from-[#FFF9E6] via-[#FFF6D6] to-[#FFF1C4] border border-[#F5E3AC]/90 px-3 py-3 shadow-xs flex items-center gap-2.5">
-                  <StorefrontPartnerEmblem className="w-11 h-11 shrink-0" />
+                  {isAdmin ? (
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#0D8E52] to-[#044B2F] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <ShieldCheck className="w-6 h-6" />
+                    </div>
+                  ) : (
+                    <StorefrontPartnerEmblem className="w-11 h-11 shrink-0" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <h3 className="text-[11.5px] font-extrabold leading-[1.22] tracking-tight text-slate-900">
                       {bannerHeading}
@@ -2093,12 +2111,14 @@ export function HomePage() {
 
         <div className="bg-gradient-to-br from-[#044B2F] via-[#065F3B] to-[#0B7A4B] text-white rounded-3xl p-7 flex flex-col justify-between gap-5 shadow-md">
           {(() => {
-            const isOwnerOrAdmin =
-              user?.role === 'partner_owner' || user?.role === 'admin';
+            const isAdmin = user?.role === 'admin';
+            const isOwner = user?.role === 'partner_owner';
             const isStaff = user?.role === 'partner_staff';
             const isMarketing = user?.role === 'marketing';
             const isManagement = user?.role === 'management';
-            const targetHref = isMarketing
+            const targetHref = isAdmin
+              ? '/admin'
+              : isMarketing
               ? '/marketing'
               : isManagement
               ? '/management'
@@ -2109,57 +2129,78 @@ export function HomePage() {
               <>
                 <div className="space-y-2.5">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F5B700] uppercase tracking-wider">
-                    <Building2 className="w-3.5 h-3.5" />
-                    {isMarketing
+                    {isAdmin ? <ShieldCheck className="w-3.5 h-3.5" /> : <Building2 className="w-3.5 h-3.5" />}
+                    {isAdmin
+                      ? 'Portal Admin Operasional'
+                      : isMarketing
                       ? 'Portal Marketing & Partnership'
                       : isManagement
                       ? 'Portal Executive Management'
-                      : isOwnerOrAdmin
+                      : isOwner
                       ? 'Portal GRATOZ Business'
                       : isStaff
                       ? 'Portal Staff Mitra'
                       : 'Bergabung Jadi Mitra GRATOZ'}
                   </span>
                   <h3 className="text-xl font-extrabold leading-snug">
-                    {isMarketing
+                    {isAdmin
+                      ? 'Pusat Kontrol Operasional & Tata Kelola GRATOZ'
+                      : isMarketing
                       ? 'Kelola Prospek Mitra, Relasi Aktif & Kampanye'
                       : isManagement
                       ? 'Pantau KPI Eksekutif & Keputusan Strategis'
-                      : isOwnerOrAdmin
+                      : isOwner
                       ? 'Kelola Penawaran, Menu & Performa Mitra Anda'
                       : isStaff
                       ? 'Validasi Voucher & Pantau Layanan Cabang Anda'
                       : 'Ubah Kapasitas Kosong & Anggaran Promosi Jadi Pelanggan Nyata'}
                   </h3>
                   <p className="text-xs text-emerald-100 leading-relaxed">
-                    {isMarketing
+                    {isAdmin
+                      ? 'Verifikasi penawaran mitra, pantau voucher & transaksi, tangani tiket bantuan, dan tinjau jejak audit secara real-time.'
+                      : isMarketing
                       ? 'Akses cepat kembali ke Dashboard Marketing & Partnership untuk menindaklanjuti prospek dan memantau efektivitas kampanye.'
                       : isManagement
                       ? 'Pantau pertumbuhan member, perbandingan FOOD vs FUN, serta kebijakan ekspansi kota.'
-                      : isOwnerOrAdmin
+                      : isOwner
                       ? 'Atur kuota penawaran, kelola menu gratis (Rp 0) & berbayar, unduh QR profil mitra, dan pantau cabang secara real-time.'
                       : isStaff
                       ? 'Lakukan scan QR voucher member, konfirmasi penyerahan manfaat, dan cek riwayat verifikasi hari ini.'
                       : 'Kelola kuota pelanggan baru/lama, verifikasi QR di cabang, dan pantau transaksi tambahan sukarela.'}
                   </p>
                   <ul className="space-y-1 text-xs text-emerald-50 pt-1">
-                    <li className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#F5B700]" /> Atur kuota baru vs lama (mis. 70/30)
-                    </li>
-                    <li className="flex items-center gap-1.5">
-                      <Ticket className="w-3.5 h-3.5 text-[#F5B700]" /> Kontrol akses kasir per cabang
-                    </li>
+                    {isAdmin ? (
+                      <>
+                        <li className="flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#F5B700]" /> Moderasi penawaran, mitra &amp; aktivasi kategori
+                        </li>
+                        <li className="flex items-center gap-1.5">
+                          <Ticket className="w-3.5 h-3.5 text-[#F5B700]" /> Monitoring voucher, tiket &amp; jejak audit
+                        </li>
+                      </>
+                    ) : (
+                      <>
+                        <li className="flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#F5B700]" /> Atur kuota baru vs lama (mis. 70/30)
+                        </li>
+                        <li className="flex items-center gap-1.5">
+                          <Ticket className="w-3.5 h-3.5 text-[#F5B700]" /> Kontrol akses kasir per cabang
+                        </li>
+                      </>
+                    )}
                   </ul>
                 </div>
                 <Link
                   to={targetHref}
                   className="gratoz-press w-full py-3 px-4 rounded-xl bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-xs font-extrabold text-center shadow-md transition"
                 >
-                  {isMarketing
+                  {isAdmin
+                    ? 'Buka Dashboard Admin →'
+                    : isMarketing
                     ? 'Buka Dashboard Marketing →'
                     : isManagement
                     ? 'Buka Portal Management →'
-                    : isOwnerOrAdmin
+                    : isOwner
                     ? 'Buka Dashboard Mitra →'
                     : isStaff
                     ? 'Buka Portal Staff Mitra →'

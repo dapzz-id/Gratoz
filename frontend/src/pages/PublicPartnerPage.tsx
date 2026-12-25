@@ -49,6 +49,7 @@ export function PublicPartnerPage() {
   const [loading, setLoading] = useState(true);
   const [subTab, setSubTab] = useState<PublicTab>('menu');
   const [menuFilter, setMenuFilter] = useState<'all' | 'free' | 'paid'>('all');
+  const [catFilter, setCatFilter] = useState<string>('Semua');
   const [search, setSearch] = useState('');
   const [qrOpen, setQrOpen] = useState(false);
 
@@ -77,11 +78,20 @@ export function PublicPartnerPage() {
   const freeCount = useMemo(() => menuItems.filter((i) => i.is_free).length, [menuItems]);
   const paidCount = useMemo(() => menuItems.filter((i) => !i.is_free).length, [menuItems]);
 
+  const menuCategories = useMemo(() => {
+    const set = new Set<string>();
+    menuItems.forEach((item) => {
+      if (item.category_label) set.add(item.category_label);
+    });
+    return ['Semua', ...Array.from(set)];
+  }, [menuItems]);
+
   const filteredMenu = useMemo(() => {
     const q = search.trim().toLowerCase();
     return menuItems.filter((item) => {
       if (menuFilter === 'free' && !item.is_free) return false;
       if (menuFilter === 'paid' && item.is_free) return false;
+      if (catFilter !== 'Semua' && item.category_label !== catFilter) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -89,7 +99,7 @@ export function PublicPartnerPage() {
         (item.description || '').toLowerCase().includes(q)
       );
     });
-  }, [menuItems, menuFilter, search]);
+  }, [menuItems, menuFilter, catFilter, search]);
 
   const freeMenu = useMemo(() => filteredMenu.filter((i) => i.is_free), [filteredMenu]);
   const paidMenu = useMemo(() => filteredMenu.filter((i) => !i.is_free), [filteredMenu]);
@@ -462,6 +472,25 @@ export function PublicPartnerPage() {
                   ))}
                 </div>
               </div>
+
+              {menuCategories.length > 2 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                  {menuCategories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCatFilter(cat)}
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap border cursor-pointer transition ${
+                        catFilter === cat
+                          ? 'bg-emerald-50 border-[#0B7A4B] text-[#044B2F]'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {filteredMenu.length === 0 ? (
@@ -485,10 +514,15 @@ export function PublicPartnerPage() {
 
                 {(menuFilter === 'all' || menuFilter === 'paid') && paidMenu.length > 0 && (
                   <div className="space-y-2">
-                    <h3 className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5 px-1">
-                      <Tag className="w-3.5 h-3.5 text-amber-600" />
-                      Menu Berbayar Reguler
-                    </h3>
+                    <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
+                      <h3 className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                        <Tag className="w-3.5 h-3.5 text-amber-600" />
+                        Menu Berbayar Reguler
+                      </h3>
+                      <span className="text-[10px] font-semibold text-slate-500">
+                        Hanya tampil di profil mitra
+                      </span>
+                    </div>
                     <div className="space-y-2">{paidMenu.map(renderMenuCard)}</div>
                   </div>
                 )}

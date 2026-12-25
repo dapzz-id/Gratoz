@@ -20,6 +20,11 @@ export interface PartnerSummary {
   logo_url?: string | null;
   cover_url?: string;
   status?: string;
+  created_at?: string;
+  updated_at?: string;
+  offers_count?: number;
+  vouchers_count?: number;
+  owner?: { id: number; name: string; email?: string | null; phone?: string | null } | null;
   branches?: PartnerBranch[];
   offers?: Offer[];
   menu_items?: PartnerMenuItem[];
@@ -293,16 +298,40 @@ export interface BusinessDashboardResponse {
   recent_claims: PartnerClaim[];
 }
 
+export interface AdminVoucherTrendPoint {
+  date: string;
+  label: string;
+  claimed: number;
+  used: number;
+}
+
+export interface AdminCategoryPartnerCount {
+  id: number;
+  slug: string;
+  name: string;
+  status: 'active' | 'coming_soon';
+  partners_count: number;
+}
+
+export interface AdminOperationalStatusItem {
+  key: string;
+  label: string;
+  status: string;
+}
+
 export interface AdminOverviewResponse {
   kpi: {
     total_members: number;
     active_partners: number;
+    pending_partners_count?: number;
     active_offers: number;
     pending_review_offers: number;
+    revision_offers_count?: number;
     total_claims: number;
     redeemed_count: number;
     redemption_rate: number;
     no_show_count: number;
+    flagged_vouchers_count?: number;
     food_claims: number;
     fun_claims: number;
     new_segment_claims: number;
@@ -310,7 +339,13 @@ export interface AdminOverviewResponse {
     voluntary_upsell_total: number;
     open_tickets_count: number;
     new_feedbacks_count?: number;
+    member_growth_pct?: number;
+    today_new_partners?: number;
+    today_redeemed_count?: number;
   };
+  daily_voucher_trend?: AdminVoucherTrendPoint[];
+  category_partner_counts?: AdminCategoryPartnerCount[];
+  operational_status?: AdminOperationalStatusItem[];
 }
 
 export interface AppFeedback {
