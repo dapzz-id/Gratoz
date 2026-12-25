@@ -1,0 +1,330 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import * as Location from 'expo-location';
+import {
+  apiRequest,
+  getAuthToken,
+  hydrateAuthToken,
+  setAuthToken,
+} from '../api/client';
+import type { User } from '../types/gratoz';
+import { haversineDistanceKm, reverseGeocodeArea } from '../utils/geo';
+import { useToast } from './ToastContext';
+
+export interface GeoCoords {
+  lat: number;
+  lng: number;
+}
+
+export type GpsLocationStatus = 'idle' | 'watching' | 'ready' | 'denied';
+
+interface AuthContextValue {
+  user: User | null;
+  loading: boolean;
+  city: string;
+  setCity: (city: string) => void;
+  locationMode: 'realtime' | 'manual';
+  gpsStatus: GpsLocationStatus;
+  userCoords: GeoCoords | null;
+  realtimeArea: string | null;
+  isRealtimeActive: boolean;
+  locationLabel: string;
+  effectiveCity: string;
+  enableRealtimeLocation: () => void;
+  unreadNotifications: number;
+  refreshUnreadNotifications: () => Promise<void>;
+  refreshUser: () => Promise<void>;
+  loginWithPassword: (identifier: string, password: string) => Promise<User>;
+  requestOtp: (
+    identifier: string,
+    name?: string,
+    city?: string
+  ) => Promise<{
+    demo_otp?: string;
+    message: string;
+    channel: string;
+    expires_in_seconds?: number;
+  }>;
+  verifyOtp: (
+    identifier: string,
+    code: string,
+    name?: string,
+    city?: string
+  ) => Promise<User>;
+  registerAccount: (payload: Record<string, unknown>) => Promise<User>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { showToast } = useToast();
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [fallbackCity, setFallbackCity] = useState<string>('Bekasi');
+  const [locationMode, setLocationMode] = useState<'realtime' | 'manual'>('realtime');
+  const [gpsStatus, setGpsStatus] = useState<GpsLocationStatus>('idle');
+  const [userCoords, setUserCoords] = useState<GeoCoords | null>(null);
+  const [realtimeArea, setRealtimeArea] = useState<string | null>(null);
+  const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
+
+  const watchSubRef = useRef<Location.LocationSubscription | null>(null);
+  const lastCoordsRef = useRef<GeoCoords | null>(null);
+  const lastGeocodeCoordsRef = useRef<GeoCoords | null>(null);
+
+  const stopLocationWatch = useCallback(() => {
+    if (watchSubRef.current) {
+      watchSubRef.current.remove();
+      watchSubRef.current = null;
+    }
+  }, []);
+
+  const handleCoordsUpdate = useCallback((lat: number, lng: number) => {
+    const nextCoords: GeoCoords = {
+      lat: Number(lat.toFixed(6)),
+      lng: Number(lng.toFixed(6)),
+    };
+    const movedFromLast = lastCoordsRef.current
+      ? haversineDistanceKm(
+          lastCoordsRef.current.lat,
+          lastCoordsRef.current.lng,
+          nextCoords.lat,
+          nextCoords.lng
+        )
+      : 999;
+
+    if (!lastCoordsRef.current || movedFromLast >= 0.08) {
+      lastCoordsRef.current = nextCoords;
+      setUserCoords(nextCoords);
+    }
+
+    setGpsStatus('ready');
+
+    const movedFromGeocode = lastGeocodeCoordsRef.current
+      ? haversineDistanceKm(
+          lastGeocodeCoordsRef.current.lat,
+          lastGeocodeCoordsRef.current.lng,
+          nextCoords.lat,
+          nextCoords.lng
+        )
+      : 999;
+
+    if (!lastGeocodeCoordsRef.current || movedFromGeocode >= 0.4) {
+      lastGeocodeCoordsRef.current = nextCoords;
+      reverseGeocodeArea(nextCoords.lat, nextCoords.lng).then((area) => {
+        if (area) setRealtimeArea(area);
+      });
+    }
+  }, []);
+
+  const startLocationWatch = useCallback(
+    async (explicit = false) => {
+      try {
+        stopLocationWatch();
+        setLocationMode('realtime');
+        setGpsStatus((prev) => (prev === 'ready' && lastCoordsRef.current ? 'ready' : 'watching'));
+
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          setGpsStatus('denied');
+          setLocationMode('manual');
+          if (explicit) {
+            showToast(
+              'Izin lokasi belum diaktifkan. Menampilkan filter kota manual.',
+              'info'
+            );
+          }
+          return;
+        }
+
+        const current = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        handleCoordsUpdate(current.coords.latitude, current.coords.longitude);
+        if (explicit) {
+          showToast('Lokasi real-time aktif! Menampilkan penawaran terdekat.', 'success');
+        }
+
+        watchSubRef.current = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Balanced,
+            timeInterval: 15000,
+            distanceInterval: 80,
+          },
+          (loc) => {
+            handleCoordsUpdate(loc.coords.latitude, loc.coords.longitude);
+          }
+        );
+      } catch {
+        setGpsStatus('denied');
+        setLocationMode('manual');
+      }
+    },
+    [handleCoordsUpdate, showToast, stopLocationWatch]
+  );
+
+  useEffect(() => {
+    startLocationWatch(false);
+    return () => stopLocationWatch();
+  }, [startLocationWatch, stopLocationWatch]);
+
+  const setCity = useCallback(
+    (nextCity: string) => {
+      setFallbackCity(nextCity);
+      setLocationMode('manual');
+      stopLocationWatch();
+    },
+    [stopLocationWatch]
+  );
+
+  const enableRealtimeLocation = useCallback(() => {
+    startLocationWatch(true);
+  }, [startLocationWatch]);
+
+  const isRealtimeActive = locationMode === 'realtime' && userCoords !== null;
+  const locationLabel = isRealtimeActive ? realtimeArea || 'Sekitar Anda' : fallbackCity;
+  const effectiveCity = isRealtimeActive ? 'Semua Kota' : fallbackCity;
+  const city = fallbackCity;
+
+  const refreshUnreadNotifications = useCallback(async () => {
+    if (!getAuthToken()) {
+      setUnreadNotifications(0);
+      return;
+    }
+    try {
+      const res = await apiRequest<{ unread_count: number }>('/notifications');
+      setUnreadNotifications(res.unread_count || 0);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    const token = await hydrateAuthToken();
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await apiRequest<{ user: User }>('/auth/me');
+      setUser(res.user);
+      if (res.user.city) setFallbackCity(res.user.city);
+      await refreshUnreadNotifications();
+    } catch {
+      await setAuthToken(null);
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [refreshUnreadNotifications]);
+
+  useEffect(() => {
+    refreshUser();
+  }, [refreshUser]);
+
+  const loginWithPassword = async (identifier: string, password: string): Promise<User> => {
+    const res = await apiRequest<{ token: string; user: User }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password }),
+    });
+    await setAuthToken(res.token);
+    setUser(res.user);
+    await refreshUnreadNotifications();
+    return res.user;
+  };
+
+  const requestOtp = async (identifier: string, name?: string, targetCity?: string) => {
+    return apiRequest<{
+      demo_otp?: string;
+      message: string;
+      channel: string;
+      expires_in_seconds?: number;
+    }>('/auth/otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, name, city: targetCity || city }),
+    });
+  };
+
+  const verifyOtp = async (
+    identifier: string,
+    code: string,
+    name?: string,
+    targetCity?: string
+  ): Promise<User> => {
+    const res = await apiRequest<{ token: string; user: User }>('/auth/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, code, name, city: targetCity || city }),
+    });
+    await setAuthToken(res.token);
+    setUser(res.user);
+    await refreshUnreadNotifications();
+    return res.user;
+  };
+
+  const registerAccount = async (payload: Record<string, unknown>): Promise<User> => {
+    const res = await apiRequest<{ token: string; user: User }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    await setAuthToken(res.token);
+    setUser(res.user);
+    await refreshUnreadNotifications();
+    return res.user;
+  };
+
+  const logout = async () => {
+    try {
+      if (getAuthToken()) {
+        await apiRequest('/auth/logout', { method: 'POST' });
+      }
+    } catch {
+      // ignore
+    } finally {
+      await setAuthToken(null);
+      setUser(null);
+      setUnreadNotifications(0);
+    }
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        city,
+        setCity,
+        locationMode,
+        gpsStatus,
+        userCoords,
+        realtimeArea,
+        isRealtimeActive,
+        locationLabel,
+        effectiveCity,
+        enableRealtimeLocation,
+        unreadNotifications,
+        refreshUnreadNotifications,
+        refreshUser,
+        loginWithPassword,
+        requestOtp,
+        verifyOtp,
+        registerAccount,
+        logout,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  return ctx;
+}
