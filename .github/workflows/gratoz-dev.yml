@@ -1,0 +1,144 @@
+name: Gratoz DEV
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_backend:
+        description: 'Deploy Laravel Backend (api-gratos-dev.kreavana.com)'
+        type: boolean
+        required: false
+        default: true
+      deploy_frontend:
+        description: 'Build & deploy React Vite Frontend (gratos-dev.kreavana.com)'
+        type: boolean
+        required: false
+        default: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # ============================================================
+  # JOB 1: DEPLOY BACKEND LARAVEL (24/7 DI VPS, 0 KUOTA GITHUB)
+  # ============================================================
+  deploy-backend:
+    name: Deploy Backend (VPS 24/7)
+    runs-on: [self-hosted, vps-backend]
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      build_frontend: ${{ steps.changes.outputs.build_frontend }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+
+      - name: Detect Frontend Changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DEPLOY_FRONTEND: ${{ inputs.deploy_frontend }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "${INPUT_DEPLOY_FRONTEND:-true}" = "false" ]; then
+              echo "build_frontend=false" >> "$GITHUB_OUTPUT"
+              echo "Manual dispatch: Frontend build skipped."
+            else
+              echo "build_frontend=true" >> "$GITHUB_OUTPUT"
+              echo "Manual dispatch: Frontend build enabled."
+            fi
+            exit 0
+          fi
+
+          BASE_REF=""
+          if [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            BASE_REF="$BEFORE_SHA"
+          elif git rev-parse HEAD~1 >/dev/null 2>&1; then
+            BASE_REF="HEAD~1"
+          fi
+
+          if [ -z "$BASE_REF" ]; then
+            echo "build_frontend=true" >> "$GITHUB_OUTPUT"
+            echo "Fallback (no base commit) -> will trigger Frontend build."
+            exit 0
+          fi
+
+          CHANGED_FILES=$(git diff --name-only "$BASE_REF" HEAD || true)
+          if printf '%s\n' "$CHANGED_FILES" | grep -qE '^(frontend/|\.github/workflows/gratoz-dev\.yml$)'; then
+            echo "build_frontend=true" >> "$GITHUB_OUTPUT"
+            echo "Frontend or workflow changes detected ($BASE_REF..HEAD) -> will trigger Frontend job."
+          else
+            echo "build_frontend=false" >> "$GITHUB_OUTPUT"
+            echo "No Frontend changes ($BASE_REF..HEAD) -> Frontend job skipped."
+          fi
+
+      - name: Deploy Backend on VPS
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.deploy_backend != false }}
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          echo "============================================================"
+          echo "DEPLOY GRATOZ DEV BACKEND (LOCAL VPS 24/7)"
+          echo "============================================================"
+          sudo -n /usr/local/sbin/ci-deploy-gratoz-dev-backend.sh "$DEPLOY_SHA"
+          echo "============================================================"
+          echo "BACKEND DEPLOY COMPLETED"
+          echo "============================================================"
+
+  # ============================================================
+  # JOB 2: BUILD & DEPLOY FRONTEND REACT + VITE (gratos-dev.kreavana.com)
+  # ============================================================
+  deploy-frontend:
+    name: Build & Deploy Frontend (VPS 24/7)
+    needs: deploy-backend
+    if: needs.deploy-backend.outputs.build_frontend == 'true'
+    runs-on: [self-hosted, vps-backend]
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install & Build Frontend (Vite)
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://api-gratos-dev.kreavana.com/api/v1
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build
+          test -f dist/index.html
+
+      - name: Deploy Frontend Dist on VPS
+        run: |
+          set -euo pipefail
+          echo "============================================================"
+          echo "DEPLOY GRATOZ DEV FRONTEND (LOCAL VPS 24/7)"
+          echo "============================================================"
+          sudo -n /usr/local/sbin/ci-deploy-gratoz-dev-frontend.sh "$GITHUB_WORKSPACE/frontend/dist"
+          echo "============================================================"
+          echo "FRONTEND DEPLOY COMPLETED"
+          echo "============================================================"
