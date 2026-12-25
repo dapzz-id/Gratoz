@@ -547,3 +547,197 @@ export function KpiUserPlusVioletSvg({ className = 'w-7 h-7' }: { className?: st
     </svg>
   );
 }
+
+export function AdminUsersOutlineWhiteSvg({ className = 'w-11 h-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 44" fill="none" className={className} aria-hidden="true">
+      <circle cx="24" cy="14" r="5.6" stroke="#FFFFFF" strokeWidth="2.8" />
+      <path d="M14.5 34.5 C14.5 28.5 18.6 24.8 24 24.8 C29.4 24.8 33.5 28.5 33.5 34.5" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" />
+      <circle cx="11.5" cy="18" r="4.2" stroke="#FFFFFF" strokeWidth="2.5" />
+      <path d="M5 32.5 C5 27.8 7.6 24.8 11.4 24.8" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="36.5" cy="18" r="4.2" stroke="#FFFFFF" strokeWidth="2.5" />
+      <path d="M43 32.5 C43 27.8 40.4 24.8 36.6 24.8" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function AdminMemberIdCardCheckSvg({ className = 'w-[70px] h-[62px]' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 92 78" fill="none" className={className} aria-hidden="true">
+      {/* Main white ID card with golden top bar */}
+      <rect x="8" y="10" width="66" height="48" rx="9" fill="#FFFFFF" stroke="#FDE047" strokeWidth="3.5" />
+      <path d="M8 19 C8 14 12 10 17 10 H65 C70 10 74 14 74 19 V24 H8 V19 Z" fill="#FDE047" />
+      {/* Avatar circle on left */}
+      <circle cx="27" cy="37" r="6" fill="#16A34A" />
+      <path d="M18.5 51 C18.5 46.5 22 44 27 44 C32 44 35.5 46.5 35.5 51" fill="#16A34A" />
+      {/* Text lines */}
+      <rect x="42" y="33" width="23" height="4" rx="2" fill="#0B7A4B" />
+      <rect x="42" y="42" width="17" height="3.5" rx="1.75" fill="#94A3B8" />
+      {/* Overlapping green check medallion */}
+      <circle cx="69" cy="54" r="14.5" fill="#0B7A4B" stroke="#FFFFFF" strokeWidth="3.2" />
+      <path d="M62.5 54.5 L67 59 L76 49.5" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function AdminHeadsetOutlineWhiteSvg({ className = 'w-11 h-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 46 46" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M9 24 V21 C9 13.3 15.3 7 23 7 C30.7 7 37 13.3 37 21 V24"
+        stroke="#FFFFFF"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <rect x="6" y="21" width="7" height="12" rx="3.5" stroke="#FFFFFF" strokeWidth="2.8" />
+      <rect x="33" y="21" width="7" height="12" rx="3.5" stroke="#FFFFFF" strokeWidth="2.8" />
+      <path
+        d="M36 33 C36 37 32 39 26 39 H23"
+        stroke="#FFFFFF"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+      <circle cx="21" cy="39" r="2.2" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+export function AdminChatBubbleCheckSvg({ className = 'w-[70px] h-[62px]' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 92 78" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M14 20 C14 13.4 19.4 8 26 8 H68 C74.6 8 80 13.4 80 20 V44 C80 50.6 74.6 56 68 56 H38 L22 68 V56 C17.6 54.8 14 49.9 14 44 V20 Z"
+        fill="#0B7A4B"
+        fillOpacity="0.28"
+        stroke="#FFFFFF"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      <circle cx="35" cy="32" r="3.6" fill="#FFFFFF" />
+      <circle cx="47" cy="32" r="3.6" fill="#FFFFFF" />
+      <circle cx="59" cy="32" r="3.6" fill="#FFFFFF" />
+      <circle cx="70" cy="54" r="14.5" fill="#F5B700" stroke="#FFFFFF" strokeWidth="3.2" />
+      <path d="M63.5 54.5 L68 59 L77 49.5" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function AdminAuditDocClockSvg({ className = 'w-11 h-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 46 48" fill="none" className={className} aria-hidden="true">
+      <rect x="4" y="6" width="29" height="36" rx="5" fill="#0B7A4B" fillOpacity="0.28" stroke="#FFFFFF" strokeWidth="2.8" />
+      <path d="M11 16 H26 M11 23 H26 M11 30 H19" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="33" cy="34" r="9.5" fill="#05643A" stroke="#FFFFFF" strokeWidth="2.6" />
+      <path d="M33 29.5 V34 L36.2 36" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function AdminShieldLockOutlineSvg({ className = 'w-[60px] h-[58px]' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 68 72" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M34 6 L58 15 V34 C58 49.5 47.4 61 34 66 C20.6 61 10 49.5 10 34 V15 L34 6 Z"
+        fill="#0B7A4B"
+        fillOpacity="0.3"
+        stroke="#FFFFFF"
+        strokeWidth="3.8"
+        strokeLinejoin="round"
+      />
+      <rect x="24" y="34" width="20" height="15" rx="3.5" fill="#FFFFFF" />
+      <path
+        d="M28 34 V29 C28 25.7 30.7 23 34 23 C37.3 23 40 25.7 40 29 V34"
+        stroke="#FFFFFF"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      <circle cx="34" cy="40.5" r="2.2" fill="#0B7A4B" />
+      <path d="M34 42.5 V45.5" stroke="#0B7A4B" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function ManagementBarsArrowSvg({ className = 'w-11 h-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 46 44" fill="none" className={className} aria-hidden="true">
+      <rect x="5" y="29" width="7" height="10" rx="1.8" fill="#FFFFFF" />
+      <rect x="15" y="23" width="7" height="16" rx="1.8" fill="#FFFFFF" />
+      <rect x="25" y="18" width="7" height="21" rx="1.8" fill="#FFFFFF" />
+      <rect x="35" y="12" width="7" height="27" rx="1.8" fill="#FFFFFF" />
+      <path d="M6 23 L17 15 L25 18 L39 6" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M32 6 H39.5 V13.5" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ManagementTargetGrowthSvg({ className = 'w-[84px] h-[68px]' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 112 84" fill="none" className={className} aria-hidden="true">
+      {/* Subtle rising translucent bars */}
+      <rect x="24" y="54" width="9" height="24" rx="2" fill="#FFFFFF" fillOpacity="0.22" />
+      <rect x="37" y="44" width="9" height="34" rx="2" fill="#FFFFFF" fillOpacity="0.28" />
+      <rect x="50" y="34" width="9" height="44" rx="2" fill="#FFFFFF" fillOpacity="0.34" />
+      <rect x="63" y="26" width="9" height="52" rx="2" fill="#FFFFFF" fillOpacity="0.4" />
+      {/* Upward sweeping white arrow */}
+      <path d="M12 46 Q46 32 76 10" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M66 9 H77.5 V20.5" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Bullseye target */}
+      <circle cx="84" cy="54" r="20" fill="#FFFFFF" stroke="#0B7A4B" strokeWidth="2.5" />
+      <circle cx="84" cy="54" r="13" fill="none" stroke="#0B7A4B" strokeWidth="3" />
+      <circle cx="84" cy="54" r="6" fill="#0B7A4B" />
+      {/* Golden dart hitting center */}
+      <path d="M84 54 L103 33" stroke="#F5B700" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M99 31 L107 29 L105 37 Z" fill="#FFD23F" />
+    </svg>
+  );
+}
+
+export function GrowthUsersBarsSvg({ className = 'w-11 h-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 44" fill="none" className={className} aria-hidden="true">
+      <circle cx="19" cy="12" r="4.8" stroke="#FFFFFF" strokeWidth="2.6" />
+      <path d="M10.5 28 C10.5 23 14.3 20 19 20 C22.5 20 25.6 21.8 26.8 25" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="9.5" cy="15.5" r="3.2" stroke="#FFFFFF" strokeWidth="2.2" />
+      <path d="M4.5 27 C4.5 23.5 6.8 21.2 9.5 21.2" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="13" y="33" width="5.5" height="7" rx="1.5" fill="#FFFFFF" />
+      <rect x="21" y="29" width="5.5" height="11" rx="1.5" fill="#FFFFFF" />
+      <rect x="29" y="24" width="5.5" height="16" rx="1.5" fill="#FFFFFF" />
+      <rect x="37" y="18" width="5.5" height="22" rx="1.5" fill="#FFFFFF" />
+      <path d="M22 23 L30 17 L35 19 L42 10" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M37 10 H42.5 V15.5" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function GrowthSproutBarsSvg({ className = 'w-[84px] h-[68px]' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 112 84" fill="none" className={className} aria-hidden="true">
+      {/* Rising translucent emerald-white bars */}
+      <rect x="52" y="56" width="10" height="22" rx="2.5" fill="#FFFFFF" fillOpacity="0.48" />
+      <rect x="66" y="44" width="10" height="34" rx="2.5" fill="#FFFFFF" fillOpacity="0.62" />
+      <rect x="80" y="32" width="10" height="46" rx="2.5" fill="#FFFFFF" fillOpacity="0.78" />
+      <rect x="94" y="22" width="10" height="56" rx="2.5" fill="#FFFFFF" fillOpacity="0.92" />
+      {/* Upward sweeping arrow */}
+      <path d="M40 48 Q72 30 99 10" stroke="#FFFFFF" strokeWidth="3.8" strokeLinecap="round" />
+      <path d="M89 9 H100.5 V20.5" stroke="#FFFFFF" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Growing green sprout leaf */}
+      <path d="M36 74 V52" stroke="#BEF264" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M36 58 C22 58 14 48 16 36 C28 36 38 44 36 58 Z" fill="#84CC16" />
+      <path d="M36 52 C38 38 48 30 58 32 C58 44 48 54 36 52 Z" fill="#A3E635" />
+      <path d="M22 42 Q30 48 36 56" stroke="#ECFCCB" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function EconomyCoinsArrowSvg({ className = 'w-11 h-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 44" fill="none" className={className} aria-hidden="true">
+      <ellipse cx="17" cy="12" rx="10.5" ry="4.5" stroke="#FFFFFF" strokeWidth="2.6" />
+      <path d="M6.5 12 V20 C6.5 22.5 11.2 24.5 17 24.5 C22.8 24.5 27.5 22.5 27.5 20 V12" stroke="#FFFFFF" strokeWidth="2.6" />
+      <path d="M6.5 20 V28 C6.5 30.5 11.2 32.5 17 32.5 C22.8 32.5 27.5 30.5 27.5 28 V20" stroke="#FFFFFF" strokeWidth="2.6" />
+      <path d="M6.5 28 V36 C6.5 38.5 11.2 40.5 17 40.5 C22.8 40.5 27.5 38.5 27.5 36 V28" stroke="#FFFFFF" strokeWidth="2.6" />
+      <path d="M31 28 L42 13" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
+      <path d="M35 12 H43 V20" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

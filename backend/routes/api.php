@@ -92,17 +92,22 @@ Route::prefix('v1')->group(function () {
             Route::get('/categories', [AdminController::class, 'categories']);
             Route::put('/categories/{category}', [AdminController::class, 'updateCategoryStatus']);
             Route::get('/offers', [AdminController::class, 'offers']);
+            Route::post('/offers', [AdminController::class, 'storeOffer']);
             Route::post('/offers/{offer}/moderate', [AdminController::class, 'moderateOffer']);
             Route::get('/partners', [AdminController::class, 'partners']);
             Route::post('/partners', [AdminController::class, 'storePartner']);
             Route::post('/partners/{partner}/status', [AdminController::class, 'updatePartnerStatus']);
             Route::get('/members', [AdminController::class, 'members']);
+            Route::post('/members', [AdminController::class, 'storeMember']);
             Route::patch('/members/{user}/status', [AdminController::class, 'updateMemberStatus']);
+            Route::post('/members/{user}/notify', [AdminController::class, 'notifyMember']);
             Route::get('/vouchers', [AdminController::class, 'vouchersMonitoring']);
             Route::post('/vouchers/{voucher}/flag', [AdminController::class, 'flagVoucher']);
             Route::get('/roles-matrix', [AdminController::class, 'permissionsMatrix']);
+            Route::post('/internal-users', [AdminController::class, 'storeInternalUser']);
             Route::get('/audit-logs', [AdminController::class, 'auditLogs']);
             Route::get('/support-tickets', [AdminController::class, 'tickets']);
+            Route::post('/support-tickets', [AdminController::class, 'storeTicket']);
             Route::patch('/support-tickets/{ticket}', [AdminController::class, 'resolveTicket']);
             Route::get('/feedbacks', [AdminController::class, 'feedbacks']);
             Route::patch('/feedbacks/{feedback}', [AdminController::class, 'updateFeedbackStatus']);
@@ -117,6 +122,8 @@ Route::prefix('v1')->group(function () {
             Route::patch('/marketing/campaigns/{campaign}', [OperationsController::class, 'updateCampaign']);
 
             Route::get('/management/overview', [OperationsController::class, 'managementOverview']);
+            Route::get('/management/growth', [OperationsController::class, 'managementGrowth']);
+            Route::get('/management/economy', [OperationsController::class, 'managementEconomy']);
             Route::post('/management/decisions', [OperationsController::class, 'storeDecision']);
         });
     });

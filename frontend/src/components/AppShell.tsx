@@ -81,6 +81,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         location.pathname === '/help' ||
         location.pathname.startsWith('/mitra/') ||
         location.pathname.startsWith('/marketing') ||
+        (location.pathname.startsWith('/management') &&
+          Boolean(user) &&
+          (user?.role === 'management' || user?.role === 'admin')) ||
         location.pathname.startsWith('/business') ||
         (location.pathname.startsWith('/admin') && isAdminAuthorized) ||
         location.pathname.startsWith('/vouchers/') ||

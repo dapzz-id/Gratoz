@@ -232,8 +232,8 @@ export interface SupportTicket {
   status: 'open' | 'in_progress' | 'resolved';
   response_note: string | null;
   created_at: string;
-  user?: { id: number; name: string; role: string };
-  partner?: { id: number; name: string } | null;
+  user?: { id: number; name: string; role: string; avatar_url?: string | null };
+  partner?: { id: number; name: string; cover_url?: string | null } | null;
   voucher?: { id: number; voucher_code: string } | null;
 }
 

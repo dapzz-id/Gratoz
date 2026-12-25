@@ -173,7 +173,12 @@ class AdminController extends Controller
     {
         $this->ensureAdmin($request->user());
 
-        $query = Offer::with(['category:id,slug,name,accent_color', 'partner:id,name,owner_id', 'branches:id,name']);
+        $query = Offer::with([
+            'category:id,slug,name,accent_color,status',
+            'partner:id,name,slug,owner_id,category_focus,business_type,cover_url,logo_url,phone',
+            'partner.owner:id,name,email,phone',
+            'branches:id,name,city,district,address,operating_hours',
+        ]);
         if ($status = $request->query('status')) {
             if ($status !== 'all') {
                 $query->where('status', $status);
@@ -183,6 +188,90 @@ class AdminController extends Controller
         return response()->json([
             'offers' => $query->latest('id')->get(),
         ]);
+    }
+
+    public function storeOffer(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'partner_id' => ['required', 'exists:partners,id'],
+            'category_id' => ['required', 'exists:categories,id'],
+            'title' => ['required', 'string', 'max:160'],
+            'benefit_label' => ['required', 'string', 'max:120'],
+            'subcategory' => ['nullable', 'string', 'max:80'],
+            'quota_total' => ['required', 'integer', 'min:1', 'max:100000'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'status' => ['nullable', 'in:review,active,revision'],
+            'image_url' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $partner = Partner::with('branches')->findOrFail($validated['partner_id']);
+        $category = Category::findOrFail($validated['category_id']);
+
+        $slugBase = Str::slug($validated['title']) ?: 'program';
+        $slug = $slugBase;
+        $counter = 1;
+        while (Offer::where('slug', $slug)->exists()) {
+            $counter++;
+            $slug = "{$slugBase}-{$counter}";
+        }
+
+        $fallbackImg = $category->slug === 'fun' ? '/images/karaoke-fun.jpg' : '/images/ayam-geprek.jpg';
+        $quotaTotal = (int) $validated['quota_total'];
+
+        $offer = Offer::create([
+            'partner_id' => $partner->id,
+            'category_id' => $category->id,
+            'subcategory' => ! empty($validated['subcategory']) ? trim($validated['subcategory']) : $category->name,
+            'title' => trim($validated['title']),
+            'slug' => $slug,
+            'benefit_type' => 'free_product',
+            'benefit_label' => trim($validated['benefit_label']),
+            'badge_text' => 'GRATIS',
+            'requires_purchase' => false,
+            'admin_fee_amount' => 0,
+            'original_price' => 0,
+            'min_purchase_label' => 'Tanpa syarat pembelian',
+            'description' => ! empty($validated['description']) ? trim($validated['description']) : 'Program manfaat gratis yang ditambahkan dari Konsol Admin Operasional.',
+            'terms' => ['Berlaku sesuai kuota harian/periode yang tertera.', 'Tunjukkan kode voucher aktif di lokasi mitra.'],
+            'image_url' => ! empty($validated['image_url']) ? trim($validated['image_url']) : ($partner->cover_url ?: $fallbackImg),
+            'quota_total' => $quotaTotal,
+            'quota_remaining' => $quotaTotal,
+            'quota_new_customer' => (int) ceil($quotaTotal * 0.7),
+            'quota_returning_customer' => (int) floor($quotaTotal * 0.3),
+            'claimed_new_count' => 0,
+            'claimed_returning_count' => 0,
+            'target_audience' => 'all',
+            'claim_limit_per_member' => 1,
+            'claim_limit_per_partner_period' => 1,
+            'reservation_mode' => $category->slug === 'fun' ? 'auto' : 'none',
+            'starts_at' => ! empty($validated['starts_at']) ? Carbon::parse($validated['starts_at'])->startOfDay() : now(),
+            'ends_at' => ! empty($validated['ends_at']) ? Carbon::parse($validated['ends_at'])->endOfDay() : now()->addDays(30)->endOfDay(),
+            'status' => $validated['status'] ?? 'review',
+            'is_featured' => false,
+        ]);
+
+        if ($partner->branches->isNotEmpty()) {
+            $offer->branches()->sync($partner->branches->pluck('id')->all());
+        }
+
+        AuditLogger::log(
+            $request->user()->id,
+            'offer',
+            $offer->id,
+            'admin_offer_created',
+            null,
+            $offer->status,
+            'Program baru ditambahkan manual dari Konsol Admin Operasional'
+        );
+
+        return response()->json([
+            'message' => 'Program baru berhasil ditambahkan.',
+            'offer' => $offer->fresh(['category:id,slug,name,accent_color', 'partner:id,name,owner_id,category_focus', 'branches:id,name,city,district']),
+        ], 201);
     }
 
     public function moderateOffer(Request $request, Offer $offer): JsonResponse
@@ -233,7 +322,12 @@ class AdminController extends Controller
 
         return response()->json([
             'message' => 'Keputusan moderasi berhasil disimpan.',
-            'offer' => $offer->fresh(['category', 'partner', 'branches']),
+            'offer' => $offer->fresh([
+                'category:id,slug,name,accent_color,status',
+                'partner:id,slug,owner_id,business_type,cover_url,logo_url,phone',
+                'partner.owner:id,name,email,phone',
+                'branches:id,name,city,district,address,operating_hours',
+            ]),
         ]);
     }
 
@@ -370,7 +464,7 @@ class AdminController extends Controller
 
         $logs = AuditLog::with('actor:id,name,role')
             ->latest('id')
-            ->limit(60)
+            ->limit(200)
             ->get();
 
         return response()->json(['audit_logs' => $logs]);
@@ -380,11 +474,47 @@ class AdminController extends Controller
     {
         $this->ensureAdmin($request->user());
 
-        $tickets = SupportTicket::with(['user:id,name,role', 'partner:id,name', 'voucher:id,voucher_code'])
+        $tickets = SupportTicket::with([
+            'user:id,name,role,avatar_url',
+            'partner:id,name,cover_url',
+            'voucher:id,voucher_code',
+        ])
             ->latest('id')
             ->get();
 
         return response()->json(['tickets' => $tickets]);
+    }
+
+    public function storeTicket(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'partner_id' => ['nullable', 'integer', 'exists:partners,id'],
+            'category' => ['required', 'string', 'max:50'],
+            'subject' => ['required', 'string', 'max:150'],
+            'message' => ['required', 'string', 'max:1500'],
+            'status' => ['nullable', 'in:open,in_progress,resolved'],
+        ]);
+
+        $ticket = SupportTicket::create([
+            'user_id' => $validated['user_id'] ?? $request->user()->id,
+            'partner_id' => $validated['partner_id'] ?? null,
+            'category' => trim($validated['category']),
+            'subject' => trim($validated['subject']),
+            'message' => trim($validated['message']),
+            'status' => $validated['status'] ?? 'open',
+        ]);
+
+        return response()->json([
+            'message' => 'Tiket keluhan berhasil dibuat.',
+            'ticket' => $ticket->load([
+                'user:id,name,role,avatar_url',
+                'partner:id,name,cover_url',
+                'voucher:id,voucher_code',
+            ]),
+        ], 201);
     }
 
     public function resolveTicket(Request $request, SupportTicket $ticket): JsonResponse
@@ -496,6 +626,8 @@ class AdminController extends Controller
                     'email' => $u->email,
                     'phone' => $u->phone,
                     'city' => $u->city,
+                    'avatar_url' => $u->avatar_url,
+                    'is_verified' => (bool) $u->is_verified,
                     'account_status' => $u->account_status ?? 'active',
                     'risk_note' => $u->risk_note,
                     'vouchers_count' => (int) $u->vouchers_count,
@@ -504,6 +636,76 @@ class AdminController extends Controller
                     'created_at' => $u->created_at,
                 ];
             }),
+        ]);
+    }
+
+    public function storeMember(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['required', 'string', 'max:30', 'unique:users,phone'],
+            'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
+            'city' => ['required', 'string', 'max:80'],
+            'is_verified' => ['nullable', 'boolean'],
+        ]);
+
+        $member = User::create([
+            'name' => trim($validated['name']),
+            'phone' => trim($validated['phone']),
+            'email' => ! empty($validated['email']) ? trim($validated['email']) : null,
+            'city' => trim($validated['city']),
+            'role' => 'member',
+            'password' => \Illuminate\Support\Facades\Hash::make(Str::random(20)),
+            'is_verified' => $request->boolean('is_verified', true),
+            'account_status' => 'active',
+            'privacy_consent_at' => now(),
+        ]);
+
+        $member->forceFill([
+            'member_number' => 'GRZ-M-' . str_pad((string) $member->id, 5, '0', STR_PAD_LEFT),
+        ])->saveQuietly();
+
+        AuditLogger::log(
+            $request->user()->id,
+            'user',
+            $member->id,
+            'admin_member_created',
+            null,
+            'active',
+            'Akun member ditambahkan manual oleh Admin Operasional'
+        );
+
+        return response()->json([
+            'message' => 'Akun member baru berhasil ditambahkan.',
+            'member' => $member,
+        ], 201);
+    }
+
+    public function notifyMember(Request $request, User $user): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        if ($user->role !== 'member') {
+            abort(422, 'Hanya akun member yang dapat menerima notifikasi melalui modul ini.');
+        }
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:120'],
+            'body' => ['required', 'string', 'max:500'],
+        ]);
+
+        AppNotification::create([
+            'user_id' => $user->id,
+            'type' => 'system',
+            'title' => trim($validated['title']),
+            'body' => trim($validated['body']),
+            'data' => ['source' => 'admin_operasional'],
+        ]);
+
+        return response()->json([
+            'message' => "Notifikasi berhasil dikirim ke {$user->name}.",
         ]);
     }
 
@@ -558,7 +760,13 @@ class AdminController extends Controller
     {
         $this->ensureAdmin($request->user());
 
-        $query = Voucher::with(['offer:id,title,benefit_label', 'partner:id,name', 'branch:id,name', 'user:id,name,member_number']);
+        $query = Voucher::with([
+            'offer:id,title,benefit_label,image_url,category_id',
+            'offer.category:id,slug,name',
+            'partner:id,name',
+            'branch:id,name',
+            'user:id,name,member_number',
+        ]);
 
         if ($filter = $request->query('filter')) {
             if ($filter === 'flagged') {
@@ -569,7 +777,7 @@ class AdminController extends Controller
         }
 
         return response()->json([
-            'vouchers' => $query->latest('id')->limit(60)->get(),
+            'vouchers' => $query->latest('id')->limit(200)->get(),
         ]);
     }
 
@@ -607,46 +815,122 @@ class AdminController extends Controller
     {
         $this->ensureAdmin($request->user());
 
+        $roleCounts = User::selectRaw('role, count(*) as total')
+            ->groupBy('role')
+            ->pluck('total', 'role');
+
+        $internalRoles = ['admin', 'marketing', 'management'];
+        $internalUsers = User::whereIn('role', $internalRoles)
+            ->orderByRaw("CASE role WHEN 'admin' THEN 1 WHEN 'management' THEN 2 WHEN 'marketing' THEN 3 ELSE 4 END")
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'phone', 'role', 'city', 'avatar_url', 'account_status', 'is_verified', 'created_at']);
+
+        $pendingInternalCount = $internalUsers->filter(
+            fn (User $u) => ! $u->is_verified || ($u->account_status ?? 'active') === 'restricted'
+        )->count();
+        $suspendedInternalCount = $internalUsers->filter(
+            fn (User $u) => ($u->account_status ?? 'active') === 'suspended'
+        )->count();
+
+        $matrix = [
+            [
+                'role' => 'admin',
+                'label' => 'Admin Operasional',
+                'scope' => 'Tata Kelola Terpusat Sistem',
+                'users_count' => (int) ($roleCounts['admin'] ?? 0),
+                'capabilities' => ['Aktivasi kategori terpusat (FOOD/FUN/dll)', 'Moderasi penawaran, mitra & akun member', 'Monitoring voucher, pengaduan & Audit Log'],
+            ],
+            [
+                'role' => 'management',
+                'label' => 'Executive Management',
+                'scope' => 'Eksekutif & Strategi (Read-Only Data)',
+                'users_count' => (int) ($roleCounts['management'] ?? 0),
+                'capabilities' => ['KPI eksekutif & performa FOOD vs FUN', 'Pertumbuhan kota & dampak program', 'Catat keputusan strategis & ekspansi'],
+            ],
+            [
+                'role' => 'marketing',
+                'label' => 'Marketing & Partnership',
+                'scope' => 'Akuisisi Mitra & Kampanye',
+                'users_count' => (int) ($roleCounts['marketing'] ?? 0),
+                'capabilities' => ['Pipeline prospek mitra FOOD & FUN', 'Relasi mitra aktif & keseimbangan kota', 'Kelola kampanye promosi lintas kategori'],
+            ],
+            [
+                'role' => 'partner_owner',
+                'label' => 'Pemilik Mitra',
+                'scope' => 'Bisnis & Cabang Miliknya',
+                'users_count' => (int) ($roleCounts['partner_owner'] ?? 0),
+                'capabilities' => ['Buat penawaran & simpan draft', 'Kelola kuota, cabang & petugas kasir', 'Verifikasi QR & analitik klaim mitra'],
+            ],
+            [
+                'role' => 'partner_staff',
+                'label' => 'Petugas / Kasir Gerai',
+                'scope' => 'Cabang Tempat Bertugas',
+                'users_count' => (int) ($roleCounts['partner_staff'] ?? 0),
+                'capabilities' => ['Scan QR & konfirmasi tebus voucher', 'Approve/Reject/No-Show reservasi FUN', 'Catat bukti serah terima & upsell sukarela'],
+            ],
+            [
+                'role' => 'member',
+                'label' => 'End User / Member',
+                'scope' => 'Konsumsi Manfaat & Voucher',
+                'users_count' => (int) ($roleCounts['member'] ?? 0),
+                'capabilities' => ['Jelajah penawaran FOOD & FUN', 'Klaim voucher GRATIS & QR dinamis', 'Ulasan, Favorit & Tiket Bantuan'],
+            ],
+        ];
+
+        $totalPermissions = collect($matrix)->sum(fn (array $r) => count($r['capabilities']));
+
         return response()->json([
-            'matrix' => [
-                [
-                    'role' => 'member',
-                    'label' => 'End User / Member',
-                    'scope' => 'Konsumsi Manfaat & Voucher',
-                    'capabilities' => ['Jelajah penawaran FOOD & FUN', 'Klaim voucher GRATIS & QR dinamis', 'Ulasan, Favorit & Tiket Bantuan'],
-                ],
-                [
-                    'role' => 'partner_owner',
-                    'label' => 'Pemilik Mitra (GRATOZ Business)',
-                    'scope' => 'Bisnis & Cabang Miliknya',
-                    'capabilities' => ['Buat penawaran & simpan draft', 'Kelola kuota, cabang & petugas kasir', 'Verifikasi QR & analitik klaim mitra'],
-                ],
-                [
-                    'role' => 'partner_staff',
-                    'label' => 'Petugas / Kasir Gerai',
-                    'scope' => 'Cabang Tempat Bertugas',
-                    'capabilities' => ['Scan QR & konfirmasi tebus voucher', 'Approve/Reject/No-Show reservasi FUN', 'Catat bukti serah terima & upsell sukarela'],
-                ],
-                [
-                    'role' => 'marketing',
-                    'label' => 'GRATOZ Operations (Marketing)',
-                    'scope' => 'Akuisisi Mitra & Kampanye',
-                    'capabilities' => ['Pipeline prospek mitra FOOD & FUN', 'Relasi mitra aktif & keseimbangan kota', 'Kelola kampanye promosi lintas kategori'],
-                ],
-                [
-                    'role' => 'management',
-                    'label' => 'GRATOZ Management',
-                    'scope' => 'Eksekutif & Strategi (Read-Only Data)',
-                    'capabilities' => ['KPI eksekutif & performa FOOD vs FUN', 'Pertumbuhan kota & dampak program', 'Catat keputusan strategis & ekspansi'],
-                ],
-                [
-                    'role' => 'admin',
-                    'label' => 'Admin Operasional GRATOZ',
-                    'scope' => 'Tata Kelola Terpusat Sistem',
-                    'capabilities' => ['Aktivasi kategori terpusat (FOOD/FUN/dll)', 'Moderasi penawaran, mitra & akun member', 'Monitoring voucher, pengaduan & Audit Log'],
-                ],
+            'matrix' => $matrix,
+            'internal_users' => $internalUsers,
+            'summary' => [
+                'internal_users_count' => $internalUsers->count(),
+                'roles_count' => count($matrix),
+                'permissions_count' => $totalPermissions,
+                'pending_activation_count' => $pendingInternalCount,
+                'disabled_count' => $suspendedInternalCount,
             ],
         ]);
+    }
+
+    public function storeInternalUser(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:30', 'unique:users,phone'],
+            'password' => ['required', 'string', 'min:6'],
+            'role' => ['required', 'in:admin,marketing,management'],
+            'city' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $newUser = User::create([
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
+            'password' => \Illuminate\Support\Facades\Hash::make($validated['password']),
+            'role' => $validated['role'],
+            'city' => ! empty($validated['city']) ? trim($validated['city']) : 'Bekasi',
+            'is_verified' => true,
+            'account_status' => 'active',
+            'privacy_consent_at' => now(),
+        ]);
+
+        AuditLogger::log(
+            $request->user()->id,
+            'user',
+            $newUser->id,
+            'admin_internal_user_created',
+            null,
+            $newUser->role,
+            "Menambahkan pengguna internal {$newUser->name} ({$newUser->role})"
+        );
+
+        return response()->json([
+            'message' => 'Pengguna internal berhasil ditambahkan.',
+            'user' => $newUser->only(['id', 'name', 'email', 'phone', 'role', 'city', 'account_status', 'is_verified', 'created_at']),
+        ], 201);
     }
 
     public function feedbacks(Request $request): JsonResponse
