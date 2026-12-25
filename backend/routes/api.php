@@ -62,6 +62,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/dashboard', [BusinessController::class, 'dashboard']);
             Route::patch('/partner', [BusinessController::class, 'updatePartnerProfile']);
             Route::post('/partner/photo', [BusinessController::class, 'uploadPartnerPhoto']);
+            Route::patch('/partner/qr-settings', [BusinessController::class, 'updatePartnerQrSettings']);
+            Route::post('/partner/qr-logo', [BusinessController::class, 'uploadPartnerQrLogo']);
             Route::get('/offers', [BusinessController::class, 'offers']);
             Route::post('/offers', [BusinessController::class, 'storeOffer']);
             Route::post('/offers/photo', [BusinessController::class, 'uploadOfferPhoto']);

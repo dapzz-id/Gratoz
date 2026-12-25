@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../api/client';
+import { GratozLogo } from './GratozLogo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type {
@@ -451,19 +452,29 @@ export function StaffMitraPortal({
               }`}
             >
               <div
-                className="p-4 pt-5 text-white space-y-2 shrink-0"
+                className="p-4 pt-4 text-white space-y-3 shrink-0"
                 style={{ background: 'linear-gradient(135deg, #0D9460 0%, #044B2F 100%)' }}
               >
-                <div className="flex items-start justify-between">
-                  <div className="w-12 h-12 rounded-full bg-white/20 ring-2 ring-[#FFD23F] flex items-center justify-center font-extrabold text-lg">
-                    {user.name.charAt(0).toUpperCase()}
-                  </div>
-                  <button type="button" onClick={() => setDrawerOpen(false)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center cursor-pointer">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/15">
+                  <GratozLogo dark mini />
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    aria-label="Tutup menu"
+                    className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer shrink-0"
+                  >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <p className="font-extrabold text-sm truncate">{user.name}</p>
-                <p className="text-[11px] text-emerald-100 truncate">{branchDisplay}</p>
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full bg-white/20 ring-2 ring-[#FFD23F] flex items-center justify-center font-extrabold text-lg shrink-0">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-extrabold text-sm truncate">{user.name}</p>
+                    <p className="text-[11px] text-emerald-100 truncate">{branchDisplay}</p>
+                  </div>
+                </div>
               </div>
               <nav className="flex-1 p-3 space-y-1 text-xs font-bold">
                 {[

@@ -35,6 +35,7 @@ import {
   FunTicketsGlyph,
 } from '../components/CategoryIcon';
 import { ComingSoonModal } from '../components/ComingSoonModal';
+import { GratozLogo } from '../components/GratozLogo';
 import { OfferCard } from '../components/OfferCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -1100,36 +1101,39 @@ export function HomePage() {
                 >
                   {/* Profile header */}
                   <div
-                    className="p-4 pt-5 text-white space-y-3 shrink-0"
+                    className="p-4 pt-4 text-white space-y-3 shrink-0"
                     style={{ background: 'linear-gradient(135deg, #0D9460 0%, #066B44 55%, #044B2F 100%)' }}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="w-12 h-12 rounded-full bg-white/20 ring-2 ring-[#FFD23F] flex items-center justify-center font-extrabold text-lg overflow-hidden shrink-0">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/15">
+                      <GratozLogo dark mini />
+                      <button
+                        type="button"
+                        onClick={() => setMemberDrawerOpen(false)}
+                        aria-label="Tutup sidebar"
+                        className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-full bg-white/20 ring-2 ring-[#FFD23F] flex items-center justify-center font-extrabold text-lg overflow-hidden shrink-0">
                         {user.avatar_url ? (
                           <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
                         ) : (
                           user.name.charAt(0).toUpperCase()
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setMemberDrawerOpen(false)}
-                        aria-label="Tutup sidebar"
-                        className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className="font-extrabold text-sm leading-tight truncate">{user.name}</p>
-                        <span className="px-2 py-0.5 rounded-full bg-[#FFD23F] text-[#044B2F] text-[9px] font-extrabold">
-                          {roleBadgeLabel}
-                        </span>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="font-extrabold text-sm leading-tight truncate">{user.name}</p>
+                          <span className="px-2 py-0.5 rounded-full bg-[#FFD23F] text-[#044B2F] text-[9px] font-extrabold">
+                            {roleBadgeLabel}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-emerald-100 truncate">
+                          {user.member_number || user.email || user.phone}
+                        </p>
                       </div>
-                      <p className="text-[11px] text-emerald-100 truncate">
-                        {user.member_number || user.email || user.phone}
-                      </p>
                     </div>
                   </div>
 

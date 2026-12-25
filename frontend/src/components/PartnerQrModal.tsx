@@ -6,12 +6,14 @@ import {
   Download,
   ExternalLink,
   ImagePlus,
+  Lock,
   QrCode,
   RotateCcw,
   X,
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Link } from 'react-router-dom';
+import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { PartnerBranch, PartnerSummary } from '../types/gratoz';
@@ -26,6 +28,8 @@ interface PartnerQrModalProps {
   partner: PartnerSummary;
   primaryBranch?: PartnerBranch | null;
   hidePublicLink?: boolean;
+  canCustomize?: boolean;
+  onUpdated?: () => void;
 }
 
 const GRATOZ_G_TEAL_PATH =
@@ -154,33 +158,41 @@ export function PartnerQrModal({
   partner,
   primaryBranch,
   hidePublicLink = false,
+  canCustomize,
+  onUpdated,
 }: PartnerQrModalProps) {
-  const { isMobileView, mobilePreviewMode } = useAuth();
+  const { user, isMobileView, mobilePreviewMode } = useAuth();
   const { showToast } = useToast();
   const qrWrapRef = useRef<HTMLDivElement>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
 
   const partnerLogoSrc = partner.logo_url || partner.cover_url || null;
-  const storageKey = `gratoz_qr_logo_${partner.slug}`;
+  const isPartnerOwner = Boolean(
+    user &&
+      user.role === 'partner_owner' &&
+      partner.owner_id != null &&
+      Number(user.id) === Number(partner.owner_id)
+  );
+  const allowCustomize = Boolean(isPartnerOwner && (canCustomize ?? true));
 
-  const [logoMode, setLogoMode] = useState<CenterLogoMode>(partnerLogoSrc ? 'partner' : 'gratoz');
-  const [badgeShape, setBadgeShape] = useState<CenterBadgeShape>('circle');
-  const [customLogoDataUrl, setCustomLogoDataUrl] = useState<string | null>(null);
+  const defaultMode: CenterLogoMode = partnerLogoSrc ? 'partner' : 'gratoz';
+  const [logoMode, setLogoMode] = useState<CenterLogoMode>(
+    (partner.qr_logo_mode as CenterLogoMode) || defaultMode
+  );
+  const [badgeShape, setBadgeShape] = useState<CenterBadgeShape>(
+    (partner.qr_logo_shape as CenterBadgeShape) || 'circle'
+  );
+  const [customLogoUrl, setCustomLogoUrl] = useState<string | null>(
+    partner.qr_logo_url || null
+  );
+  const [savingSettings, setSavingSettings] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved && saved.startsWith('data:image/')) {
-        setCustomLogoDataUrl(saved);
-      } else {
-        setCustomLogoDataUrl(null);
-      }
-    } catch {
-      setCustomLogoDataUrl(null);
-    }
-    setLogoMode(partnerLogoSrc ? 'partner' : 'gratoz');
-  }, [storageKey, partnerLogoSrc]);
+    setLogoMode((partner.qr_logo_mode as CenterLogoMode) || (partnerLogoSrc ? 'partner' : 'gratoz'));
+    setBadgeShape((partner.qr_logo_shape as CenterBadgeShape) || 'circle');
+    setCustomLogoUrl(partner.qr_logo_url || null);
+  }, [partner.id, partner.qr_logo_mode, partner.qr_logo_shape, partner.qr_logo_url, partnerLogoSrc]);
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -191,49 +203,100 @@ export function PartnerQrModal({
     : 'Mitra GRATOZ';
 
   const effectiveCenterMode: CenterLogoMode =
-    logoMode === 'custom' && !customLogoDataUrl
+    logoMode === 'custom' && !customLogoUrl
       ? 'gratoz'
       : logoMode === 'partner' && !partnerLogoSrc
       ? 'gratoz'
       : logoMode;
 
-  const handleUploadCustomLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const persistQrSettings = async (
+    nextMode: CenterLogoMode,
+    nextShape: CenterBadgeShape,
+    clearCustomLogo = false
+  ) => {
+    if (!allowCustomize) return;
+    const prevMode = logoMode;
+    const prevShape = badgeShape;
+    const prevCustom = customLogoUrl;
+
+    setLogoMode(nextMode);
+    setBadgeShape(nextShape);
+    if (clearCustomLogo) setCustomLogoUrl(null);
+    setSavingSettings(true);
+
+    try {
+      const res = await apiRequest<{ message: string; partner: PartnerSummary }>(
+        '/business/partner/qr-settings',
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            partner_id: partner.id,
+            qr_logo_mode: nextMode,
+            qr_logo_shape: nextShape,
+            clear_custom_logo: clearCustomLogo,
+          }),
+        }
+      );
+      if (res.partner) {
+        setLogoMode((res.partner.qr_logo_mode as CenterLogoMode) || defaultMode);
+        setBadgeShape((res.partner.qr_logo_shape as CenterBadgeShape) || 'circle');
+        setCustomLogoUrl(res.partner.qr_logo_url || null);
+      }
+      onUpdated?.();
+      if (clearCustomLogo) {
+        showToast('Logo tengah dikembalikan ke default.', 'info');
+      }
+    } catch (err) {
+      setLogoMode(prevMode);
+      setBadgeShape(prevShape);
+      setCustomLogoUrl(prevCustom);
+      showToast(
+        err instanceof Error ? err.message : 'Gagal menyimpan pengaturan QR.',
+        'error'
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleUploadCustomLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    if (!file || !allowCustomize) return;
     if (file.size > 3 * 1024 * 1024) {
       showToast('Ukuran logo maksimal 3 MB.', 'error');
-      e.target.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result || '');
-      if (!result.startsWith('data:image/')) {
-        showToast('File logo tidak valid. Gunakan PNG, JPG, atau WebP.', 'error');
-        return;
-      }
-      setCustomLogoDataUrl(result);
+
+    setSavingSettings(true);
+    try {
+      const fd = new FormData();
+      fd.append('partner_id', String(partner.id));
+      fd.append('photo', file);
+      const res = await apiRequest<{ message: string; qr_logo_url: string }>(
+        '/business/partner/qr-logo',
+        {
+          method: 'POST',
+          body: fd,
+        }
+      );
+      setCustomLogoUrl(res.qr_logo_url);
       setLogoMode('custom');
-      try {
-        localStorage.setItem(storageKey, result);
-      } catch {
-        // ignore quota errors
-      }
-      showToast('Logo tengah QR berhasil diubah!', 'success');
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+      onUpdated?.();
+      showToast('Logo tengah QR berhasil diubah & berlaku untuk semua pengunjung!', 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal mengunggah logo custom QR.',
+        'error'
+      );
+    } finally {
+      setSavingSettings(false);
+    }
   };
 
   const handleResetCustomLogo = () => {
-    setCustomLogoDataUrl(null);
-    setLogoMode(partnerLogoSrc ? 'partner' : 'gratoz');
-    try {
-      localStorage.removeItem(storageKey);
-    } catch {
-      // ignore
-    }
-    showToast('Logo tengah dikembalikan ke default.', 'info');
+    if (!allowCustomize) return;
+    persistQrSettings(partnerLogoSrc ? 'partner' : 'gratoz', badgeShape, true);
   };
 
   const handleCopyLink = async () => {
@@ -390,7 +453,7 @@ export function PartnerQrModal({
           ctx.fillRect(cx - badgeInner / 2, cy - badgeInner / 2, badgeInner, badgeInner);
           drawGratozMark(ctx, cx - 34, cy - 34, 68);
         } else {
-          const targetSrc = effectiveCenterMode === 'custom' ? customLogoDataUrl : partnerLogoSrc;
+          const targetSrc = effectiveCenterMode === 'custom' ? customLogoUrl : partnerLogoSrc;
           const loadedImg = targetSrc ? await loadImageAsSafeDataUrl(targetSrc) : null;
           if (loadedImg) {
             ctx.fillStyle = '#FFFFFF';
@@ -540,7 +603,7 @@ export function PartnerQrModal({
                         <img
                           src={
                             (effectiveCenterMode === 'custom'
-                              ? customLogoDataUrl
+                              ? customLogoUrl
                               : partnerLogoSrc) || ''
                           }
                           alt="Logo tengah QR"
@@ -563,102 +626,122 @@ export function PartnerQrModal({
             </div>
           </div>
 
-          {/* Custom Center Logo Controls */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold text-slate-800">
-                Logo Tengah QR (Custom)
-              </span>
-              <div className="inline-flex rounded-full bg-white border border-slate-200 p-0.5 text-[9.5px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => setBadgeShape('circle')}
-                  className={`px-2 py-0.5 rounded-full cursor-pointer transition ${
-                    badgeShape === 'circle'
-                      ? 'bg-[#0B7A4B] text-white'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  Bulat
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBadgeShape('rounded')}
-                  className={`px-2 py-0.5 rounded-full cursor-pointer transition ${
-                    badgeShape === 'rounded'
-                      ? 'bg-[#0B7A4B] text-white'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  Kotak
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-1.5">
-              {(
-                [
-                  { key: 'partner', label: 'Mitra', disabled: !partnerLogoSrc },
-                  { key: 'gratoz', label: 'GRATOZ', disabled: false },
-                  { key: 'custom', label: 'Custom', disabled: false },
-                  { key: 'none', label: 'Polos', disabled: false },
-                ] as const
-              ).map((opt) => {
-                const active = logoMode === opt.key;
-                return (
+          {/* Custom Center Logo Controls — Owner Only */}
+          {allowCustomize ? (
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-extrabold text-slate-800 block">
+                    Logo Tengah QR (Pemilik Mitra)
+                  </span>
+                  <span className="text-[9.5px] text-slate-500">
+                    {savingSettings ? 'Menyimpan perubahan...' : 'Perubahan tampil ke semua pengunjung.'}
+                  </span>
+                </div>
+                <div className="inline-flex rounded-full bg-white border border-slate-200 p-0.5 text-[9.5px] font-bold shrink-0">
                   <button
-                    key={opt.key}
                     type="button"
-                    disabled={opt.disabled}
-                    onClick={() => {
-                      if (opt.key === 'custom' && !customLogoDataUrl) {
-                        customInputRef.current?.click();
-                        return;
-                      }
-                      setLogoMode(opt.key);
-                    }}
-                    className={`py-1.5 px-1 rounded-xl text-[10px] font-extrabold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                      active
-                        ? 'bg-[#0B7A4B] text-white border-[#0B7A4B] shadow-2xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                    disabled={savingSettings}
+                    onClick={() => persistQrSettings(logoMode, 'circle')}
+                    className={`px-2 py-0.5 rounded-full cursor-pointer transition disabled:opacity-50 ${
+                      badgeShape === 'circle'
+                        ? 'bg-[#0B7A4B] text-white'
+                        : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
-                    {opt.label}
+                    Bulat
                   </button>
-                );
-              })}
-            </div>
+                  <button
+                    type="button"
+                    disabled={savingSettings}
+                    onClick={() => persistQrSettings(logoMode, 'rounded')}
+                    className={`px-2 py-0.5 rounded-full cursor-pointer transition disabled:opacity-50 ${
+                      badgeShape === 'rounded'
+                        ? 'bg-[#0B7A4B] text-white'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Kotak
+                  </button>
+                </div>
+              </div>
 
-            <input
-              ref={customInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/svg+xml"
-              onChange={handleUploadCustomLogo}
-              className="hidden"
-            />
+              <div className="grid grid-cols-4 gap-1.5">
+                {(
+                  [
+                    { key: 'partner', label: 'Mitra', disabled: !partnerLogoSrc },
+                    { key: 'gratoz', label: 'GRATOZ', disabled: false },
+                    { key: 'custom', label: 'Custom', disabled: false },
+                    { key: 'none', label: 'Polos', disabled: false },
+                  ] as const
+                ).map((opt) => {
+                  const active = logoMode === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      disabled={opt.disabled || savingSettings}
+                      onClick={() => {
+                        if (opt.key === 'custom' && !customLogoUrl) {
+                          customInputRef.current?.click();
+                          return;
+                        }
+                        persistQrSettings(opt.key, badgeShape);
+                      }}
+                      className={`py-1.5 px-1 rounded-xl text-[10px] font-extrabold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        active
+                          ? 'bg-[#0B7A4B] text-white border-[#0B7A4B] shadow-2xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => customInputRef.current?.click()}
-                className="gratoz-press flex-1 py-1.5 px-3 rounded-full bg-white hover:bg-emerald-50 border border-emerald-200 text-[#044B2F] text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <ImagePlus className="w-3.5 h-3.5" />
-                {customLogoDataUrl ? 'Ganti Logo Custom' : 'Upload Logo Sendiri'}
-              </button>
-              {customLogoDataUrl && (
+              <input
+                ref={customInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleUploadCustomLogo}
+                className="hidden"
+              />
+
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleResetCustomLogo}
-                  title="Reset ke logo default"
-                  className="gratoz-press py-1.5 px-2.5 rounded-full bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-600 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                  disabled={savingSettings}
+                  onClick={() => customInputRef.current?.click()}
+                  className="gratoz-press flex-1 py-1.5 px-3 rounded-full bg-white hover:bg-emerald-50 border border-emerald-200 text-[#044B2F] text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  Reset
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  {customLogoUrl ? 'Ganti Logo Custom' : 'Upload Logo Sendiri'}
                 </button>
-              )}
+                {customLogoUrl && (
+                  <button
+                    type="button"
+                    disabled={savingSettings}
+                    onClick={handleResetCustomLogo}
+                    title="Reset ke logo default"
+                    className="gratoz-press py-1.5 px-2.5 rounded-full bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-600 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 px-3 py-2 flex items-center gap-2 text-[10.5px] text-slate-600">
+              <div className="w-6 h-6 rounded-full bg-emerald-100 text-[#0B7A4B] flex items-center justify-center shrink-0">
+                <Lock className="w-3 h-3" />
+              </div>
+              <p className="leading-snug">
+                QR resmi <strong className="text-slate-800">{partner.name}</strong>. Hanya pemilik mitra yang dapat mengubah tampilan logo QR.
+              </p>
+            </div>
+          )}
 
           {/* Primary Actions */}
           <div className="grid grid-cols-2 gap-2">

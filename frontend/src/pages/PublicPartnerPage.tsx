@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -52,6 +52,12 @@ export function PublicPartnerPage() {
   const [catFilter, setCatFilter] = useState<string>('Semua');
   const [search, setSearch] = useState('');
   const [qrOpen, setQrOpen] = useState(false);
+
+  const loadPartner = useCallback(() => {
+    apiRequest<{ partner: PartnerSummary }>(`/partners/${slug}`)
+      .then((res) => setPartner(res.partner))
+      .catch(() => setPartner(null));
+  }, [slug]);
 
   useEffect(() => {
     let active = true;
@@ -672,6 +678,7 @@ export function PublicPartnerPage() {
         partner={partner}
         primaryBranch={primaryBranch}
         hidePublicLink
+        onUpdated={loadPartner}
       />
     </div>
   );

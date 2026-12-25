@@ -1333,11 +1333,22 @@ export function BusinessPortalPage() {
               }`}
             >
               <div
-                className="p-4 pt-5 text-white space-y-2.5 shrink-0"
+                className="p-4 pt-4 text-white space-y-3 shrink-0"
                 style={{ background: 'linear-gradient(135deg, #0D9460 0%, #066B44 55%, #044B2F 100%)' }}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="w-12 h-12 rounded-full bg-white ring-2 ring-[#FFD23F] overflow-hidden shrink-0">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/15">
+                  <GratozLogo dark mini />
+                  <button
+                    type="button"
+                    onClick={() => setBizDrawerOpen(false)}
+                    aria-label="Tutup drawer"
+                    className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full bg-white ring-2 ring-[#FFD23F] overflow-hidden shrink-0">
                     <img
                       src={
                         activePartner?.logo_url ||
@@ -1349,22 +1360,14 @@ export function BusinessPortalPage() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setBizDrawerOpen(false)}
-                    aria-label="Tutup drawer"
-                    className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                <div className="space-y-0.5">
-                  <p className="font-extrabold text-sm truncate">
-                    {activePartner?.name || 'GRATOZ Business'}
-                  </p>
-                  <p className="text-[11px] text-emerald-100 truncate">
-                    {dashboard?.permissions.is_staff ? 'Kasir / Petugas Cabang' : 'Pemilik Mitra'}
-                  </p>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-extrabold text-sm truncate">
+                      {activePartner?.name || 'GRATOZ Business'}
+                    </p>
+                    <p className="text-[11px] text-emerald-100 truncate">
+                      {dashboard?.permissions.is_staff ? 'Kasir / Petugas Cabang' : 'Pemilik Mitra'}
+                    </p>
+                  </div>
                 </div>
               </div>
 

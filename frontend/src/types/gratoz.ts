@@ -19,6 +19,9 @@ export interface PartnerSummary {
   review_count: number;
   logo_url?: string | null;
   cover_url?: string;
+  qr_logo_mode?: 'partner' | 'gratoz' | 'custom' | 'none' | null;
+  qr_logo_shape?: 'circle' | 'rounded' | null;
+  qr_logo_url?: string | null;
   status?: string;
   created_at?: string;
   updated_at?: string;

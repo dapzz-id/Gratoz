@@ -885,6 +885,101 @@ class BusinessController extends Controller
         ]);
     }
 
+    public function updatePartnerQrSettings(Request $request): JsonResponse
+    {
+        if ($request->user()->role !== 'partner_owner') {
+            abort(403, 'Hanya pemilik mitra yang dapat mengubah tampilan logo QR.');
+        }
+
+        $validated = $request->validate([
+            'partner_id' => ['required', 'integer', 'exists:partners,id'],
+            'qr_logo_mode' => ['required', 'in:partner,gratoz,custom,none'],
+            'qr_logo_shape' => ['required', 'in:circle,rounded'],
+            'clear_custom_logo' => ['nullable', 'boolean'],
+        ]);
+
+        $partner = Partner::where('id', (int) $validated['partner_id'])
+            ->where('owner_id', $request->user()->id)
+            ->first();
+
+        if (! $partner) {
+            abort(403, 'Hanya pemilik resmi mitra ini yang dapat mengubah tampilan logo QR.');
+        }
+
+        $updates = [
+            'qr_logo_mode' => $validated['qr_logo_mode'],
+            'qr_logo_shape' => $validated['qr_logo_shape'],
+        ];
+
+        if ($request->boolean('clear_custom_logo')) {
+            if ($partner->qr_logo_url && str_contains($partner->qr_logo_url, '/uploads/qr-logos/')) {
+                $dir = public_path('uploads/qr-logos');
+                $oldName = basename(parse_url($partner->qr_logo_url, PHP_URL_PATH) ?: '');
+                if ($oldName && File::exists($dir . DIRECTORY_SEPARATOR . $oldName)) {
+                    File::delete($dir . DIRECTORY_SEPARATOR . $oldName);
+                }
+            }
+            $updates['qr_logo_url'] = null;
+            if ($updates['qr_logo_mode'] === 'custom') {
+                $updates['qr_logo_mode'] = ($partner->logo_url || $partner->cover_url) ? 'partner' : 'gratoz';
+            }
+        }
+
+        $partner->update($updates);
+
+        return response()->json([
+            'message' => 'Pengaturan tampilan QR mitra berhasil disimpan.',
+            'partner' => $partner->fresh('branches'),
+        ]);
+    }
+
+    public function uploadPartnerQrLogo(Request $request): JsonResponse
+    {
+        if ($request->user()->role !== 'partner_owner') {
+            abort(403, 'Hanya pemilik mitra yang dapat mengunggah logo QR.');
+        }
+
+        $validated = $request->validate([
+            'partner_id' => ['required', 'integer', 'exists:partners,id'],
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+        ]);
+
+        $partner = Partner::where('id', (int) $validated['partner_id'])
+            ->where('owner_id', $request->user()->id)
+            ->first();
+
+        if (! $partner) {
+            abort(403, 'Hanya pemilik resmi mitra ini yang dapat mengunggah logo QR.');
+        }
+
+        $file = $request->file('photo');
+        $dir = public_path('uploads/qr-logos');
+        File::ensureDirectoryExists($dir);
+
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $filename = 'qr-logo-' . $partner->id . '-' . time() . '-' . Str::lower(Str::random(6)) . '.' . $ext;
+        $file->move($dir, $filename);
+
+        if ($partner->qr_logo_url && str_contains($partner->qr_logo_url, '/uploads/qr-logos/')) {
+            $oldName = basename(parse_url($partner->qr_logo_url, PHP_URL_PATH) ?: '');
+            if ($oldName && File::exists($dir . DIRECTORY_SEPARATOR . $oldName)) {
+                File::delete($dir . DIRECTORY_SEPARATOR . $oldName);
+            }
+        }
+
+        $publicUrl = $request->getSchemeAndHttpHost() . '/uploads/qr-logos/' . $filename;
+        $partner->update([
+            'qr_logo_url' => $publicUrl,
+            'qr_logo_mode' => 'custom',
+        ]);
+
+        return response()->json([
+            'message' => 'Logo tengah QR berhasil diperbarui.',
+            'qr_logo_url' => $publicUrl,
+            'partner' => $partner->fresh('branches'),
+        ], 201);
+    }
+
     public function menuItems(Request $request): JsonResponse
     {
         [, $scopedPartnerIds] = $this->resolveScopedFilters($request);

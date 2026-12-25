@@ -781,6 +781,8 @@ export function PartnerProfileSection({
         onClose={() => setShowQrModal(false)}
         partner={partner}
         primaryBranch={primaryBranch}
+        canCustomize={canEdit}
+        onUpdated={onSaved}
       />
     </div>
   );

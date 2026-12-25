@@ -634,20 +634,24 @@ export function MarketingPortalPage() {
               className="gratoz-pop w-[270px] max-w-[82%] h-full bg-white shadow-2xl flex flex-col"
             >
               <div
-                className="p-4 text-white flex items-center justify-between"
+                className="p-4 text-white space-y-2.5 shrink-0"
                 style={{ background: 'linear-gradient(135deg, #045A38 0%, #0B7A4B 100%)' }}
               >
-                <div>
+                <div className="flex items-center justify-between gap-2">
+                  <GratozLogo dark mini />
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    aria-label="Tutup menu"
+                    className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="pt-2 border-t border-white/15">
                   <p className="text-xs font-extrabold">Marketing &amp; Partnership</p>
                   <p className="text-[10.5px] text-emerald-100 truncate">{user?.name}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
               </div>
               <nav className="p-3 space-y-1 flex-1 text-xs font-bold">
                 {navDrawerItems.map((item) => {
