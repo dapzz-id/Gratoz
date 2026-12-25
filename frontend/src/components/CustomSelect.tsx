@@ -40,7 +40,36 @@ export function CityDropdown({ compact = false }: { compact?: boolean }) {
   const [showCityList, setShowCityList] = useState(false);
   const [backendCities, setBackendCities] = useState<BackendCityItem[]>([]);
   const [loadingCities, setLoadingCities] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open || !containerRef.current) return;
+    const computePosition = () => {
+      const trigger = containerRef.current;
+      if (!trigger) return;
+      const frame = trigger.closest('#gratoz-mobile-frame') || document.documentElement;
+      const frameRect = frame.getBoundingClientRect();
+      const triggerRect = trigger.getBoundingClientRect();
+      const pad = 12;
+      const maxWidth = Math.max(220, Math.min(compact ? 258 : 288, frameRect.width - pad * 2));
+      const idealLeftViewport = compact
+        ? triggerRect.right - maxWidth
+        : triggerRect.left;
+      const clampedLeftViewport = Math.min(
+        Math.max(idealLeftViewport, frameRect.left + pad),
+        frameRect.right - pad - maxWidth
+      );
+      setMenuStyle({
+        width: `${maxWidth}px`,
+        left: `${clampedLeftViewport - triggerRect.left}px`,
+        right: 'auto',
+      });
+    };
+    computePosition();
+    window.addEventListener('resize', computePosition);
+    return () => window.removeEventListener('resize', computePosition);
+  }, [open, compact]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -150,9 +179,8 @@ export function CityDropdown({ compact = false }: { compact?: boolean }) {
         <div
           role="listbox"
           aria-label="Daftar lokasi GRATOZ"
-          className={`gratoz-dropdown-left absolute mt-2 ${
-            compact ? '-left-12 w-[252px]' : 'left-0 w-72'
-          } max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl border border-slate-200 shadow-[0_14px_34px_-8px_rgba(15,23,42,0.22)] p-2 z-50 space-y-1.5`}
+          style={menuStyle}
+          className={`gratoz-dropdown absolute mt-2 bg-white rounded-2xl border border-slate-200 shadow-[0_14px_34px_-8px_rgba(15,23,42,0.22)] p-2 z-50 space-y-1.5`}
         >
           {/* 1. Lokasi Real-Time GPS */}
           <button
