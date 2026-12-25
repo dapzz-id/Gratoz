@@ -318,7 +318,7 @@ export function PartnerQrModal({
     setDownloading(true);
     try {
       const W = 900;
-      const H = 1180;
+      const H = 1140;
       const out = document.createElement('canvas');
       out.width = W;
       out.height = H;
@@ -493,15 +493,6 @@ export function PartnerQrModal({
       ctx.fillStyle = '#64748B';
       ctx.font = '500 20px system-ui, -apple-system, Segoe UI, sans-serif';
       ctx.fillText('Bisa langsung dibuka tanpa login', W / 2, 1046);
-
-      // URL footer pill
-      drawRoundRect(ctx, 118, 1076, W - 236, 46, 23);
-      ctx.fillStyle = '#E8F5EE';
-      ctx.fill();
-      ctx.fillStyle = '#065F3B';
-      ctx.font = '700 18px ui-monospace, SFMono-Regular, Menlo, monospace';
-      const shortUrl = publicUrl.length > 48 ? `${publicUrl.slice(0, 45)}...` : publicUrl;
-      ctx.fillText(shortUrl, W / 2, 1099);
 
       const a = document.createElement('a');
       a.href = out.toDataURL('image/png');
