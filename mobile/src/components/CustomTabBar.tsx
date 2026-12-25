@@ -1,94 +1,189 @@
-import React from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  LayoutChangeEvent,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, Grid2x2, Home, Ticket, User } from 'lucide-react-native';
-import { useAuth } from '../context/AuthContext';
+import Svg, { Path } from 'react-native-svg';
+import { Grid2x2, Heart, Home, Ticket, User } from 'lucide-react-native';
 import { COLORS, SHADOWS } from '../theme';
 
+/**
+ * Exact 1:1 port of AppShell.tsx mobile bottom navigation:
+ * 5 tabs: Beranda, Kategori, Voucher, Favorit, Akun
+ * Symmetrical SVG curved notch inside rounded [22px] white pill + rising emerald gradient orb!
+ */
 const TAB_CONFIG: Record<string, { label: string; Icon: typeof Home }> = {
   HomeTab: { label: 'Beranda', Icon: Home },
   CategoriesTab: { label: 'Kategori', Icon: Grid2x2 },
   VouchersTab: { label: 'Voucher', Icon: Ticket },
-  NotificationsTab: { label: 'Info', Icon: Bell },
+  FavoritesTab: { label: 'Favorit', Icon: Heart },
   AccountTab: { label: 'Akun', Icon: User },
 };
 
+const BAR_HEIGHT = 62;
+const SIDE_PAD = 14;
+const NOTCH_W = 84;
+
 export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { unreadNotifications } = useAuth();
+  const [barWidth, setBarWidth] = useState(0);
+  const orbRise = useRef(new Animated.Value(1)).current;
+
+  const activeIndex = state.index;
+  const activeRoute = state.routes[activeIndex];
+  const ActiveIcon = (TAB_CONFIG[activeRoute?.name]?.Icon) || Home;
+
+  useEffect(() => {
+    orbRise.setValue(0);
+    Animated.spring(orbRise, {
+      toValue: 1,
+      friction: 6,
+      tension: 110,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, orbRise]);
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    setBarWidth(e.nativeEvent.layout.width);
+  };
+
+  const innerW = Math.max(0, barWidth - SIDE_PAD * 2);
+  const slotW = innerW / 5;
+  const centerX = SIDE_PAD + slotW * activeIndex + slotW / 2;
+
+  // Build full-width SVG pill background with smooth curved notch centered at centerX
+  const nLeft = Math.max(22, Math.min(barWidth - 22 - NOTCH_W, centerX - NOTCH_W / 2));
+  const nMid = nLeft + NOTCH_W / 2;
+  const nRight = nLeft + NOTCH_W;
+  const r = 22;
+
+  const pillPath =
+    barWidth > 120
+      ? [
+          `M ${r} 0.5`,
+          `L ${nLeft} 0.5`,
+          `C ${nLeft + 11} 0.5, ${nLeft + 12} 31.5, ${nMid} 31.5`,
+          `C ${nRight - 12} 31.5, ${nRight - 11} 0.5, ${nRight} 0.5`,
+          `L ${barWidth - r} 0.5`,
+          `A ${r} ${r} 0 0 1 ${barWidth - 0.5} ${r}`,
+          `L ${barWidth - 0.5} ${BAR_HEIGHT - r}`,
+          `A ${r} ${r} 0 0 1 ${barWidth - r} ${BAR_HEIGHT - 0.5}`,
+          `L ${r} ${BAR_HEIGHT - 0.5}`,
+          `A ${r} ${r} 0 0 1 0.5 ${BAR_HEIGHT - r}`,
+          `L 0.5 ${r}`,
+          `A ${r} ${r} 0 0 1 ${r} 0.5`,
+          'Z',
+        ].join(' ')
+      : '';
+
+  const orbTranslateY = orbRise.interpolate({
+    inputRange: [0, 1],
+    outputRange: [26, 0],
+  });
+  const orbScale = orbRise.interpolate({
+    inputRange: [0, 0.7, 1],
+    outputRange: [0.55, 1.06, 1],
+  });
 
   return (
     <View
+      pointerEvents="box-none"
       style={[
         styles.wrapper,
         { paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 10 : 8) },
       ]}
     >
-      <View style={styles.bar}>
-        {state.routes.map((route, index) => {
-          const isFocused = state.index === index;
-          const config = TAB_CONFIG[route.name] || { label: route.name, Icon: Home };
-          const { Icon, label } = config;
-          const isNotif = route.name === 'NotificationsTab';
+      <View onLayout={onLayout} style={styles.barContainer}>
+        {/* Layer 1: White Pill with Symmetrical Curved SVG Notch */}
+        {barWidth > 120 ? (
+          <Svg
+            width={barWidth}
+            height={BAR_HEIGHT}
+            viewBox={`0 0 ${barWidth} ${BAR_HEIGHT}`}
+            style={StyleSheet.absoluteFill}
+          >
+            <Path
+              d={pillPath}
+              fill="#FFFFFF"
+              stroke="#E2E8F0"
+              strokeOpacity={0.9}
+              strokeWidth={1}
+            />
+          </Svg>
+        ) : (
+          <View style={styles.fallbackPill} />
+        )}
 
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
-            }
-          };
-
-          const { options } = descriptors[route.key];
-
-          return (
-            <TouchableOpacity
-              key={route.key}
-              accessibilityRole="button"
-              accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options.tabBarAccessibilityLabel}
-              onPress={onPress}
-              activeOpacity={0.85}
-              style={styles.tabItem}
+        {/* Layer 2: Floating Emerald Gradient Orb Rising Into Notch */}
+        {barWidth > 120 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.orbOuter,
+              {
+                left: centerX - 27,
+                transform: [{ translateY: orbTranslateY }, { scale: orbScale }],
+              },
+            ]}
+          >
+            <LinearGradient
+              colors={['#10B981', '#0B7A4B', '#065F3B']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.orbGradient}
             >
-              {isFocused ? (
-                <View style={styles.activeOrbWrap}>
-                  <View style={styles.activeOrbRing}>
-                    <View style={styles.activeOrb}>
-                      <Icon size={21} color="#FFFFFF" strokeWidth={2.4} />
-                      {isNotif && unreadNotifications > 0 && (
-                        <View style={styles.badgeDotOrb}>
-                          <Text style={styles.badgeText}>
-                            {unreadNotifications > 9 ? '9+' : unreadNotifications}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                  </View>
-                  <Text style={styles.activeLabel}>{label}</Text>
+              <ActiveIcon size={20} color="#FFFFFF" strokeWidth={2.3} />
+            </LinearGradient>
+          </Animated.View>
+        )}
+
+        {/* Layer 3: 5 Evenly Spaced Tab Items */}
+        <View style={styles.tabsRow}>
+          {state.routes.map((route, index) => {
+            const isFocused = state.index === index;
+            const config = TAB_CONFIG[route.name] || { label: route.name, Icon: Home };
+            const { Icon, label } = config;
+            const { options } = descriptors[route.key];
+
+            const onPress = () => {
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!isFocused && !event.defaultPrevented) {
+                navigation.navigate(route.name);
+              }
+            };
+
+            return (
+              <TouchableOpacity
+                key={route.key}
+                accessibilityRole="button"
+                accessibilityState={isFocused ? { selected: true } : {}}
+                accessibilityLabel={options.tabBarAccessibilityLabel}
+                onPress={onPress}
+                activeOpacity={0.85}
+                style={styles.tabItem}
+              >
+                <View style={[styles.iconSlot, isFocused && { opacity: 0 }]}>
+                  <Icon size={20} color="#94A3B8" strokeWidth={2} />
                 </View>
-              ) : (
-                <View style={styles.inactiveWrap}>
-                  <View style={styles.iconBox}>
-                    <Icon size={21} color={COLORS.slate500} strokeWidth={2} />
-                    {isNotif && unreadNotifications > 0 && (
-                      <View style={styles.badgeDot}>
-                        <Text style={styles.badgeText}>
-                          {unreadNotifications > 9 ? '9+' : unreadNotifications}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text style={styles.inactiveLabel}>{label}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          );
-        })}
+                <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]}>
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -96,101 +191,77 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
 
 const styles = StyleSheet.create({
   wrapper: {
-    backgroundColor: 'transparent',
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
+    paddingTop: 22,
   },
-  bar: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    height: 66,
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    borderWidth: 1,
-    borderColor: 'rgba(226,232,240,0.85)',
+  barContainer: {
+    height: BAR_HEIGHT,
+    width: '100%',
+    position: 'relative',
     ...SHADOWS.lg,
+  },
+  fallbackPill: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  orbOuter: {
+    position: 'absolute',
+    top: -24,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#FFFFFF',
+    padding: 4,
+    zIndex: 10,
+    shadowColor: '#0B7A4B',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.38,
+    shadowRadius: 14,
+    elevation: 8,
+  },
+  orbGradient: {
+    flex: 1,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabsRow: {
+    flex: 1,
+    flexDirection: 'row',
+    paddingHorizontal: SIDE_PAD,
+    zIndex: 20,
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    height: '100%',
-  },
-  inactiveWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: 3,
   },
-  iconBox: { position: 'relative' },
-  inactiveLabel: {
-    fontSize: 10.5,
+  iconSlot: {
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabLabel: {
+    fontSize: 10,
+    lineHeight: 11,
     fontWeight: '600',
-    color: COLORS.slate500,
+    color: '#94A3B8',
   },
-  activeOrbWrap: {
-    alignItems: 'center',
-    marginTop: -22,
-  },
-  activeOrbRing: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(11,122,75,0.12)',
-    ...SHADOWS.md,
-  },
-  activeOrb: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activeLabel: {
-    fontSize: 10.5,
+  tabLabelActive: {
     fontWeight: '800',
     color: COLORS.green,
-    marginTop: 2,
-  },
-  badgeDot: {
-    position: 'absolute',
-    top: -5,
-    right: -7,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: COLORS.rose600,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-  },
-  badgeDotOrb: {
-    position: 'absolute',
-    top: 2,
-    right: 2,
-    minWidth: 15,
-    height: 15,
-    borderRadius: 8,
-    backgroundColor: COLORS.rose600,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-    borderWidth: 1.5,
-    borderColor: COLORS.green,
-  },
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 8.5,
-    fontWeight: '900',
   },
 });

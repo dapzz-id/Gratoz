@@ -17,18 +17,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
   Calendar,
-  CheckCircle2,
   Clock,
-  ExternalLink,
+  Gift,
   Heart,
+  Info,
   MapPin,
+  Navigation,
   ShieldCheck,
   Star,
-  Store,
   Ticket,
   Users,
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
+import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -39,113 +40,113 @@ import { formatDateId, formatRupiah, resolveImageSource } from '../utils/format'
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Rt = RouteProp<RootStackParamList, 'OfferDetail'>;
 
-function todayIso(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
+/**
+ * Exact 1:1 port of OfferDetailPage.tsx mobile layout
+ */
 export function OfferDetailScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Rt>();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, userCoords } = useAuth();
   const { showToast } = useToast();
   const { slug } = route.params;
 
   const [offer, setOffer] = useState<Offer | null>(null);
   const [eligibility, setEligibility] = useState<EligibilityInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
-  const [reservationDate, setReservationDate] = useState(todayIso());
+  const [slotAvailability, setSlotAvailability] = useState<SlotAvailability[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string>(() => {
+    const d = new Date(Date.now() + 86400000);
+    return d.toISOString().slice(0, 10);
+  });
   const [selectedSlot, setSelectedSlot] = useState<string>('');
-  const [partySize, setPartySize] = useState(1);
-  const [slots, setSlots] = useState<SlotAvailability[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+  const [partySize, setPartySize] = useState<number>(1);
+  const [loading, setLoading] = useState(true);
   const [claiming, setClaiming] = useState(false);
 
   const loadDetail = useCallback(async () => {
     try {
+      const qs = new URLSearchParams();
+      qs.set('date', selectedDate);
+      if (userCoords) {
+        qs.set('lat', String(userCoords.lat));
+        qs.set('lng', String(userCoords.lng));
+      }
+
       const res = await apiRequest<{
         offer: Offer;
         eligibility?: EligibilityInfo;
-        slots?: SlotAvailability[];
-      }>(`/offers/${slug}`);
+        slot_availability?: SlotAvailability[];
+      }>(`/offers/${slug}?${qs.toString()}`);
+
       setOffer(res.offer);
       setEligibility(res.eligibility || null);
-      if (res.offer.branches?.length) {
-        setSelectedBranchId((prev) => prev || res.offer.branches[0].id);
+      const avail = res.slot_availability || [];
+      setSlotAvailability(avail);
+
+      if (res.offer.branches?.length && !selectedBranchId) {
+        setSelectedBranchId(res.offer.branches[0].id);
       }
-      if (res.slots) setSlots(res.slots);
-      if (res.offer.available_slots?.length && !selectedSlot) {
+      if (avail.length && !selectedSlot) {
+        const first = avail.find((s) => s.remaining > 0);
+        if (first) setSelectedSlot(first.slot);
+      } else if (res.offer.available_slots?.length && !selectedSlot) {
         setSelectedSlot(res.offer.available_slots[0]);
       }
     } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Gagal memuat detail penawaran.', 'error');
+      showToast(e instanceof Error ? e.message : 'Penawaran tidak ditemukan', 'error');
     } finally {
       setLoading(false);
     }
-  }, [slug, showToast]);
+  }, [selectedBranchId, selectedDate, selectedSlot, showToast, slug, userCoords]);
 
   useEffect(() => {
     loadDetail();
   }, [loadDetail]);
 
-  const handleFavorite = async () => {
+  const handleToggleFavorite = async () => {
     if (!offer) return;
     if (!user) {
-      showToast('Masuk terlebih dahulu untuk menyimpan favorit.', 'info');
       navigation.navigate('Auth', { initialMode: 'login' });
       return;
     }
     try {
       const res = await apiRequest<{ is_favorited: boolean; message: string }>(
-        `/offers/${offer.id}/favorite`,
+        `/favorites/${offer.id}/toggle`,
         { method: 'POST' }
       );
-      setOffer({ ...offer, is_favorited: res.is_favorited });
+      setOffer((prev) => (prev ? { ...prev, is_favorited: res.is_favorited } : prev));
       showToast(res.message, 'success');
     } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Gagal mengubah favorit.', 'error');
+      showToast(e instanceof Error ? e.message : 'Gagal memperbarui favorit', 'error');
     }
   };
 
   const handleClaim = async () => {
     if (!offer) return;
     if (!user) {
-      showToast('Silakan masuk atau daftar cepat via OTP untuk klaim voucher.', 'info');
+      showToast('Silakan masuk atau daftar cepat dengan OTP untuk mengklaim voucher.', 'info');
       navigation.navigate('Auth', { initialMode: 'login' });
       return;
     }
-    if (!selectedBranchId) {
-      showToast('Pilih cabang mitra terlebih dahulu.', 'error');
-      return;
-    }
-    const needsSlot = offer.reservation_mode !== 'none';
-    if (needsSlot && !selectedSlot) {
-      showToast('Pilih slot waktu reservasi terlebih dahulu.', 'error');
-      return;
-    }
-
     setClaiming(true);
     try {
-      const payload: Record<string, unknown> = {
-        branch_id: selectedBranchId,
-      };
-      if (needsSlot) {
-        payload.reservation_date = reservationDate;
-        payload.reservation_slot = selectedSlot;
-        payload.party_size = partySize;
-      }
-      const res = await apiRequest<{ voucher: Voucher; message: string }>(
+      const res = await apiRequest<{ message: string; voucher: Voucher }>(
         `/offers/${offer.id}/claim`,
-        { method: 'POST', body: JSON.stringify(payload) }
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            branch_id: selectedBranchId,
+            reservation_date: offer.reservation_mode !== 'none' ? selectedDate : null,
+            reservation_slot: offer.reservation_mode !== 'none' ? selectedSlot : null,
+            party_size: partySize,
+          }),
+        }
       );
-      showToast(res.message || 'Voucher berhasil diklaim!', 'success');
-      navigation.replace('VoucherQr', { id: res.voucher.id });
+      showToast(res.message, 'success');
+      navigation.replace('VoucherQr', { id: res.voucher.id, justClaimed: true });
     } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Gagal mengklaim voucher.', 'error');
+      showToast(e instanceof Error ? e.message : 'Klaim voucher gagal.', 'error');
     } finally {
       setClaiming(false);
     }
@@ -153,19 +154,31 @@ export function OfferDetailScreen() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.green} />
+      <View style={styles.root}>
+        <MobileGlobalHeader />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={COLORS.green} />
+        </View>
       </View>
     );
   }
 
   if (!offer) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.notFoundText}>Penawaran tidak ditemukan.</Text>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backFallback}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Kembali</Text>
-        </TouchableOpacity>
+      <View style={styles.root}>
+        <MobileGlobalHeader />
+        <View style={styles.center}>
+          <Gift size={36} color={COLORS.slate400} />
+          <Text style={styles.notFoundTitle}>Penawaran tidak ditemukan</Text>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
+            style={styles.backHomeBtn}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>
+              Kembali ke Beranda
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -175,13 +188,9 @@ export function OfferDetailScreen() {
   const activeBranch =
     offer.branches?.find((b) => b.id === selectedBranchId) || offer.branches?.[0];
   const needsSlot = offer.reservation_mode !== 'none';
-  const originalPrice = offer.original_price ?? 0;
-  const dateChoices = [0, 1, 2, 3].map((offset) => {
-    const d = new Date();
-    d.setDate(d.getDate() + offset);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-      d.getDate()
-    ).padStart(2, '0')}`;
+  const dateChoices = [0, 1, 2, 3, 4].map((offset) => {
+    const d = new Date(Date.now() + offset * 86400000);
+    const iso = d.toISOString().slice(0, 10);
     const label =
       offset === 0
         ? 'Hari Ini'
@@ -204,8 +213,13 @@ export function OfferDetailScreen() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
-        {/* Hero image */}
+      <MobileGlobalHeader />
+
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 112 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero Photo */}
         <View style={styles.heroWrap}>
           <Image
             source={resolveImageSource(offer.image_url, offer.category?.slug)}
@@ -213,138 +227,190 @@ export function OfferDetailScreen() {
             resizeMode="cover"
           />
           <LinearGradient
-            colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.65)']}
+            colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.65)']}
             style={StyleSheet.absoluteFill}
           />
-          <View style={[styles.heroTop, { top: Math.max(insets.top + 8, 16) }]}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.circleBtn}>
-              <ArrowLeft size={20} color="#0F172A" />
+          <View style={styles.heroTopRow}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              style={styles.circleWhiteBtn}
+            >
+              <ArrowLeft size={18} color={COLORS.slate900} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleFavorite} style={styles.circleBtn}>
+            <TouchableOpacity
+              onPress={handleToggleFavorite}
+              style={styles.circleWhiteBtn}
+            >
               <Heart
-                size={20}
-                color={offer.is_favorited ? COLORS.rose500 : '#0F172A'}
+                size={18}
+                color={offer.is_favorited ? COLORS.rose500 : COLORS.slate700}
                 fill={offer.is_favorited ? COLORS.rose500 : 'transparent'}
               />
             </TouchableOpacity>
           </View>
+
           <View style={styles.heroBottom}>
-            <View style={styles.badgeRow}>
-              <View style={[styles.pill, { backgroundColor: COLORS.gold }]}>
-                <Text style={[styles.pillText, { color: COLORS.slate950 }]}>
-                  {offer.badge_text}
-                </Text>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <View
+                style={[
+                  styles.heroPill,
+                  {
+                    backgroundColor: offer.requires_purchase
+                      ? COLORS.amber500
+                      : COLORS.green,
+                  },
+                ]}
+              >
+                <Text style={styles.heroPillText}>{offer.badge_text}</Text>
               </View>
-              <View style={[styles.pill, { backgroundColor: accent }]}>
-                <Text style={styles.pillText}>{offer.category?.name}</Text>
+              <View style={[styles.heroPill, { backgroundColor: accent }]}>
+                <Text style={styles.heroPillText}>{offer.category?.name}</Text>
               </View>
             </View>
             <Text style={styles.heroTitle}>{offer.title}</Text>
+            <TouchableOpacity
+              onPress={() =>
+                navigation.navigate('PublicPartner', { slug: offer.partner.slug })
+              }
+              style={styles.partnerInline}
+            >
+              <Text style={styles.partnerLinkText}>{offer.partner?.name}</Text>
+              <Star size={12} color={COLORS.gold} fill={COLORS.gold} />
+              <Text style={styles.partnerRatingText}>
+                {offer.partner?.rating?.toFixed(1)} ({offer.partner?.review_count})
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
         <View style={styles.content}>
-          {/* Partner card */}
-          <TouchableOpacity
-            onPress={() =>
-              navigation.navigate('PublicPartner', { slug: offer.partner.slug })
-            }
-            style={styles.card}
-          >
-            <View style={styles.partnerRow}>
-              <View style={[styles.partnerIcon, { backgroundColor: isFun ? COLORS.violet50 : COLORS.greenLight }]}>
-                <Store size={20} color={accent} />
+          {/* 3-Col Summary Metrics matching OfferDetailPage.tsx */}
+          <View style={styles.metricsGrid}>
+            <View style={[styles.metricBox, styles.metricBoxGreen]}>
+              <View style={styles.metricHead}>
+                <Gift size={12} color={COLORS.green} />
+                <Text style={styles.metricCaption}>Manfaat</Text>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.partnerName}>{offer.partner.name}</Text>
-                <View style={styles.inlineRow}>
-                  <Star size={13} color={COLORS.amber400} fill={COLORS.amber400} />
-                  <Text style={styles.partnerMeta}>
-                    {offer.partner.rating?.toFixed(1)} ({offer.partner.review_count} ulasan) •{' '}
-                    {offer.partner.business_type}
+              <Text numberOfLines={2} style={styles.metricVal}>
+                {offer.benefit_label}
+              </Text>
+              {!offer.requires_purchase && (offer.original_price ?? 0) > 0 && (
+                <View style={styles.priceStrikeRow}>
+                  <Text style={styles.strikeText}>
+                    {formatRupiah(offer.original_price ?? 0)}
                   </Text>
-                </View>
-              </View>
-              <Text style={[styles.linkText, { color: accent }]}>Profil →</Text>
-            </View>
-          </TouchableOpacity>
-
-          {/* Benefit & Price Card */}
-          <View style={styles.card}>
-            <View style={styles.rowBetween}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.sectionLabel}>MANFAAT UTAMA</Text>
-                <Text style={[styles.benefitBig, { color: accent }]}>
-                  {offer.benefit_label}
-                </Text>
-              </View>
-              {!offer.requires_purchase && originalPrice > 0 && (
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={styles.strike}>{formatRupiah(originalPrice)}</Text>
-                  <Text style={styles.freeBig}>Rp 0</Text>
+                  <Text style={styles.freeZeroText}>Rp 0</Text>
                 </View>
               )}
             </View>
-            <View style={styles.complianceBox}>
-              <ShieldCheck size={16} color={COLORS.green} />
-              <Text style={styles.complianceText}>
-                {offer.requires_purchase
-                  ? offer.min_purchase_label
-                  : 'GRATIS murni tanpa syarat pembelian menu lain. Pembelian tambahan di lokasi bersifat sukarela.'}
+
+            <View style={styles.metricBox}>
+              <View style={styles.metricHead}>
+                <Ticket size={12} color={COLORS.slate600} />
+                <Text style={styles.metricCaption}>Sisa Kuota</Text>
+              </View>
+              <Text style={styles.metricVal}>
+                {offer.quota_remaining} / {offer.quota_total}
               </Text>
             </View>
 
-            <View style={styles.quotaRow}>
-              <View style={styles.quotaCell}>
-                <Text style={styles.quotaVal}>{offer.quota_remaining}</Text>
-                <Text style={styles.quotaKey}>Sisa Kuota</Text>
+            <View style={styles.metricBox}>
+              <View style={styles.metricHead}>
+                <Calendar size={12} color={COLORS.slate600} />
+                <Text style={styles.metricCaption}>Berlaku s.d</Text>
               </View>
-              <View style={styles.quotaCell}>
-                <Text style={styles.quotaVal}>{offer.quota_total}</Text>
-                <Text style={styles.quotaKey}>Total Kuota</Text>
-              </View>
-              <View style={styles.quotaCell}>
-                <Text style={styles.quotaVal}>{formatDateId(offer.ends_at)}</Text>
-                <Text style={styles.quotaKey}>Berlaku s.d.</Text>
-              </View>
+              <Text style={styles.metricVal}>{formatDateId(offer.ends_at)}</Text>
             </View>
           </View>
 
-          {/* Eligibility notice */}
-          {eligibility && !eligibility.eligible && !eligibility.requires_login && (
-            <View style={styles.warnBox}>
-              <Text style={styles.warnText}>{eligibility.reason}</Text>
+          {/* Transparency Banner */}
+          <View
+            style={[
+              styles.transparencyBox,
+              offer.requires_purchase
+                ? styles.transparencyAmber
+                : styles.transparencyGreen,
+            ]}
+          >
+            <ShieldCheck
+              size={20}
+              color={offer.requires_purchase ? COLORS.amber600 : COLORS.green}
+            />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={styles.transparencyTitle}>
+                {offer.requires_purchase
+                  ? 'Transparansi Program BONUS / Pembelian'
+                  : 'Jaminan Manfaat GRATIS GRATOZ'}
+              </Text>
+              <Text style={styles.transparencyBody}>
+                {offer.purchase_requirement_note ||
+                  'GRATIS murni tanpa syarat pembelian menu lain.'}
+                {offer.admin_fee_amount > 0
+                  ? ` • Biaya administrasi: ${formatRupiah(offer.admin_fee_amount)}.`
+                  : ''}
+              </Text>
+              {!!offer.optional_upsell_note && (
+                <Text style={styles.transparencyItalic}>
+                  {offer.optional_upsell_note}
+                </Text>
+              )}
             </View>
-          )}
+          </View>
 
-          {/* Description */}
+          {/* Claim & Branch Selection Card */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Deskripsi</Text>
-            <Text style={styles.bodyText}>{offer.description}</Text>
-            {offer.terms?.length > 0 && (
-              <>
-                <Text style={[styles.cardTitle, { marginTop: 12 }]}>Syarat & Ketentuan</Text>
-                {offer.terms.map((t, idx) => (
-                  <View key={idx} style={styles.termRow}>
-                    <CheckCircle2 size={14} color={accent} />
-                    <Text style={styles.termText}>{t}</Text>
-                  </View>
-                ))}
-              </>
+            <View style={styles.rowBetween}>
+              <Text style={styles.upperLabel}>PENGAMBILAN MANFAAT</Text>
+              {eligibility && (
+                <View
+                  style={[
+                    styles.segmentPill,
+                    {
+                      backgroundColor:
+                        eligibility.customer_segment === 'new_customer'
+                          ? COLORS.emerald50
+                          : COLORS.blue50,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      {
+                        color:
+                          eligibility.customer_segment === 'new_customer'
+                            ? COLORS.green
+                            : COLORS.blue700,
+                      },
+                    ]}
+                  >
+                    {eligibility.customer_segment === 'new_customer'
+                      ? 'Pelanggan Baru'
+                      : 'Pelanggan Lama'}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {eligibility && !eligibility.eligible && !eligibility.requires_login && (
+              <View style={styles.ineligibleBox}>
+                <Text style={styles.ineligibleText}>{eligibility.reason}</Text>
+              </View>
             )}
-          </View>
 
-          {/* Branch selector */}
-          <View style={styles.card}>
+            {/* Branch list */}
             <View style={styles.rowBetween}>
               <Text style={styles.cardTitle}>Pilih Cabang Mitra</Text>
               {activeBranch && (
-                <TouchableOpacity onPress={openMaps} style={styles.inlineRow}>
-                  <ExternalLink size={13} color={accent} />
-                  <Text style={[styles.linkText, { color: accent }]}>Buka Peta</Text>
+                <TouchableOpacity onPress={openMaps} style={styles.mapsChip}>
+                  <Navigation size={11} color={accent} />
+                  <Text style={[styles.mapsChipText, { color: accent }]}>
+                    Buka Peta
+                  </Text>
                 </TouchableOpacity>
               )}
             </View>
+
             {offer.branches?.map((br) => {
               const selected = br.id === selectedBranchId;
               return (
@@ -355,134 +421,223 @@ export function OfferDetailScreen() {
                     styles.branchItem,
                     selected && {
                       borderColor: accent,
-                      backgroundColor: isFun ? COLORS.violet50 : COLORS.greenLight,
+                      backgroundColor: isFun ? COLORS.violet50 : COLORS.emerald50,
                     },
                   ]}
                 >
-                  <MapPin size={16} color={selected ? accent : COLORS.slate400} />
+                  <MapPin size={15} color={selected ? accent : COLORS.slate400} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.branchName}>{br.name}</Text>
                     <Text style={styles.branchAddr}>{br.address}</Text>
-                    <Text style={styles.branchHours}>
+                    <Text style={styles.branchMeta}>
                       {br.operating_hours} • {br.distance_km} km
                     </Text>
                   </View>
                 </TouchableOpacity>
               );
             })}
-          </View>
 
-          {/* Reservation Slot Picker for FUN */}
-          {needsSlot && (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Reservasi Jadwal</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 4 }}>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+            {/* Reservation Slot Picker */}
+            {needsSlot && (
+              <View style={{ gap: 10, marginTop: 4 }}>
+                <Text style={styles.cardTitle}>Pilih Tanggal & Slot Waktu</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8 }}
+                >
                   {dateChoices.map((dc) => {
-                    const active = reservationDate === dc.iso;
+                    const active = selectedDate === dc.iso;
                     return (
                       <TouchableOpacity
                         key={dc.iso}
-                        onPress={() => setReservationDate(dc.iso)}
+                        onPress={() => setSelectedDate(dc.iso)}
                         style={[
                           styles.slotChip,
                           active && { backgroundColor: accent, borderColor: accent },
                         ]}
                       >
-                        <Calendar size={12} color={active ? '#FFFFFF' : COLORS.slate600} />
-                        <Text style={[styles.slotText, active && { color: '#FFFFFF' }]}>
+                        <Text
+                          style={[
+                            styles.slotChipText,
+                            active && { color: '#FFFFFF' },
+                          ]}
+                        >
                           {dc.label}
                         </Text>
                       </TouchableOpacity>
                     );
                   })}
-                </View>
-              </ScrollView>
+                </ScrollView>
 
-              <Text style={[styles.sectionLabel, { marginTop: 8 }]}>PILIH JAM</Text>
-              <View style={styles.slotGrid}>
-                {(offer.available_slots || []).map((sl) => {
-                  const info = slots.find((s) => s.slot === sl);
-                  const active = selectedSlot === sl;
-                  return (
+                <View style={styles.slotsWrap}>
+                  {(slotAvailability.length > 0
+                    ? slotAvailability
+                    : (offer.available_slots || []).map((s) => ({
+                        slot: s,
+                        capacity: offer.slot_capacity || 5,
+                        booked: 0,
+                        remaining: offer.slot_capacity || 5,
+                      }))
+                  ).map((sl) => {
+                    const active = selectedSlot === sl.slot;
+                    const full = sl.remaining <= 0;
+                    return (
+                      <TouchableOpacity
+                        key={sl.slot}
+                        disabled={full}
+                        onPress={() => setSelectedSlot(sl.slot)}
+                        style={[
+                          styles.slotChip,
+                          active && { backgroundColor: accent, borderColor: accent },
+                          full && { opacity: 0.4 },
+                        ]}
+                      >
+                        <Clock
+                          size={12}
+                          color={active ? '#FFFFFF' : COLORS.slate600}
+                        />
+                        <Text
+                          style={[
+                            styles.slotChipText,
+                            active && { color: '#FFFFFF' },
+                          ]}
+                        >
+                          {sl.slot} ({sl.remaining})
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.rowBetween}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Users size={15} color={COLORS.slate600} />
+                    <Text style={styles.branchName}>Jumlah Tamu</Text>
+                  </View>
+                  <View style={styles.qtyRow}>
                     <TouchableOpacity
-                      key={sl}
-                      onPress={() => setSelectedSlot(sl)}
-                      style={[
-                        styles.slotChip,
-                        active && { backgroundColor: accent, borderColor: accent },
-                      ]}
+                      onPress={() => setPartySize((p) => Math.max(1, p - 1))}
+                      style={styles.qtyBtn}
                     >
-                      <Clock size={12} color={active ? '#FFFFFF' : COLORS.slate600} />
-                      <Text style={[styles.slotText, active && { color: '#FFFFFF' }]}>
-                        {sl}
-                        {info ? ` (${info.remaining})` : ''}
-                      </Text>
+                      <Text style={styles.qtyBtnText}>-</Text>
                     </TouchableOpacity>
-                  );
-                })}
+                    <Text style={styles.qtyNum}>{partySize}</Text>
+                    <TouchableOpacity
+                      onPress={() => setPartySize((p) => Math.min(10, p + 1))}
+                      style={styles.qtyBtn}
+                    >
+                      <Text style={styles.qtyBtnText}>+</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
               </View>
+            )}
+          </View>
 
-              <View style={[styles.rowBetween, { marginTop: 10 }]}>
-                <View style={styles.inlineRow}>
-                  <Users size={15} color={COLORS.slate600} />
-                  <Text style={styles.branchName}>Jumlah Orang</Text>
-                </View>
-                <View style={styles.qtyRow}>
-                  <TouchableOpacity
-                    onPress={() => setPartySize((p) => Math.max(1, p - 1))}
-                    style={styles.qtyBtn}
-                  >
-                    <Text style={styles.qtyBtnText}>-</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.qtyVal}>{partySize}</Text>
-                  <TouchableOpacity
-                    onPress={() => setPartySize((p) => Math.min(10, p + 1))}
-                    style={styles.qtyBtn}
-                  >
-                    <Text style={styles.qtyBtnText}>+</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
+          {/* Offer Details Body Card */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Deskripsi</Text>
+            <Text style={styles.bodyText}>{offer.description}</Text>
+
+            <View style={styles.subInfoBox}>
+              <Text style={styles.subInfoLabel}>Jam & Hari Berlaku</Text>
+              <Text style={styles.subInfoVal}>
+                {offer.operating_days || 'Setiap hari'} •{' '}
+                {offer.time_window_label || 'Jam operasional'}
+              </Text>
             </View>
-          )}
+
+            <View style={styles.subInfoBox}>
+              <Text style={styles.subInfoLabel}>Sasaran & Batas Klaim</Text>
+              <Text style={styles.subInfoVal}>
+                {offer.target_audience === 'all'
+                  ? 'Pelanggan Baru & Lama'
+                  : offer.target_audience === 'new_customer'
+                  ? 'Khusus Pelanggan Baru'
+                  : 'Khusus Pelanggan Lama'}{' '}
+                (Maks. {offer.claim_limit_per_member}x/program)
+              </Text>
+            </View>
+
+            {offer.terms?.length > 0 && (
+              <View style={{ gap: 5, marginTop: 4 }}>
+                <Text style={styles.cardTitle}>Syarat & Ketentuan</Text>
+                {offer.terms.map((t, idx) => (
+                  <Text key={idx} style={styles.bodyText}>
+                    {idx + 1}. {t}
+                  </Text>
+                ))}
+              </View>
+            )}
+
+            {(offer.no_show_policy || offer.cancellation_policy) && (
+              <View style={styles.funPolicyBox}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Info size={14} color="#4C1D95" />
+                  <Text style={styles.funPolicyTitle}>
+                    Kebijakan Reservasi & No-Show (GRATOZ FUN)
+                  </Text>
+                </View>
+                {!!offer.no_show_policy && (
+                  <Text style={styles.funPolicyText}>• No-Show: {offer.no_show_policy}</Text>
+                )}
+                {!!offer.cancellation_policy && (
+                  <Text style={styles.funPolicyText}>
+                    • Pembatalan: {offer.cancellation_policy}
+                  </Text>
+                )}
+              </View>
+            )}
+          </View>
         </View>
       </ScrollView>
 
-      {/* Bottom Sticky CTA */}
+      {/* Bottom Sticky Claim Bar */}
       <View
         style={[
           styles.bottomBar,
-          { paddingBottom: Math.max(insets.bottom + 8, 16) },
+          { paddingBottom: Math.max(insets.bottom + 8, 14) },
         ]}
       >
         <View style={{ flex: 1 }}>
-          <Text style={styles.bottomHint}>Biaya Klaim</Text>
+          <Text style={styles.bottomCaption}>
+            {offer.requires_purchase ? 'Program Bonus' : 'Manfaat Gratis'}
+          </Text>
           <Text style={[styles.bottomPrice, { color: accent }]}>
-            {offer.requires_purchase ? 'Sesuai Ketentuan' : 'GRATIS (Rp 0)'}
+            {offer.requires_purchase ? offer.min_purchase_label : 'Rp 0 (Tanpa Syarat)'}
           </Text>
         </View>
         <TouchableOpacity
           onPress={handleClaim}
           disabled={claiming || offer.quota_remaining <= 0}
           style={[
-            styles.claimBtn,
-            { backgroundColor: offer.quota_remaining <= 0 ? COLORS.slate300 : accent },
+            styles.claimCta,
+            {
+              backgroundColor:
+                offer.quota_remaining <= 0
+                  ? COLORS.slate300
+                  : isFun
+                  ? COLORS.violet600
+                  : COLORS.gold,
+            },
           ]}
         >
           {claiming ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={isFun ? '#FFFFFF' : COLORS.slate950} />
           ) : (
-            <>
-              <Ticket size={18} color="#FFFFFF" />
-              <Text style={styles.claimBtnText}>
-                {offer.quota_remaining <= 0
-                  ? 'Kuota Habis'
-                  : needsSlot
-                  ? 'Reservasi & Klaim'
-                  : 'Klaim Voucher Gratis'}
-              </Text>
-            </>
+            <Text
+              style={[
+                styles.claimCtaText,
+                { color: isFun ? '#FFFFFF' : COLORS.slate950 },
+              ]}
+            >
+              {offer.quota_remaining <= 0
+                ? 'Kuota Habis'
+                : needsSlot
+                ? 'Reservasi & Ambil'
+                : 'Ambil Voucher Gratis'}
+            </Text>
           )}
         </TouchableOpacity>
       </View>
@@ -493,89 +648,105 @@ export function OfferDetailScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  notFoundText: { fontSize: 15, fontWeight: '700', color: COLORS.slate600 },
-  backFallback: { backgroundColor: COLORS.green, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12 },
-  heroWrap: { height: 270, backgroundColor: COLORS.slate800, justifyContent: 'flex-end' },
-  heroTop: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  notFoundTitle: { fontSize: 17, fontWeight: '800', color: COLORS.slate900 },
+  backHomeBtn: {
+    backgroundColor: COLORS.green,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    borderRadius: 12,
   },
-  circleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+
+  heroWrap: { height: 228, backgroundColor: COLORS.slate800, justifyContent: 'space-between', padding: 14 },
+  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  circleWhiteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.92)',
     alignItems: 'center',
     justifyContent: 'center',
-    ...SHADOWS.sm,
+    ...SHADOWS.xs,
   },
-  heroBottom: { padding: 16, gap: 8 },
-  badgeRow: { flexDirection: 'row', gap: 6 },
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  pillText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
-  heroTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '900', lineHeight: 27 },
+  heroBottom: { gap: 6 },
+  heroPill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 7 },
+  heroPillText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' },
+  heroTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '900', lineHeight: 24 },
+  partnerInline: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  partnerLinkText: { color: '#ECFDF5', fontSize: 12.5, fontWeight: '700', textDecorationLine: 'underline' },
+  partnerRatingText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' },
 
-  content: { padding: 16, gap: 12 },
+  content: { padding: 14, gap: 12 },
+  metricsGrid: { flexDirection: 'row', gap: 8 },
+  metricBox: {
+    flex: 1,
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: COLORS.slate200,
+    justifyContent: 'space-between',
+  },
+  metricBoxGreen: {
+    backgroundColor: COLORS.emerald50,
+    borderColor: COLORS.emerald100,
+  },
+  metricHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metricCaption: { fontSize: 10, fontWeight: '600', color: COLORS.slate500 },
+  metricVal: { fontSize: 12, fontWeight: '800', color: COLORS.slate900, marginTop: 4 },
+  priceStrikeRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 3 },
+  strikeText: { fontSize: 9.5, color: COLORS.slate400, textDecorationLine: 'line-through' },
+  freeZeroText: { fontSize: 11, fontWeight: '900', color: COLORS.green },
+
+  transparencyBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  transparencyGreen: {
+    backgroundColor: '#ECFDF5',
+    borderColor: COLORS.emerald200,
+  },
+  transparencyAmber: {
+    backgroundColor: COLORS.amber50,
+    borderColor: COLORS.amber200,
+  },
+  transparencyTitle: { fontSize: 13, fontWeight: '800', color: COLORS.slate900 },
+  transparencyBody: { fontSize: 12, color: COLORS.slate700, lineHeight: 17 },
+  transparencyItalic: { fontSize: 11, fontStyle: 'italic', color: COLORS.slate500 },
+
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
-    padding: 15,
     borderWidth: 1,
     borderColor: COLORS.slate200,
-    gap: 8,
+    padding: 15,
+    gap: 10,
     ...SHADOWS.xs,
   },
-  partnerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  partnerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+  rowBetween: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  partnerName: { fontSize: 14.5, fontWeight: '800', color: COLORS.slate900 },
-  partnerMeta: { fontSize: 11.5, color: COLORS.slate500 },
-  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  linkText: { fontSize: 12, fontWeight: '800' },
-  sectionLabel: { fontSize: 10, fontWeight: '800', color: COLORS.slate400, letterSpacing: 0.6 },
-  benefitBig: { fontSize: 16, fontWeight: '900', marginTop: 2 },
-  strike: { fontSize: 12, color: COLORS.slate400, textDecorationLine: 'line-through', fontWeight: '600' },
-  freeBig: { fontSize: 18, fontWeight: '900', color: COLORS.green },
-  complianceBox: {
-    flexDirection: 'row',
+    justifyContent: 'space-between',
     gap: 8,
-    backgroundColor: COLORS.greenLight,
-    padding: 11,
-    borderRadius: 12,
-    alignItems: 'flex-start',
   },
-  complianceText: { flex: 1, fontSize: 11.5, color: COLORS.greenDark, fontWeight: '600', lineHeight: 16 },
-  quotaRow: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: COLORS.slate100,
-    paddingTop: 10,
-    marginTop: 2,
-  },
-  quotaCell: { flex: 1, alignItems: 'center' },
-  quotaVal: { fontSize: 13.5, fontWeight: '900', color: COLORS.slate900 },
-  quotaKey: { fontSize: 10.5, color: COLORS.slate500, marginTop: 1 },
-  warnBox: {
+  upperLabel: { fontSize: 10.5, fontWeight: '800', color: COLORS.slate400, letterSpacing: 0.6 },
+  segmentPill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99 },
+  segmentText: { fontSize: 10.5, fontWeight: '700' },
+  ineligibleBox: {
     backgroundColor: COLORS.amber50,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.amber200,
-    borderRadius: 14,
-    padding: 12,
+    padding: 10,
   },
-  warnText: { color: COLORS.amber700, fontSize: 12.5, fontWeight: '700' },
-  cardTitle: { fontSize: 14.5, fontWeight: '800', color: COLORS.slate900 },
-  bodyText: { fontSize: 13, color: COLORS.slate600, lineHeight: 20 },
-  termRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  termText: { flex: 1, fontSize: 12.5, color: COLORS.slate600, lineHeight: 18 },
+  ineligibleText: { fontSize: 12, fontWeight: '700', color: COLORS.amber700 },
+  cardTitle: { fontSize: 14, fontWeight: '800', color: COLORS.slate900 },
+  mapsChip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  mapsChipText: { fontSize: 11.5, fontWeight: '800' },
+
   branchItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -586,10 +757,11 @@ const styles = StyleSheet.create({
     borderColor: COLORS.slate200,
     backgroundColor: COLORS.slate50,
   },
-  branchName: { fontSize: 13.5, fontWeight: '800', color: COLORS.slate900 },
-  branchAddr: { fontSize: 12, color: COLORS.slate600, marginTop: 1 },
-  branchHours: { fontSize: 11, color: COLORS.slate500, marginTop: 3 },
-  slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  branchName: { fontSize: 13, fontWeight: '800', color: COLORS.slate900 },
+  branchAddr: { fontSize: 11.5, color: COLORS.slate600, marginTop: 1 },
+  branchMeta: { fontSize: 10.5, color: COLORS.slate500, marginTop: 2 },
+
+  slotsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -601,18 +773,40 @@ const styles = StyleSheet.create({
     borderColor: COLORS.slate200,
     backgroundColor: COLORS.slate50,
   },
-  slotText: { fontSize: 12, fontWeight: '700', color: COLORS.slate700 },
+  slotChipText: { fontSize: 12, fontWeight: '700', color: COLORS.slate700 },
   qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   qtyBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     backgroundColor: COLORS.slate100,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  qtyBtnText: { fontSize: 18, fontWeight: '800', color: COLORS.slate800 },
-  qtyVal: { fontSize: 15, fontWeight: '900', color: COLORS.slate900, minWidth: 20, textAlign: 'center' },
+  qtyBtnText: { fontSize: 17, fontWeight: '800', color: COLORS.slate800 },
+  qtyNum: { fontSize: 14.5, fontWeight: '900', color: COLORS.slate900 },
+
+  bodyText: { fontSize: 12.5, color: COLORS.slate600, lineHeight: 19 },
+  subInfoBox: {
+    padding: 11,
+    borderRadius: 12,
+    backgroundColor: COLORS.slate50,
+    borderWidth: 1,
+    borderColor: COLORS.slate100,
+    gap: 2,
+  },
+  subInfoLabel: { fontSize: 10.5, fontWeight: '600', color: COLORS.slate400 },
+  subInfoVal: { fontSize: 12, fontWeight: '700', color: COLORS.slate800 },
+  funPolicyBox: {
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: COLORS.violet50,
+    borderWidth: 1,
+    borderColor: COLORS.violet100,
+    gap: 4,
+  },
+  funPolicyTitle: { fontSize: 12, fontWeight: '800', color: '#4C1D95' },
+  funPolicyText: { fontSize: 11.5, color: COLORS.slate700, lineHeight: 16 },
 
   bottomBar: {
     position: 'absolute',
@@ -623,21 +817,19 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.slate200,
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 11,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     ...SHADOWS.lg,
   },
-  bottomHint: { fontSize: 10.5, color: COLORS.slate500, fontWeight: '600' },
-  bottomPrice: { fontSize: 15, fontWeight: '900' },
-  claimBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  bottomCaption: { fontSize: 10.5, fontWeight: '600', color: COLORS.slate500 },
+  bottomPrice: { fontSize: 14, fontWeight: '900' },
+  claimCta: {
     paddingHorizontal: 20,
     paddingVertical: 13,
-    borderRadius: 14,
+    borderRadius: 99,
+    ...SHADOWS.xs,
   },
-  claimBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
+  claimCtaText: { fontSize: 13, fontWeight: '900' },
 });

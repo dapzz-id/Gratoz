@@ -24,11 +24,13 @@ import {
   Star,
   Ticket,
   User as UserIcon,
+  Wallet,
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { FeedbackModal } from '../components/FeedbackModal';
+import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -71,6 +73,7 @@ export function AccountPage() {
   const [mobileSheet, setMobileSheet] = useState<AccountPanelKey | null>(null);
   const [desktopPanel, setDesktopPanel] = useState<AccountPanelKey>('profile');
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -559,6 +562,12 @@ export function AccountPage() {
           to="/favorites"
         />
         <MenuRowButton
+          icon={Wallet}
+          title="Saldo Gratoz & Top-up"
+          subtitle={`Rp ${Number(user?.wallet_balance ?? 0).toLocaleString('id-ID')} • Top-up via FluxPay`}
+          onClick={() => setWalletOpen(true)}
+        />
+        <MenuRowButton
           icon={Coins}
           title="Poin Gratoz"
           subtitle="Lihat perolehan dan penggunaan poin"
@@ -868,6 +877,7 @@ export function AccountPage() {
         onClose={() => setFeedbackOpen(false)}
         pageContext="/account"
       />
+      <WalletTopupModal open={walletOpen} onClose={() => setWalletOpen(false)} />
     </div>
   );
 }

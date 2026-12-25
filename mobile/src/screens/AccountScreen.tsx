@@ -1,325 +1,1016 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  Image,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, {
+  Defs,
+  LinearGradient as SvgLinearGradient,
+  Path,
+  Stop,
+} from 'react-native-svg';
 import {
   BarChart3,
+  Bell,
   Building2,
+  Camera,
+  CheckCircle2,
   ChevronRight,
+  Coins,
+  CreditCard,
   Heart,
   HelpCircle,
-  LogIn,
+  Info,
+  Layers,
   LogOut,
   MapPin,
   Megaphone,
-  MessageSquarePlus,
+  MessageSquareHeart,
+  Phone,
+  Settings,
+  Shield,
   ShieldCheck,
-  Store,
+  Star,
   Ticket,
   User as UserIcon,
+  Wallet,
+  X,
 } from 'lucide-react-native';
-import { CityPickerModal } from '../components/CityPickerModal';
+import { apiRequest } from '../api/client';
+import { GratozSmileWordmark } from '../components/CategoryIcon';
 import { FeedbackModal } from '../components/FeedbackModal';
+import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
+import { resolveImageSource } from '../utils/format';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+type AccountPanelKey = 'profile' | 'security' | 'verification' | 'points' | 'location';
+
+const PANEL_TITLES: Record<AccountPanelKey, string> = {
+  profile: 'Profil Saya',
+  security: 'Keamanan Akun',
+  verification: 'Data Verifikasi (Opsional)',
+  points: 'Poin Gratoz',
+  location: 'Alamat & Lokasi',
+};
+
+function getRolePillLabel(role?: string): string {
+  switch (role) {
+    case 'admin':
+      return 'Admin GRATOZ';
+    case 'partner_owner':
+      return 'Mitra GRATOZ';
+    case 'partner_staff':
+      return 'Kasir Mitra';
+    case 'marketing':
+      return 'Marketing GRATOZ';
+    case 'management':
+      return 'Management GRATOZ';
+    default:
+      return 'Member GRATOZ';
+  }
+}
 
 export function AccountScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
-  const { user, logout, locationLabel } = useAuth();
+  const { user, logout, refreshUser, unreadNotifications } = useAuth();
   const { showToast } = useToast();
-  const [cityOpen, setCityOpen] = useState(false);
+
+  const [name, setName] = useState(user?.name || '');
+  const [city, setCity] = useState(user?.city || 'Bekasi');
+  const [saving, setSaving] = useState(false);
+  const [mobileSheet, setMobileSheet] = useState<AccountPanelKey | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
+
+  const [stats, setStats] = useState({
+    activeVouchers: 0,
+    totalClaims: 0,
+    usedVouchers: 0,
+    favoritesCount: 0,
+  });
+
+  const loadStats = useCallback(async () => {
+    if (!user) return;
+    setName(user.name);
+    setCity(user.city || 'Bekasi');
+    try {
+      const [vRes, fRes] = await Promise.all([
+        apiRequest<{ counts?: { active: number; used?: number; history?: number } }>(
+          '/vouchers?tab=active'
+        ),
+        apiRequest<{ favorites: unknown[] }>('/favorites'),
+      ]);
+      const activeCount = vRes.counts?.active ?? 0;
+      const historyCount = vRes.counts?.history ?? 0;
+      const usedCount = vRes.counts?.used ?? 0;
+      setStats({
+        activeVouchers: activeCount,
+        usedVouchers: usedCount,
+        totalClaims: activeCount + historyCount,
+        favoritesCount: Array.isArray(fRes.favorites) ? fRes.favorites.length : 0,
+      });
+    } catch {
+      // ignore
+    }
+  }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadStats();
+    }, [loadStats])
+  );
+
+  useEffect(() => {
+    loadStats();
+  }, [loadStats]);
+
+  const handleSaveProfile = async () => {
+    if (!name.trim() || !city.trim()) {
+      showToast('Nama dan kota wajib diisi.', 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiRequest('/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ name: name.trim(), city: city.trim() }),
+      });
+      await refreshUser();
+      showToast('Profil berhasil diperbarui.', 'success');
+      setMobileSheet(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui profil', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleLogout = () => {
-    Alert.alert('Keluar Akun?', 'Anda perlu masuk kembali untuk mengakses voucher.', [
+    Alert.alert('Keluar dari Akun?', 'Anda dapat masuk kembali kapan saja.', [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Keluar',
         style: 'destructive',
         onPress: async () => {
           await logout();
-          showToast('Anda telah keluar dari akun GRATOZ.', 'info');
+          showToast('Anda telah keluar.', 'info');
         },
       },
     ]);
   };
 
-  const MenuItem = ({
+  const mobileHeader = (
+    <View style={[styles.header, { paddingTop: Math.max(insets.top + 6, 12) }]}>
+      <View style={styles.headerLeft}>
+        <GratozSmileWordmark size="sm" hideTagline />
+        <Text style={styles.headerTitle}>Akun Saya</Text>
+      </View>
+
+      {user && (
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Notifications')}
+            style={styles.headerIconBtn}
+          >
+            <Bell size={19} color={COLORS.forest} strokeWidth={2} />
+            {unreadNotifications > 0 && <View style={styles.redDot} />}
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setMobileSheet('security')}
+            style={styles.headerIconBtn}
+          >
+            <Settings size={19} color={COLORS.forest} strokeWidth={2} />
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+
+  if (!user) {
+    return (
+      <View style={styles.root}>
+        {mobileHeader}
+        <View style={styles.guestCenter}>
+          <View style={styles.guestIconBox}>
+            <UserIcon size={32} color={COLORS.green} />
+          </View>
+          <Text style={styles.guestTitle}>Akun GRATOZ</Text>
+          <Text style={styles.guestSub}>
+            Masuk dengan akun member, mitra usaha (GRATOZ Business), atau admin untuk mengelola profil Anda.
+          </Text>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
+            style={styles.guestLoginBtn}
+          >
+            <Text style={styles.guestLoginBtnText}>Masuk / Daftar OTP</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('StaffLogin')}
+            style={{ marginTop: 6 }}
+          >
+            <Text style={styles.staffLinkText}>Login Petugas / Kasir Cabang →</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const gratozPoints = stats.usedVouchers * 50;
+  const isProfileComplete = Boolean(user.name && user.city && user.email && user.phone);
+  const roleLabel = getRolePillLabel(user.role);
+  const hasPortalAccess =
+    user.role === 'partner_owner' ||
+    user.role === 'partner_staff' ||
+    user.role === 'marketing' ||
+    user.role === 'management' ||
+    user.role === 'admin';
+
+  const MenuRow = ({
     Icon,
-    label,
+    title,
     subtitle,
+    badge,
     onPress,
-    color = COLORS.green,
-    bg = COLORS.greenLight,
+    divider = false,
   }: {
-    Icon: typeof Heart;
-    label: string;
-    subtitle?: string;
+    Icon: typeof UserIcon;
+    title: string;
+    subtitle: string;
+    badge?: string;
     onPress: () => void;
-    color?: string;
-    bg?: string;
+    divider?: boolean;
   }) => (
-    <TouchableOpacity onPress={onPress} style={styles.menuItem}>
-      <View style={[styles.menuIcon, { backgroundColor: bg }]}>
-        <Icon size={18} color={color} />
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={onPress}
+      style={[styles.menuRow, divider && styles.menuRowBorder]}
+    >
+      <View style={styles.menuIconBox}>
+        <Icon size={18} color={COLORS.forest} strokeWidth={2} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.menuLabel}>{label}</Text>
-        {!!subtitle && <Text style={styles.menuSub}>{subtitle}</Text>}
+        <Text numberOfLines={1} style={styles.menuTitle}>
+          {title}
+        </Text>
+        <Text numberOfLines={1} style={styles.menuSubtitle}>
+          {subtitle}
+        </Text>
       </View>
-      <ChevronRight size={18} color={COLORS.slate400} />
+      {badge && (
+        <View style={styles.menuBadge}>
+          <Text style={styles.menuBadgeText}>{badge}</Text>
+        </View>
+      )}
+      <ChevronRight size={16} color={COLORS.green} />
     </TouchableOpacity>
   );
 
   return (
     <View style={styles.root}>
-      <LinearGradient
-        colors={[COLORS.forest, COLORS.green]}
-        style={[styles.header, { paddingTop: Math.max(insets.top + 16, 26) }]}
+      {mobileHeader}
+
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 115 }}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.profileRow}>
-          <View style={styles.avatar}>
-            {user ? (
-              <Text style={styles.avatarText}>
-                {user.name
-                  .split(' ')
-                  .slice(0, 2)
-                  .map((w) => w[0])
-                  .join('')
-                  .toUpperCase()}
+        {/* Emerald Wave Profile Hero Banner matching AccountPage.tsx */}
+        <LinearGradient
+          colors={['#045A38', '#097A4B', '#0E9A5C', '#18B46C']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroBanner}
+        >
+          <Svg
+            viewBox="0 0 420 132"
+            preserveAspectRatio="none"
+            style={StyleSheet.absoluteFill}
+          >
+            <Defs>
+              <SvgLinearGradient id="accW1" x1="180" y1="0" x2="420" y2="132" gradientUnits="userSpaceOnUse">
+                <Stop offset="0" stopColor="#34D399" stopOpacity="0.18" />
+                <Stop offset="1" stopColor="#4ADE80" stopOpacity="0.48" />
+              </SvgLinearGradient>
+              <SvgLinearGradient id="accW2" x1="0" y1="132" x2="260" y2="0" gradientUnits="userSpaceOnUse">
+                <Stop offset="0" stopColor="#023F27" stopOpacity="0.48" />
+                <Stop offset="1" stopColor="#065F3B" stopOpacity="0" />
+              </SvgLinearGradient>
+            </Defs>
+            <Path d="M0 90C90 112 190 66 290 92C350 108 388 64 420 42V132H0V90Z" fill="url(#accW1)" />
+            <Path d="M180 132C250 102 330 62 420 22V132H180Z" fill="#22C55E" fillOpacity={0.24} />
+            <Path d="M0 0H140C92 26 58 68 0 118V0Z" fill="url(#accW2)" />
+          </Svg>
+
+          <View style={styles.heroRow}>
+            <View style={{ position: 'relative' }}>
+              <View style={styles.avatarRing}>
+                {user.avatar_url ? (
+                  <Image
+                    source={resolveImageSource(user.avatar_url)}
+                    style={{ width: '100%', height: '100%' }}
+                  />
+                ) : (
+                  <Text style={styles.avatarInitial}>
+                    {user.name.charAt(0).toUpperCase()}
+                  </Text>
+                )}
+              </View>
+              <TouchableOpacity
+                onPress={() => setMobileSheet('profile')}
+                style={styles.cameraBtn}
+              >
+                <Camera size={13} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text numberOfLines={1} style={styles.heroName}>
+                {user.name}
               </Text>
-            ) : (
-              <UserIcon size={26} color={COLORS.greenDark} />
-            )}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.name}>{user ? user.name : 'Tamu GRATOZ'}</Text>
-            <Text style={styles.sub}>
-              {user
-                ? user.phone || user.email || user.member_number || 'Member Aktif'
-                : 'Masuk untuk menyimpan voucher & favorit'}
-            </Text>
-            {user && (
               <View style={styles.rolePill}>
-                <Text style={styles.roleText}>{user.role.replace('_', ' ').toUpperCase()}</Text>
+                <Text style={styles.rolePillText}>{roleLabel}</Text>
+              </View>
+              <View style={styles.contactRow}>
+                <Phone size={11} color="#A7F3D0" />
+                <Text numberOfLines={1} style={styles.contactText}>
+                  {user.phone || user.email}
+                </Text>
+                {user.is_verified && (
+                  <View style={styles.verifiedRow}>
+                    <CheckCircle2 size={13} color="#4ADE80" />
+                    <Text style={styles.verifiedText}>Terverifikasi</Text>
+                  </View>
+                )}
+              </View>
+              <Text numberOfLines={1} style={styles.memberNoText}>
+                {user.member_number ? `No. ${user.member_number} • ` : ''}Kota {user.city}
+              </Text>
+            </View>
+          </View>
+        </LinearGradient>
+
+        <View style={styles.contentWrap}>
+          {/* Floating 4-Column Stats Card */}
+          <View style={styles.statsCard}>
+            <TouchableOpacity
+              onPress={() =>
+                navigation.navigate('MainTabs', { screen: 'VouchersTab' })
+              }
+              style={styles.statCol}
+            >
+              <Ticket size={19} color={COLORS.forest} />
+              <Text numberOfLines={1} style={styles.statLabel}>
+                Voucher Aktif
+              </Text>
+              <Text style={styles.statNum}>{stats.activeVouchers}</Text>
+            </TouchableOpacity>
+            <View style={styles.statDiv} />
+            <TouchableOpacity
+              onPress={() =>
+                navigation.navigate('MainTabs', { screen: 'VouchersTab' })
+              }
+              style={styles.statCol}
+            >
+              <Layers size={19} color={COLORS.forest} />
+              <Text numberOfLines={1} style={styles.statLabel}>
+                Total Klaim
+              </Text>
+              <Text style={styles.statNum}>{stats.totalClaims}</Text>
+            </TouchableOpacity>
+            <View style={styles.statDiv} />
+            <TouchableOpacity
+              onPress={() =>
+                navigation.navigate('MainTabs', { screen: 'FavoritesTab' })
+              }
+              style={styles.statCol}
+            >
+              <Heart size={19} color={COLORS.forest} />
+              <Text numberOfLines={1} style={styles.statLabel}>
+                Favorit
+              </Text>
+              <Text style={styles.statNum}>{stats.favoritesCount}</Text>
+            </TouchableOpacity>
+            <View style={styles.statDiv} />
+            <TouchableOpacity
+              onPress={() => setMobileSheet('points')}
+              style={styles.statCol}
+            >
+              <View style={styles.goldStarBox}>
+                <Star size={11} color={COLORS.gold} fill={COLORS.gold} />
+              </View>
+              <Text numberOfLines={1} style={styles.statLabel}>
+                Poin Gratoz
+              </Text>
+              <Text style={[styles.statNum, { color: COLORS.forest }]}>
+                {gratozPoints}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Group 1: Profil & Keamanan */}
+          <View style={styles.groupCard}>
+            <MenuRow
+              Icon={UserIcon}
+              title="Profil Saya"
+              subtitle="Ubah data profil, nama, dan foto"
+              onPress={() => setMobileSheet('profile')}
+            />
+            <MenuRow
+              divider
+              Icon={Phone}
+              title="Keamanan Akun"
+              subtitle="Kata sandi, verifikasi nomor, dan keamanan login"
+              onPress={() => setMobileSheet('security')}
+            />
+            <MenuRow
+              divider
+              Icon={CreditCard}
+              title="Data Verifikasi (Opsional)"
+              subtitle="Lengkapi data untuk akses promo khusus"
+              badge={isProfileComplete ? 'Lengkap' : 'Belum Lengkap'}
+              onPress={() => setMobileSheet('verification')}
+            />
+          </View>
+
+          {/* Group 2: Aktivitas Member */}
+          <View style={styles.groupCard}>
+            <MenuRow
+              Icon={Ticket}
+              title="Riwayat Voucher"
+              subtitle="Lihat riwayat klaim dan penggunaan voucher"
+              onPress={() =>
+                navigation.navigate('MainTabs', { screen: 'VouchersTab' })
+              }
+            />
+            <MenuRow
+              divider
+              Icon={Heart}
+              title="Favorit Saya"
+              subtitle="Kelola penawaran yang disimpan"
+              onPress={() =>
+                navigation.navigate('MainTabs', { screen: 'FavoritesTab' })
+              }
+            />
+            <MenuRow
+              divider
+              Icon={Wallet}
+              title="Saldo Gratoz & Top-up"
+              subtitle={`Rp ${Number(user?.wallet_balance ?? 0).toLocaleString('id-ID')} • Top-up via FluxPay`}
+              onPress={() => setWalletOpen(true)}
+            />
+            <MenuRow
+              divider
+              Icon={Coins}
+              title="Poin Gratoz"
+              subtitle="Lihat perolehan dan penggunaan poin"
+              onPress={() => setMobileSheet('points')}
+            />
+          </View>
+
+          {/* Group 3: Pengaturan & Bantuan */}
+          <View style={styles.groupCard}>
+            <MenuRow
+              Icon={Bell}
+              title="Notifikasi"
+              subtitle="Atur informasi dan promo yang ingin diterima"
+              onPress={() => navigation.navigate('Notifications')}
+            />
+            <MenuRow
+              divider
+              Icon={MapPin}
+              title="Alamat & Lokasi"
+              subtitle="Atur lokasi utama untuk rekomendasi penawaran"
+              onPress={() => setMobileSheet('location')}
+            />
+            <MenuRow
+              divider
+              Icon={HelpCircle}
+              title="Pusat Bantuan"
+              subtitle="Panduan, pertanyaan umum, dan hubungi kami"
+              onPress={() => navigation.navigate('HelpCenter')}
+            />
+            <MenuRow
+              divider
+              Icon={MessageSquareHeart}
+              title="Masukan & Saran"
+              subtitle="Kirim saran fitur atau masukan ke tim Admin GRATOZ"
+              onPress={() => setFeedbackOpen(true)}
+            />
+            <MenuRow
+              divider
+              Icon={Info}
+              title="Tentang GRATOZ"
+              subtitle="Informasi aplikasi, syarat & ketentuan, dan kebijakan privasi"
+              onPress={() => navigation.navigate('HelpCenter', { topic: 'about' })}
+            />
+          </View>
+
+          {/* Conditional Portal Access */}
+          {hasPortalAccess && (
+            <View style={[styles.groupCard, { borderColor: COLORS.emerald200 }]}>
+              {(user.role === 'partner_owner' ||
+                user.role === 'partner_staff' ||
+                user.role === 'admin') && (
+                <MenuRow
+                  Icon={Building2}
+                  title="Portal GRATOZ Business"
+                  subtitle="Kelola penawaran, kuota, cabang & validasi kasir"
+                  onPress={() => navigation.navigate('BusinessPortal')}
+                />
+              )}
+              {(user.role === 'marketing' || user.role === 'admin') && (
+                <MenuRow
+                  divider
+                  Icon={Megaphone}
+                  title="Portal Marketing & Partnership"
+                  subtitle="Akuisisi mitra, kampanye & promo"
+                  onPress={() => navigation.navigate('MarketingPortal')}
+                />
+              )}
+              {(user.role === 'management' || user.role === 'admin') && (
+                <MenuRow
+                  divider
+                  Icon={BarChart3}
+                  title="Portal Executive Management"
+                  subtitle="Ringkasan performa & pertumbuhan"
+                  onPress={() => navigation.navigate('ManagementPortal')}
+                />
+              )}
+              {user.role === 'admin' && (
+                <MenuRow
+                  divider
+                  Icon={Shield}
+                  title="Admin Operasional GRATOZ"
+                  subtitle="Moderasi mitra, kategori & laporan"
+                  onPress={() => navigation.navigate('AdminPortal')}
+                />
+              )}
+            </View>
+          )}
+
+          <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
+            <LogOut size={16} color={COLORS.rose600} strokeWidth={2.3} />
+            <Text style={styles.logoutText}>Keluar dari Akun</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+
+      {/* Bottom Sheet Panel Modal matching AccountPage.tsx */}
+      <Modal
+        visible={!!mobileSheet}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setMobileSheet(null)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <View style={[styles.sheetCard, { paddingBottom: Math.max(insets.bottom + 18, 24) }]}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>
+                {mobileSheet ? PANEL_TITLES[mobileSheet] : ''}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setMobileSheet(null)}
+                style={styles.sheetCloseBtn}
+              >
+                <X size={18} color={COLORS.slate600} />
+              </TouchableOpacity>
+            </View>
+
+            {(mobileSheet === 'profile' || mobileSheet === 'location') && (
+              <View style={{ gap: 12 }}>
+                {mobileSheet === 'profile' && (
+                  <View>
+                    <Text style={styles.inputLabel}>Nama Tampilan</Text>
+                    <TextInput
+                      value={name}
+                      onChangeText={setName}
+                      style={styles.sheetInput}
+                    />
+                  </View>
+                )}
+                <View>
+                  <Text style={styles.inputLabel}>Kota / Wilayah Utama</Text>
+                  <TextInput
+                    value={city}
+                    onChangeText={setCity}
+                    placeholder="Mis. Bekasi, Jakarta, Bandung"
+                    placeholderTextColor={COLORS.slate400}
+                    style={styles.sheetInput}
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={handleSaveProfile}
+                  disabled={saving}
+                  style={styles.sheetPrimaryBtn}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.sheetPrimaryBtnText}>
+                      {mobileSheet === 'profile' ? 'Simpan Profil' : 'Simpan Lokasi Utama'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {mobileSheet === 'security' && (
+              <View style={{ gap: 12 }}>
+                <View style={styles.secBox}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.secKey}>Status Verifikasi</Text>
+                    <Text style={styles.secValGreen}>
+                      {user.is_verified ? 'Terverifikasi' : 'Belum Verifikasi'}
+                    </Text>
+                  </View>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.secKey}>Status Akun</Text>
+                    <Text style={styles.secValGreen}>
+                      {(user.account_status || 'active').toUpperCase()}
+                    </Text>
+                  </View>
+                  {!!user.phone && (
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.secKey}>Nomor HP</Text>
+                      <Text style={styles.secVal}>{user.phone}</Text>
+                    </View>
+                  )}
+                  {!!user.email && (
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.secKey}>Email</Text>
+                      <Text style={styles.secVal}>{user.email}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.secNote}>
+                  GRATOZ mendukung masuk aman menggunakan kode OTP sekali pakai (berlaku 10 menit) serta QR dinamis anti-screenshot saat penukaran voucher.
+                </Text>
+              </View>
+            )}
+
+            {mobileSheet === 'verification' && (
+              <View style={{ gap: 12 }}>
+                <View style={styles.privacyBanner}>
+                  <ShieldCheck size={17} color="#C27803" />
+                  <Text style={styles.privacyText}>
+                    <Text style={{ fontWeight: '800' }}>Tanpa KTP (Privacy by Design): </Text>
+                    GRATOZ hanya meminta data minimal — nama tampilan, kontak aktif (HP/Email), dan kota utama.
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setMobileSheet('profile')}
+                  style={styles.sheetPrimaryBtn}
+                >
+                  <Text style={styles.sheetPrimaryBtnText}>Perbarui Profil</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {mobileSheet === 'points' && (
+              <View style={{ gap: 12 }}>
+                <LinearGradient
+                  colors={['#045A38', '#0B7A4B']}
+                  style={styles.pointsHero}
+                >
+                  <View>
+                    <Text style={{ color: '#D1FAE5', fontSize: 11, fontWeight: '600' }}>
+                      Total Poin Gratoz
+                    </Text>
+                    <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '900' }}>
+                      {gratozPoints} Poin
+                    </Text>
+                  </View>
+                  <View style={styles.pointsStarBig}>
+                    <Star size={24} color={COLORS.gold} fill={COLORS.gold} />
+                  </View>
+                </LinearGradient>
+                <View style={styles.secBox}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.secKey}>Voucher berhasil ditukarkan</Text>
+                    <Text style={styles.secVal}>{stats.usedVouchers} Kali</Text>
+                  </View>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.secKey}>Perolehan per penukaran</Text>
+                    <Text style={styles.secValGreen}>+50 Poin</Text>
+                  </View>
+                </View>
+                <Text style={styles.secNote}>
+                  Setiap voucher yang berhasil diverifikasi petugas mitra otomatis menambahkan 50 Poin Gratoz ke akun Anda.
+                </Text>
               </View>
             )}
           </View>
         </View>
-      </LinearGradient>
+      </Modal>
 
-      <ScrollView contentContainerStyle={styles.body}>
-        {!user && (
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
-            style={styles.authCta}
-          >
-            <LogIn size={18} color={COLORS.slate950} />
-            <Text style={styles.authCtaText}>Masuk / Daftar Cepat via OTP</Text>
-          </TouchableOpacity>
-        )}
-
-        <View style={styles.card}>
-          <Text style={styles.cardHeader}>AKUN & AKTIVITAS</Text>
-          <MenuItem
-            Icon={Ticket}
-            label="Voucher Saya"
-            subtitle="QR dinamis & riwayat klaim"
-            onPress={() => navigation.navigate('MainTabs', { screen: 'VouchersTab' })}
-          />
-          <MenuItem
-            Icon={Heart}
-            label="Favorit Saya"
-            subtitle="Penawaran yang disimpan"
-            color={COLORS.rose600}
-            bg={COLORS.rose50}
-            onPress={() => navigation.navigate('Favorites')}
-          />
-          <MenuItem
-            Icon={MapPin}
-            label="Lokasi Preferensi"
-            subtitle={locationLabel}
-            onPress={() => setCityOpen(true)}
-          />
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardHeader}>PORTAL MITRA & OPERASIONAL</Text>
-          <MenuItem
-            Icon={Store}
-            label="GRATOZ Business"
-            subtitle="Dashboard mitra, kelola penawaran & verifikasi QR"
-            onPress={() => navigation.navigate('BusinessPortal')}
-          />
-          <MenuItem
-            Icon={Building2}
-            label="Login Petugas Cabang"
-            subtitle="Akses kasir menggunakan kode cabang"
-            color={COLORS.amber700}
-            bg={COLORS.amber50}
-            onPress={() => navigation.navigate('StaffLogin')}
-          />
-          <MenuItem
-            Icon={Megaphone}
-            label="Portal Marketing"
-            subtitle="Pipeline prospek mitra & kampanye"
-            color={COLORS.violet700}
-            bg={COLORS.violet50}
-            onPress={() => navigation.navigate('MarketingPortal')}
-          />
-          <MenuItem
-            Icon={BarChart3}
-            label="Portal Management"
-            subtitle="KPI strategis & keputusan ekspansi"
-            color={COLORS.blue700}
-            bg={COLORS.blue50}
-            onPress={() => navigation.navigate('ManagementPortal')}
-          />
-          <MenuItem
-            Icon={ShieldCheck}
-            label="Admin GRATOZ"
-            subtitle="Moderasi penawaran, tiket & audit log"
-            color={COLORS.slate800}
-            bg={COLORS.slate100}
-            onPress={() => navigation.navigate('AdminPortal')}
-          />
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardHeader}>BANTUAN & DUKUNGAN</Text>
-          <MenuItem
-            Icon={HelpCircle}
-            label="Pusat Bantuan"
-            subtitle="FAQ & tiket pengaduan"
-            onPress={() => navigation.navigate('HelpCenter')}
-          />
-          <MenuItem
-            Icon={MessageSquarePlus}
-            label="Kirim Masukan & Saran"
-            subtitle="Bantu kembangkan ekosistem GRATOZ"
-            onPress={() => setFeedbackOpen(true)}
-          />
-        </View>
-
-        {user && (
-          <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
-            <LogOut size={17} color={COLORS.rose600} />
-            <Text style={styles.logoutText}>Keluar dari Akun</Text>
-          </TouchableOpacity>
-        )}
-
-        <Text style={styles.version}>GRATOZ Mobile v1.0.0 • React Native + Expo</Text>
-      </ScrollView>
-
-      <CityPickerModal visible={cityOpen} onClose={() => setCityOpen(false)} />
       <FeedbackModal
         visible={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
         pageContext="mobile_account"
       />
+      <WalletTopupModal visible={walletOpen} onClose={() => setWalletOpen(false)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.bg },
+  root: { flex: 1, backgroundColor: '#F7FAF8' },
   header: {
-    paddingHorizontal: 18,
-    paddingBottom: 24,
-    borderBottomLeftRadius: 26,
-    borderBottomRightRadius: 26,
-  },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
     backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...SHADOWS.sm,
-  },
-  avatarText: { fontSize: 20, fontWeight: '900', color: COLORS.greenDark },
-  name: { fontSize: 19, fontWeight: '900', color: '#FFFFFF' },
-  sub: { fontSize: 12, color: '#D1FAE5', marginTop: 2 },
-  rolePill: {
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    backgroundColor: COLORS.gold,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 99,
-  },
-  roleText: { fontSize: 9.5, fontWeight: '900', color: COLORS.slate950 },
-  body: { padding: 16, gap: 14, paddingBottom: 115 },
-  authCta: {
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.slate100,
+    paddingHorizontal: 14,
+    paddingBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerTitle: { fontSize: 14.5, fontWeight: '800', color: COLORS.slate900 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  headerIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: COLORS.gold,
-    paddingVertical: 14,
-    borderRadius: 16,
-    ...SHADOWS.xs,
+    position: 'relative',
   },
-  authCtaText: { fontSize: 14, fontWeight: '900', color: COLORS.slate950 },
-  card: {
-    backgroundColor: '#FFFFFF',
+  redDot: {
+    position: 'absolute',
+    top: 5,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.rose500,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+
+  guestCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+    gap: 12,
+  },
+  guestIconBox: {
+    width: 64,
+    height: 64,
     borderRadius: 18,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: COLORS.slate200,
+    backgroundColor: COLORS.emerald50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestTitle: { fontSize: 20, fontWeight: '900', color: COLORS.slate900 },
+  guestSub: { fontSize: 13, color: COLORS.slate500, textAlign: 'center', lineHeight: 19 },
+  guestLoginBtn: {
+    backgroundColor: COLORS.green,
+    paddingHorizontal: 24,
+    paddingVertical: 13,
+    borderRadius: 99,
     ...SHADOWS.xs,
   },
-  cardHeader: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: COLORS.slate400,
-    letterSpacing: 0.7,
+  guestLoginBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
+  staffLinkText: { fontSize: 12, fontWeight: '700', color: COLORS.forest },
+
+  heroBanner: {
     paddingHorizontal: 16,
-    paddingVertical: 6,
+    paddingTop: 20,
+    paddingBottom: 44,
+    position: 'relative',
+    overflow: 'hidden',
   },
-  menuItem: {
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatarRing: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 3.5,
+    borderColor: 'rgba(255,255,255,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarInitial: { color: '#FFFFFF', fontSize: 26, fontWeight: '900' },
+  cameraBtn: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.forest,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroName: { fontSize: 19, fontWeight: '900', color: '#FFFFFF' },
+  rolePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFD23F',
+    paddingHorizontal: 10,
+    paddingVertical: 2.5,
+    borderRadius: 99,
+  },
+  rolePillText: { fontSize: 10.5, fontWeight: '800', color: COLORS.slate950 },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  contactText: { fontSize: 11, fontWeight: '600', color: '#ECFDF5', flexShrink: 1 },
+  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginLeft: 4 },
+  verifiedText: { fontSize: 10.5, fontWeight: '700', color: '#D1FAE5' },
+  memberNoText: { fontSize: 10.5, color: 'rgba(209,250,229,0.92)' },
+
+  contentWrap: { paddingHorizontal: 14, gap: 12 },
+  statsCard: {
+    marginTop: -24,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(226,232,240,0.85)',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    ...SHADOWS.md,
+  },
+  statCol: { flex: 1, alignItems: 'center', gap: 3 },
+  statDiv: { width: 1, height: 34, backgroundColor: COLORS.slate100 },
+  statLabel: { fontSize: 9, fontWeight: '500', color: COLORS.slate500 },
+  statNum: { fontSize: 13, fontWeight: '900', color: COLORS.slate900 },
+  goldStarBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FFF4C4',
+    borderWidth: 1,
+    borderColor: COLORS.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  groupCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(226,232,240,0.85)',
+    overflow: 'hidden',
+    ...SHADOWS.xs,
+  },
+  menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  menuIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+  menuRowBorder: { borderTopWidth: 1, borderTopColor: COLORS.slate100 },
+  menuIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: COLORS.emerald50,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  menuLabel: { fontSize: 14, fontWeight: '700', color: COLORS.slate900 },
-  menuSub: { fontSize: 11.5, color: COLORS.slate500, marginTop: 1 },
+  menuTitle: { fontSize: 12.5, fontWeight: '800', color: COLORS.slate900 },
+  menuSubtitle: { fontSize: 10, color: COLORS.slate500, marginTop: 1 },
+  menuBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 2.5,
+    borderRadius: 99,
+    backgroundColor: '#E6F5EE',
+  },
+  menuBadgeText: { fontSize: 9.5, fontWeight: '800', color: COLORS.forest },
+
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: COLORS.rose50,
-    borderWidth: 1,
-    borderColor: '#FECDD3',
     paddingVertical: 13,
-    borderRadius: 14,
+    borderRadius: 16,
+    backgroundColor: '#FFF3F3',
+    borderWidth: 1,
+    borderColor: 'rgba(254,205,211,0.9)',
   },
-  logoutText: { color: COLORS.rose600, fontWeight: '800', fontSize: 14 },
-  version: { textAlign: 'center', fontSize: 11, color: COLORS.slate400, marginTop: 4 },
+  logoutText: { fontSize: 13, fontWeight: '800', color: COLORS.rose600 },
+
+  // Sheet
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.48)',
+    justifyContent: 'flex-end',
+  },
+  sheetCard: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 18,
+    gap: 14,
+    ...SHADOWS.lg,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.slate100,
+  },
+  sheetTitle: { fontSize: 16, fontWeight: '800', color: COLORS.slate900 },
+  sheetCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.slate100,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inputLabel: { fontSize: 12, fontWeight: '700', color: COLORS.slate700, marginBottom: 6 },
+  sheetInput: {
+    borderWidth: 1,
+    borderColor: COLORS.slate200,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 44,
+    fontSize: 13.5,
+    color: COLORS.slate900,
+  },
+  sheetPrimaryBtn: {
+    backgroundColor: COLORS.green,
+    paddingVertical: 13,
+    borderRadius: 99,
+    alignItems: 'center',
+  },
+  sheetPrimaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  secBox: {
+    backgroundColor: COLORS.slate50,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.slate200,
+    padding: 14,
+    gap: 8,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  secKey: { fontSize: 12, color: COLORS.slate600, fontWeight: '600' },
+  secVal: { fontSize: 12, color: COLORS.slate900, fontWeight: '800' },
+  secValGreen: { fontSize: 12, color: COLORS.green, fontWeight: '800' },
+  secNote: { fontSize: 12, color: COLORS.slate600, lineHeight: 18 },
+  privacyBanner: {
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: '#FFF9E8',
+    borderWidth: 1,
+    borderColor: '#F5E3AC',
+  },
+  privacyText: { flex: 1, fontSize: 12, color: COLORS.slate800, lineHeight: 17 },
+  pointsHero: {
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pointsStarBig: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFF4C4',
+    borderWidth: 2,
+    borderColor: '#FFD23F',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

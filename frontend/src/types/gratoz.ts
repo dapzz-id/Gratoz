@@ -88,9 +88,74 @@ export interface User {
   avatar_url?: string | null;
   is_verified: boolean;
   account_status?: 'active' | 'restricted' | 'suspended';
+  wallet_balance?: number;
   privacy_consent_at?: string | null;
   owned_partners?: PartnerSummary[];
   staff_assignment?: StaffAssignment | null;
+}
+
+export type FluxPayMethodType = 'qris' | 'va' | 'ewallet' | 'retail' | 'payment_link';
+
+export interface FluxPayPaymentMethod {
+  method: string;
+  type: 'qris' | 'va' | 'ewallet' | 'retail';
+  code: string;
+  name: string;
+  fee?: { percent: number; flat: number };
+  fee_bearer?: string;
+  min_amount?: number;
+  max_amount?: number;
+}
+
+export interface WalletTopup {
+  id: number;
+  user_id: number;
+  reference_id: string;
+  fluxpay_transaction_id: string | null;
+  method_type: FluxPayMethodType;
+  method_code: string | null;
+  amount: number;
+  fee: number;
+  total_payment: number;
+  net_amount: number;
+  status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'failed';
+  payment_payload?: {
+    qr_string?: string;
+    bank?: string;
+    bank_name?: string;
+    va_number?: string;
+    checkout_url?: string;
+    retailer?: string;
+    payment_code?: string;
+    [key: string]: unknown;
+  } | null;
+  checkout_url?: string | null;
+  expires_at?: string | null;
+  paid_at?: string | null;
+  cancelled_at?: string | null;
+  created_at: string;
+}
+
+export interface WalletTransaction {
+  id: number;
+  user_id: number;
+  type: 'topup' | 'debit' | 'refund' | 'adjustment';
+  amount: number;
+  balance_before: number;
+  balance_after: number;
+  description: string;
+  reference_type?: string | null;
+  reference_id?: number | null;
+  created_at: string;
+}
+
+export interface WalletSummaryResponse {
+  wallet_balance: number;
+  min_topup: number;
+  max_topup: number;
+  fluxpay_configured: boolean;
+  transactions: WalletTransaction[];
+  topups: WalletTopup[];
 }
 
 export interface Category {

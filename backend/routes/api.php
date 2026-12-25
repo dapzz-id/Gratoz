@@ -5,8 +5,10 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\FeedbackController;
+use App\Http\Controllers\Api\V1\FluxPayWebhookController;
 use App\Http\Controllers\Api\V1\MemberVoucherController;
 use App\Http\Controllers\Api\V1\OperationsController;
+use App\Http\Controllers\Api\V1\WalletController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -32,6 +34,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/partners', [CatalogController::class, 'partners']);
         Route::get('/partners/{slugOrId}', [CatalogController::class, 'showPartner']);
     });
+
+    Route::post('/webhooks/fluxpay', FluxPayWebhookController::class)->middleware('throttle:fluxpay-webhook');
 
     Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:feedback');
 
@@ -60,6 +64,13 @@ Route::prefix('v1')->group(function () {
         Route::get('/support-tickets', [MemberVoucherController::class, 'tickets']);
         Route::post('/support-tickets', [MemberVoucherController::class, 'createTicket'])->middleware('throttle:feedback');
         Route::get('/feedback/mine', [FeedbackController::class, 'mine']);
+
+        // Wallet & Top-up Saldo (FluxPay)
+        Route::get('/wallet', [WalletController::class, 'index'])->middleware('throttle:topup-read');
+        Route::get('/wallet/payment-methods', [WalletController::class, 'paymentMethods'])->middleware('throttle:topup-read');
+        Route::post('/wallet/topup', [WalletController::class, 'storeTopup'])->middleware('throttle:topup-create');
+        Route::get('/wallet/topups/{walletTopup}', [WalletController::class, 'showTopup'])->middleware('throttle:topup-read');
+        Route::post('/wallet/topups/{walletTopup}/cancel', [WalletController::class, 'cancelTopup'])->middleware('throttle:topup-create');
 
         // GRATOZ Business (Partner Owner & Branch Staff + Admin oversight)
         Route::prefix('business')->middleware('role:partner_owner,partner_staff,admin')->group(function () {
