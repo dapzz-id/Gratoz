@@ -82,15 +82,23 @@ export function OfferCard({
             </TouchableOpacity>
           )}
           <View style={styles.partnerEmblem}>
-            <Text
-              numberOfLines={2}
-              style={[
-                styles.partnerEmblemText,
-                { color: isFun ? COLORS.violet700 : '#8B4513' },
-              ]}
-            >
-              {shortPartnerLabel}
-            </Text>
+            {offer.partner?.logo_url ? (
+              <Image
+                source={resolveImageSource(offer.partner.logo_url)}
+                style={styles.partnerLogoImg}
+                resizeMode="contain"
+              />
+            ) : (
+              <Text
+                numberOfLines={2}
+                style={[
+                  styles.partnerEmblemText,
+                  { color: isFun ? COLORS.violet700 : '#8B4513' },
+                ]}
+              >
+                {shortPartnerLabel}
+              </Text>
+            )}
           </View>
         </View>
 
@@ -196,15 +204,23 @@ export function OfferCard({
             </TouchableOpacity>
           )}
           <View style={styles.partnerEmblem}>
-            <Text
-              numberOfLines={2}
-              style={[
-                styles.partnerEmblemText,
-                { color: isFun ? COLORS.violet700 : '#8B4513' },
-              ]}
-            >
-              {shortPartnerLabel}
-            </Text>
+            {offer.partner?.logo_url ? (
+              <Image
+                source={resolveImageSource(offer.partner.logo_url)}
+                style={styles.partnerLogoImg}
+                resizeMode="contain"
+              />
+            ) : (
+              <Text
+                numberOfLines={2}
+                style={[
+                  styles.partnerEmblemText,
+                  { color: isFun ? COLORS.violet700 : '#8B4513' },
+                ]}
+              >
+                {shortPartnerLabel}
+              </Text>
+            )}
           </View>
           <LinearGradient
             colors={isBonus ? [COLORS.amber400, COLORS.amber600] : ['#18AA67', COLORS.green]}
@@ -254,6 +270,9 @@ export function OfferCard({
     const locationText = branch
       ? `${offer.partner?.name} - ${branch.district || branch.city}`
       : offer.partner?.name;
+    const isDrink =
+      /minum|kopi|teh|kafe|matcha|jus/i.test(offer.subcategory || '') ||
+      /kopi|teh|matcha|jus|es /i.test(offer.title || '');
 
     return (
       <TouchableOpacity
@@ -262,15 +281,29 @@ export function OfferCard({
         style={styles.foodListCard}
       >
         <View style={styles.foodListImageWrap}>
-          <Image source={imageSrc} style={styles.fillImage} resizeMode="cover" />
-          <View
-            style={[
-              styles.topLeftBadge,
-              { backgroundColor: isBonus ? COLORS.amber500 : COLORS.green },
-            ]}
+          <Image
+            source={imageSrc}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+          <LinearGradient
+            colors={['rgba(0,0,0,0.14)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.2)']}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={
+              isBonus
+                ? [COLORS.amber500, COLORS.amber600]
+                : isFun
+                ? ['#7C3AED', '#6D28D9']
+                : [COLORS.green, COLORS.green]
+            }
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.topLeftBadge}
           >
             <Text style={styles.topLeftBadgeText}>{formatBadgeTitle(offer.badge_text)}</Text>
-          </View>
+          </LinearGradient>
           {onToggleFavorite && (
             <TouchableOpacity
               onPress={() => onToggleFavorite(offer.id)}
@@ -292,7 +325,7 @@ export function OfferCard({
               {offer.title}
             </Text>
             <View style={styles.inlineRow}>
-              <MapPin size={11} color={COLORS.green} />
+              <MapPin size={11} color={isFun ? COLORS.violet600 : COLORS.green} />
               <Text numberOfLines={1} style={styles.foodListLoc}>
                 {locationText}
               </Text>
@@ -300,20 +333,44 @@ export function OfferCard({
             {showStrikeFree && (
               <View style={styles.priceRow}>
                 <Text style={styles.strikeMd}>{formatRupiah(originalPrice)}</Text>
-                <Text style={styles.freeMd}>Rp 0</Text>
+                <Text
+                  style={[
+                    styles.freeMd,
+                    { color: isFun ? COLORS.violet700 : COLORS.green },
+                  ]}
+                >
+                  Rp 0
+                </Text>
               </View>
             )}
           </View>
           <View style={styles.foodListGrid}>
             <View style={styles.foodListMetaItem}>
-              <FoodGlyph size={11} color={COLORS.green} />
+              {isFun ? (
+                <FunTicketsGlyph
+                  size={12}
+                  color={COLORS.violet600}
+                  cutoutColor="#FFFFFF"
+                />
+              ) : (
+                <FoodGlyph
+                  size={11}
+                  color={isDrink ? COLORS.teal600 : COLORS.green}
+                />
+              )}
               <Text numberOfLines={1} style={styles.metaText}>
                 {offer.quota_total} kuota
               </Text>
             </View>
             <View style={styles.foodListMetaItem}>
               <View style={styles.goldDot} />
-              <Text numberOfLines={1} style={styles.metaTextGreen}>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.metaTextGreen,
+                  isFun && { color: COLORS.violet700 },
+                ]}
+              >
                 Tersisa {offer.quota_remaining}
               </Text>
             </View>
@@ -659,6 +716,7 @@ const styles = StyleSheet.create({
     padding: 3,
     ...SHADOWS.sm,
   },
+  partnerLogoImg: { width: '100%', height: '100%', borderRadius: 6 },
   partnerEmblemText: { fontSize: 6.5, fontWeight: '900', textAlign: 'center', lineHeight: 8 },
   memberBody: { padding: 8, gap: 6 },
   memberTopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
@@ -736,7 +794,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...SHADOWS.xs,
   },
-  foodListImageWrap: { width: 126, minHeight: 112, backgroundColor: COLORS.slate100 },
+  foodListImageWrap: {
+    width: 132,
+    minHeight: 114,
+    backgroundColor: COLORS.slate100,
+    position: 'relative',
+    overflow: 'hidden',
+  },
   topLeftBadge: {
     position: 'absolute',
     top: 8,

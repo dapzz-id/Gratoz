@@ -1,17 +1,40 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Check, LocateFixed, MapPin, X } from 'lucide-react-native';
+import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { CITIES, COLORS, SHADOWS } from '../theme';
 
 export function CityPickerModal({
   visible,
   onClose,
+  accent = 'emerald',
 }: {
   visible: boolean;
   onClose: () => void;
+  accent?: 'emerald' | 'violet';
 }) {
   const { city, setCity, isRealtimeActive, enableRealtimeLocation } = useAuth();
+  const [cityList, setCityList] = useState<string[]>(CITIES);
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    apiRequest<{ cities: { name: string }[] }>('/cities')
+      .then((res) => {
+        if (!active || !Array.isArray(res.cities)) return;
+        const names = res.cities.map((c) => c.name).filter(Boolean);
+        const merged = Array.from(new Set(['Semua Kota', ...names]));
+        if (merged.length > 1) setCityList(merged);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [visible]);
+
+  const primaryColor = accent === 'violet' ? COLORS.violet700 : COLORS.green;
+  const lightBg = accent === 'violet' ? COLORS.violet50 : COLORS.greenLight;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -30,18 +53,21 @@ export function CityPickerModal({
                 enableRealtimeLocation();
                 onClose();
               }}
-              style={[styles.gpsBtn, isRealtimeActive && styles.gpsBtnActive]}
+              style={[
+                styles.gpsBtn,
+                isRealtimeActive && { backgroundColor: lightBg, borderColor: primaryColor },
+              ]}
             >
-              <LocateFixed size={18} color={isRealtimeActive ? COLORS.green : COLORS.slate700} />
+              <LocateFixed size={18} color={isRealtimeActive ? primaryColor : COLORS.slate700} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.gpsTitle}>Gunakan Lokasi GPS Real-Time</Text>
                 <Text style={styles.gpsSub}>Tampilkan penawaran terdekat dari posisi Anda</Text>
               </View>
-              {isRealtimeActive && <Check size={18} color={COLORS.green} />}
+              {isRealtimeActive && <Check size={18} color={primaryColor} />}
             </TouchableOpacity>
 
             <Text style={styles.sectionLabel}>ATAU PILIH KOTA</Text>
-            {CITIES.map((item) => {
+            {cityList.map((item) => {
               const active = !isRealtimeActive && city === item;
               return (
                 <TouchableOpacity
@@ -50,13 +76,18 @@ export function CityPickerModal({
                     setCity(item);
                     onClose();
                   }}
-                  style={[styles.cityRow, active && styles.cityRowActive]}
+                  style={[styles.cityRow, active && { backgroundColor: lightBg }]}
                 >
-                  <MapPin size={16} color={active ? COLORS.green : COLORS.slate400} />
-                  <Text style={[styles.cityText, active && styles.cityTextActive]}>
-                    {item}
+                  <MapPin size={16} color={active ? primaryColor : COLORS.slate400} />
+                  <Text
+                    style={[
+                      styles.cityText,
+                      active && { color: primaryColor, fontWeight: '800' },
+                    ]}
+                  >
+                    {item === 'Semua Kota' ? 'Semua Lokasi' : item}
                   </Text>
-                  {active && <Check size={16} color={COLORS.green} />}
+                  {active && <Check size={16} color={primaryColor} />}
                 </TouchableOpacity>
               );
             })}
@@ -104,7 +135,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.slate200,
   },
-  gpsBtnActive: { backgroundColor: COLORS.greenLight, borderColor: COLORS.green },
   gpsTitle: { fontSize: 13.5, fontWeight: '800', color: COLORS.slate900 },
   gpsSub: { fontSize: 11.5, color: COLORS.slate500, marginTop: 2 },
   sectionLabel: {
@@ -124,7 +154,5 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderRadius: 12,
   },
-  cityRowActive: { backgroundColor: COLORS.greenLight },
   cityText: { flex: 1, fontSize: 14, fontWeight: '600', color: COLORS.slate700 },
-  cityTextActive: { color: COLORS.greenDark, fontWeight: '800' },
 });

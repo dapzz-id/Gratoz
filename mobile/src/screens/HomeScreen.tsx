@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Dimensions,
   Easing,
   Image,
+  Linking,
   Modal,
   RefreshControl,
   ScrollView,
@@ -54,13 +55,14 @@ import {
   StorefrontPartnerEmblem,
 } from '../components/CategoryIcon';
 import { ComingSoonModal } from '../components/ComingSoonModal';
+import { GratozLogo } from '../components/GratozLogo';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { OfferCard } from '../components/OfferCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
-import type { Category, Offer } from '../types/gratoz';
+import type { Category, HomeBanner, Offer } from '../types/gratoz';
 import { LOCAL_IMAGES, resolveImageSource } from '../utils/format';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -89,6 +91,187 @@ const MEMBER_CAT_LABEL: Record<string, string> = {
   services: 'HOME & SERVICES',
   'learn-events': 'LEARN & EVENTS',
 };
+
+const FALLBACK_GUEST_BANNERS: HomeBanner[] = [
+  {
+    id: -1,
+    title: 'Nikmati Berbagai Manfaat Gratis',
+    highlight_text: 'Manfaat Gratis',
+    subtitle:
+      'Makan, hiburan, perawatan, kebutuhan harian, layanan, perjalanan, hingga edukasi & event — di satu aplikasi.',
+    badge_text: null,
+    cta_label: 'Lihat Penawaran',
+    link_url: '/categories',
+    display_mode: 'template',
+    template_key: 'main',
+    theme_color: 'emerald',
+    image_url: '/images/ayam-geprek.jpg',
+    sort_order: 1,
+    is_active: true,
+    show_on_mobile: true,
+    show_on_member_mobile: false,
+    show_on_desktop: false,
+  },
+  {
+    id: -2,
+    title: 'Makan Gratis Nasi Ayam Geprek',
+    highlight_text: null,
+    subtitle: 'Hanya untuk pengguna GRATOZ',
+    badge_text: null,
+    cta_label: 'Lihat Penawaran',
+    link_url: '/offers/nasi-ayam-geprek-spesial',
+    display_mode: 'template',
+    template_key: 'food',
+    theme_color: 'emerald',
+    image_url: '/images/ayam-geprek.jpg',
+    sort_order: 2,
+    is_active: true,
+    show_on_mobile: true,
+    show_on_member_mobile: true,
+    show_on_desktop: true,
+  },
+  {
+    id: -3,
+    title: 'Nonton, Nyanyi, Main, Semua Gratis!',
+    highlight_text: null,
+    subtitle: 'Nikmati berbagai penawaran hiburan seru dari mitra GRATOZ.',
+    badge_text: 'FUN',
+    cta_label: 'Lihat Semua',
+    link_url: '/category/fun',
+    display_mode: 'template',
+    template_key: 'fun',
+    theme_color: 'purple',
+    image_url: '/images/karaoke-fun.jpg',
+    sort_order: 3,
+    is_active: true,
+    show_on_mobile: true,
+    show_on_member_mobile: true,
+    show_on_desktop: true,
+  },
+];
+
+const FALLBACK_MEMBER_BANNERS: HomeBanner[] = [
+  {
+    id: -100,
+    title: 'Nikmati Berbagai Penawaran Gratis',
+    highlight_text: 'Gratis',
+    subtitle: 'Penawaran gratis pilihan untuk member GRATOZ.',
+    badge_text: 'MEMBER',
+    cta_label: 'Lihat Penawaran',
+    link_url: '/category/food',
+    display_mode: 'template',
+    template_key: 'member_main',
+    theme_color: 'emerald',
+    image_url: '/images/member-promo-food.jpg',
+    sort_order: 0,
+    is_active: true,
+    show_on_mobile: false,
+    show_on_member_mobile: true,
+    show_on_desktop: false,
+  },
+  {
+    ...FALLBACK_GUEST_BANNERS[1],
+    id: -21,
+    badge_text: 'FOOD • GRATIS',
+  },
+  {
+    ...FALLBACK_GUEST_BANNERS[2],
+    id: -22,
+    title: 'Nyanyi & Main, Semua Gratis!',
+  },
+];
+
+function splitTitleTwoLines(title: string, highlight?: string | null): [string, string] {
+  const clean = (title || '').trim();
+  if (!clean) return ['Nikmati Berbagai', 'Manfaat Gratis'];
+  if (highlight && clean.includes(highlight)) {
+    const idx = clean.indexOf(highlight);
+    const before = clean.slice(0, idx).trim();
+    const rest = clean.slice(idx).trim();
+    if (before && rest) return [before, rest];
+  }
+  const words = clean.split(/\s+/);
+  if (words.length <= 2) return [clean, ''];
+  const mid = Math.ceil(words.length / 2);
+  return [words.slice(0, mid).join(' '), words.slice(mid).join(' ')];
+}
+
+function getBannerTheme(theme: HomeBanner['theme_color']): {
+  base: string;
+  grad: [string, string, string, string];
+  dot: string;
+} {
+  switch (theme) {
+    case 'purple':
+      return {
+        base: '#120642',
+        grad: ['#120642', '#1C0A5E', 'rgba(28,10,94,0.84)', 'rgba(28,10,94,0)'],
+        dot: '#2B127C',
+      };
+    case 'amber':
+      return {
+        base: '#78350F',
+        grad: ['#78350F', '#92400E', 'rgba(146,64,14,0.84)', 'rgba(146,64,14,0)'],
+        dot: '#D97706',
+      };
+    case 'blue':
+      return {
+        base: '#0C4A6E',
+        grad: ['#0C4A6E', '#0369A1', 'rgba(3,105,161,0.84)', 'rgba(3,105,161,0)'],
+        dot: '#0284C7',
+      };
+    default:
+      return {
+        base: '#044B2F',
+        grad: ['#044B2F', '#065B39', 'rgba(6,91,57,0.85)', 'rgba(6,91,57,0)'],
+        dot: COLORS.green,
+      };
+  }
+}
+
+function navigateBannerUrl(url: string | null | undefined, navigation: Nav) {
+  const trimmed = (url || '').trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    Linking.openURL(trimmed).catch(() => {});
+    return;
+  }
+  const offerMatch = trimmed.match(/^\/offers\/([^/?#]+)/i);
+  if (offerMatch) {
+    navigation.navigate('OfferDetail', { slug: offerMatch[1] });
+    return;
+  }
+  const catMatch = trimmed.match(/^\/category\/([^/?#]+)/i);
+  if (catMatch) {
+    navigation.navigate('CategoryOffers', { slug: catMatch[1] });
+    return;
+  }
+  const partnerMatch = trimmed.match(/^\/partners\/([^/?#]+)/i);
+  if (partnerMatch) {
+    navigation.navigate('PublicPartner', { slug: partnerMatch[1] });
+    return;
+  }
+  if (trimmed === '/vouchers') {
+    navigation.navigate('MainTabs', { screen: 'VouchersTab' });
+    return;
+  }
+  if (trimmed === '/favorites') {
+    navigation.navigate('MainTabs', { screen: 'FavoritesTab' });
+    return;
+  }
+  if (trimmed === '/account') {
+    navigation.navigate('MainTabs', { screen: 'AccountTab' });
+    return;
+  }
+  if (trimmed === '/business') {
+    navigation.navigate('BusinessPortal');
+    return;
+  }
+  if (trimmed === '/admin') {
+    navigation.navigate('AdminPortal');
+    return;
+  }
+  navigation.navigate('MainTabs', { screen: 'CategoriesTab' });
+}
 
 function MainBlueprintHeroBanner({
   width,
@@ -225,6 +408,8 @@ export function HomeScreen() {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [homeBanners, setHomeBanners] = useState<HomeBanner[]>([]);
+  const [bannersLoaded, setBannersLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [mobileSearch, setMobileSearch] = useState('');
@@ -286,18 +471,45 @@ export function HomeScreen() {
     };
   }, [dishFloat, dishSpin, ringSpin]);
 
-  // Auto-slide 3 banners every 4.2s matching HomePage.tsx
+  const activeMobileSlides = useMemo<HomeBanner[]>(() => {
+    if (!bannersLoaded) return FALLBACK_GUEST_BANNERS;
+    const filtered = homeBanners.filter((b) => b.is_active && b.show_on_mobile);
+    return filtered.length > 0 ? filtered : FALLBACK_GUEST_BANNERS;
+  }, [bannersLoaded, homeBanners]);
+
+  const activeMemberMobileSlides = useMemo<HomeBanner[]>(() => {
+    if (!bannersLoaded) return FALLBACK_MEMBER_BANNERS;
+    const filtered = homeBanners.filter((b) => b.is_active && b.show_on_member_mobile);
+    return filtered.length > 0 ? filtered : FALLBACK_MEMBER_BANNERS;
+  }, [bannersLoaded, homeBanners]);
+
+  const currentCarouselCount = user
+    ? activeMemberMobileSlides.length
+    : activeMobileSlides.length;
+
+  // Auto-slide banners every 4.2s matching HomePage.tsx
   useEffect(() => {
+    if (currentCarouselCount <= 1) return;
     const w = user ? memberBannerW : guestBannerW;
     const timer = setInterval(() => {
       setBannerIndex((prev) => {
-        const next = (prev + 1) % 3;
+        const next = (prev + 1) % currentCarouselCount;
         bannerScrollRef.current?.scrollTo({ x: next * w, animated: true });
         return next;
       });
     }, 4200);
     return () => clearInterval(timer);
-  }, [guestBannerW, memberBannerW, user]);
+  }, [currentCarouselCount, guestBannerW, memberBannerW, user]);
+
+  const loadBanners = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ banners: HomeBanner[] }>('/banners');
+      setHomeBanners(res.banners || []);
+      setBannersLoaded(true);
+    } catch {
+      // Keep fallback banners when offline
+    }
+  }, []);
 
   const loadMemberStats = useCallback(async () => {
     if (!user) {
@@ -357,8 +569,9 @@ export function HomeScreen() {
 
   useEffect(() => {
     loadData();
+    loadBanners();
     loadMemberStats();
-  }, [loadData, loadMemberStats]);
+  }, [loadBanners, loadData, loadMemberStats]);
 
   const handleToggleFavorite = async (offerId: number) => {
     if (!user) {
@@ -522,6 +735,7 @@ export function HomeScreen() {
               onRefresh={() => {
                 setRefreshing(true);
                 loadData();
+                loadBanners();
                 loadMemberStats();
               }}
               colors={[COLORS.green]}
@@ -696,136 +910,172 @@ export function HomeScreen() {
                     setBannerIndex(idx);
                   }}
                 >
-                  {/* Slide 1: MemberPromoHeroBanner */}
-                  <TouchableOpacity
-                    activeOpacity={0.93}
-                    onPress={() =>
-                      navigation.navigate('CategoryOffers', { slug: 'food' })
-                    }
-                    style={[styles.memberSlide, { width: memberBannerW }]}
-                  >
-                    <Image
-                      source={LOCAL_IMAGES['member-promo-food.jpg']}
-                      style={StyleSheet.absoluteFill}
-                      resizeMode="cover"
-                    />
-                    <LinearGradient
-                      colors={[
-                        'rgba(2,75,47,0.98)',
-                        'rgba(4,90,56,0.92)',
-                        'rgba(4,90,56,0.18)',
-                        'rgba(4,90,56,0)',
-                      ]}
-                      locations={[0, 0.36, 0.56, 0.72]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <View style={{ width: '48%', gap: 4 }}>
-                      <Text style={styles.memberPromoTitle}>
-                        {'Nikmati\nBerbagai\nPenawaran'}
-                      </Text>
-                      <View style={styles.tiltedGratisBadge}>
-                        <Text style={styles.tiltedGratisText}>Gratis</Text>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
+                  {activeMemberMobileSlides.map((slide) => {
+                    const onSlidePress = () =>
+                      navigateBannerUrl(slide.link_url, navigation);
 
-                  {/* Slide 2: MemberFoodCompactBanner */}
-                  <TouchableOpacity
-                    activeOpacity={0.93}
-                    onPress={() =>
-                      navigation.navigate('CategoryOffers', { slug: 'food' })
+                    if (slide.display_mode === 'image' && slide.image_url) {
+                      return (
+                        <TouchableOpacity
+                          key={slide.id}
+                          activeOpacity={0.93}
+                          onPress={onSlidePress}
+                          style={[
+                            styles.memberSlide,
+                            { width: memberBannerW, paddingHorizontal: 0 },
+                          ]}
+                        >
+                          <Image
+                            source={resolveImageSource(slide.image_url)}
+                            style={StyleSheet.absoluteFill}
+                            resizeMode="cover"
+                          />
+                        </TouchableOpacity>
+                      );
                     }
-                    style={[styles.memberSlide, { width: memberBannerW }]}
-                  >
-                    <Image
-                      source={LOCAL_IMAGES['ayam-geprek.jpg']}
-                      style={styles.rightPhoto60}
-                      resizeMode="cover"
-                    />
-                    <LinearGradient
-                      colors={[
-                        '#044B2F',
-                        '#065B39',
-                        'rgba(6,91,57,0.82)',
-                        'rgba(6,91,57,0)',
-                      ]}
-                      locations={[0, 0.42, 0.6, 1]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <View style={{ width: '64%', gap: 4 }}>
-                      <View style={styles.miniYellowTag}>
-                        <Text style={styles.miniYellowTagText}>FOOD • GRATIS</Text>
-                      </View>
-                      <Text style={styles.memberSlideHeading}>
-                        {'Makan Gratis\nNasi Ayam Geprek'}
-                      </Text>
-                      <View style={styles.inlineLinkYellow}>
-                        <Text style={styles.inlineLinkYellowText}>Lihat Penawaran</Text>
-                        <ChevronRight size={12} color="#FFD23F" />
-                      </View>
-                    </View>
-                  </TouchableOpacity>
 
-                  {/* Slide 3: MemberFunCompactBanner */}
-                  <TouchableOpacity
-                    activeOpacity={0.93}
-                    onPress={() =>
-                      navigation.navigate('CategoryOffers', { slug: 'fun' })
+                    if (
+                      slide.template_key === 'member_main' ||
+                      slide.template_key === 'main'
+                    ) {
+                      const title = slide.title || 'Nikmati Berbagai Penawaran Gratis';
+                      const hl = slide.highlight_text || 'Gratis';
+                      const mainTitle =
+                        hl && title.includes(hl)
+                          ? title.replace(hl, '').trim()
+                          : title;
+                      return (
+                        <TouchableOpacity
+                          key={slide.id}
+                          activeOpacity={0.93}
+                          onPress={onSlidePress}
+                          style={[styles.memberSlide, { width: memberBannerW }]}
+                        >
+                          <Image
+                            source={resolveImageSource(
+                              slide.image_url || '/images/member-promo-food.jpg'
+                            )}
+                            style={StyleSheet.absoluteFill}
+                            resizeMode="cover"
+                          />
+                          <LinearGradient
+                            colors={[
+                              'rgba(2,75,47,0.98)',
+                              'rgba(4,90,56,0.92)',
+                              'rgba(4,90,56,0.18)',
+                              'rgba(4,90,56,0)',
+                            ]}
+                            locations={[0, 0.36, 0.56, 0.72]}
+                            start={{ x: 0, y: 0.5 }}
+                            end={{ x: 1, y: 0.5 }}
+                            style={StyleSheet.absoluteFill}
+                          />
+                          <View style={{ width: '48%', gap: 4 }}>
+                            <Text numberOfLines={3} style={styles.memberPromoTitle}>
+                              {mainTitle}
+                            </Text>
+                            <View style={styles.tiltedGratisBadge}>
+                              <Text style={styles.tiltedGratisText}>{hl}</Text>
+                            </View>
+                          </View>
+                        </TouchableOpacity>
+                      );
                     }
-                    style={[
-                      styles.memberSlide,
-                      { width: memberBannerW, backgroundColor: '#120642' },
-                    ]}
-                  >
-                    <Image
-                      source={LOCAL_IMAGES['karaoke-fun.jpg']}
-                      style={styles.rightPhoto60}
-                      resizeMode="cover"
-                    />
-                    <LinearGradient
-                      colors={[
-                        '#120642',
-                        '#1C0A5E',
-                        'rgba(28,10,94,0.82)',
-                        'rgba(28,10,94,0)',
-                      ]}
-                      locations={[0, 0.44, 0.62, 1]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <View style={{ width: '64%', gap: 4 }}>
-                      <View style={styles.funWhiteBadge}>
-                        <FunTicketsGlyph size={12} color="#190854" cutoutColor="#FFFFFF" />
-                        <Text style={styles.funWhiteBadgeText}>FUN</Text>
-                      </View>
-                      <Text style={styles.memberSlideHeading}>
-                        {'Nyanyi & Main,\nSemua Gratis!'}
-                      </Text>
-                      <View style={styles.inlineLinkYellow}>
-                        <Text style={styles.inlineLinkYellowText}>Lihat Semua</Text>
-                        <ChevronRight size={12} color="#FFD23F" />
-                      </View>
-                    </View>
-                  </TouchableOpacity>
+
+                    const isFunSlide =
+                      slide.template_key === 'fun' || slide.theme_color === 'purple';
+                    const theme = getBannerTheme(slide.theme_color);
+                    const lines = splitTitleTwoLines(
+                      slide.title,
+                      slide.highlight_text
+                    );
+
+                    return (
+                      <TouchableOpacity
+                        key={slide.id}
+                        activeOpacity={0.93}
+                        onPress={onSlidePress}
+                        style={[
+                          styles.memberSlide,
+                          { width: memberBannerW, backgroundColor: theme.base },
+                        ]}
+                      >
+                        <Image
+                          source={resolveImageSource(
+                            slide.image_url,
+                            isFunSlide ? 'fun' : 'food'
+                          )}
+                          style={styles.rightPhoto60}
+                          resizeMode="cover"
+                        />
+                        <LinearGradient
+                          colors={theme.grad}
+                          locations={[0, 0.43, 0.62, 1]}
+                          start={{ x: 0, y: 0.5 }}
+                          end={{ x: 1, y: 0.5 }}
+                          style={StyleSheet.absoluteFill}
+                        />
+                        <View style={{ width: '64%', gap: 4 }}>
+                          {isFunSlide ? (
+                            <View style={styles.funWhiteBadge}>
+                              <FunTicketsGlyph
+                                size={12}
+                                color="#190854"
+                                cutoutColor="#FFFFFF"
+                              />
+                              <Text style={styles.funWhiteBadgeText}>
+                                {slide.badge_text || 'FUN'}
+                              </Text>
+                            </View>
+                          ) : (
+                            <View style={styles.miniYellowTag}>
+                              <Text style={styles.miniYellowTagText}>
+                                {slide.badge_text || 'FOOD • GRATIS'}
+                              </Text>
+                            </View>
+                          )}
+                          <Text numberOfLines={2} style={styles.memberSlideHeading}>
+                            {lines[1] ? `${lines[0]}\n${lines[1]}` : lines[0]}
+                          </Text>
+                          <View style={styles.inlineLinkYellow}>
+                            <Text style={styles.inlineLinkYellowText}>
+                              {slide.cta_label || 'Lihat Penawaran'}
+                            </Text>
+                            <ChevronRight size={12} color="#FFD23F" />
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
               </View>
 
-              <View style={styles.dotsRow}>
-                {[0, 1, 2].map((idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.dot,
-                      bannerIndex === idx && { backgroundColor: COLORS.forest },
-                    ]}
-                  />
-                ))}
-              </View>
+              {activeMemberMobileSlides.length > 1 && (
+                <View style={styles.dotsRow}>
+                  {activeMemberMobileSlides.map((slide, idx) => (
+                    <TouchableOpacity
+                      key={slide.id}
+                      onPress={() => {
+                        setBannerIndex(idx);
+                        bannerScrollRef.current?.scrollTo({
+                          x: idx * memberBannerW,
+                          animated: true,
+                        });
+                      }}
+                      hitSlop={6}
+                    >
+                      <View
+                        style={[
+                          styles.dot,
+                          bannerIndex % activeMemberMobileSlides.length === idx && {
+                            backgroundColor: COLORS.forest,
+                          },
+                        ]}
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
             </View>
 
             {/* Jelajahi Kategori — Single Horizontal Row Strip */}
@@ -1000,12 +1250,18 @@ export function HomeScreen() {
                 colors={['#0D9460', '#066B44', '#044B2F']}
                 style={styles.drawerHeader}
               >
-                <View style={styles.drawerAvatarRow}>
-                  <View style={styles.drawerAvatar}>
-                    <Text style={styles.drawerAvatarText}>
-                      {user.name.charAt(0).toUpperCase()}
-                    </Text>
-                  </View>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingBottom: 10,
+                    marginBottom: 4,
+                    borderBottomWidth: 1,
+                    borderBottomColor: 'rgba(255,255,255,0.15)',
+                  }}
+                >
+                  <GratozLogo dark mini />
                   <TouchableOpacity
                     onPress={() => setMemberDrawerOpen(false)}
                     style={styles.drawerCloseBtn}
@@ -1013,17 +1269,33 @@ export function HomeScreen() {
                     <X size={16} color="#FFFFFF" />
                   </TouchableOpacity>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text numberOfLines={1} style={styles.drawerName}>
-                    {user.name}
-                  </Text>
-                  <View style={styles.memberRolePill}>
-                    <Text style={styles.memberRolePillText}>{roleBadgeLabel}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={[styles.drawerAvatar, { overflow: 'hidden' }]}>
+                    {user.avatar_url ? (
+                      <Image
+                        source={resolveImageSource(user.avatar_url)}
+                        style={styles.fillImg}
+                      />
+                    ) : (
+                      <Text style={styles.drawerAvatarText}>
+                        {user.name.charAt(0).toUpperCase()}
+                      </Text>
+                    )}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text numberOfLines={1} style={styles.drawerName}>
+                        {user.name}
+                      </Text>
+                      <View style={styles.memberRolePill}>
+                        <Text style={styles.memberRolePillText}>{roleBadgeLabel}</Text>
+                      </View>
+                    </View>
+                    <Text numberOfLines={1} style={styles.drawerSub}>
+                      {user.member_number || user.email || user.phone}
+                    </Text>
                   </View>
                 </View>
-                <Text numberOfLines={1} style={styles.drawerSub}>
-                  {user.member_number || user.email || user.phone}
-                </Text>
               </LinearGradient>
 
               <View style={styles.drawerLocBox}>
@@ -1389,6 +1661,7 @@ export function HomeScreen() {
             onRefresh={() => {
               setRefreshing(true);
               loadData();
+              loadBanners();
             }}
             colors={[COLORS.green]}
           />
@@ -1409,119 +1682,144 @@ export function HomeScreen() {
                 setBannerIndex(idx);
               }}
             >
-              {/* Slide 1: MainBlueprintHeroBanner */}
-              <MainBlueprintHeroBanner
-                width={guestBannerW}
-                onPress={() =>
-                  navigation.navigate('MainTabs', { screen: 'CategoriesTab' })
-                }
-              />
+              {activeMobileSlides.map((slide) => {
+                const onSlidePress = () =>
+                  navigateBannerUrl(slide.link_url, navigation);
 
-              {/* Slide 2: Blended FOOD Banner */}
-              <TouchableOpacity
-                activeOpacity={0.93}
-                onPress={() =>
-                  navigation.navigate('CategoryOffers', { slug: 'food' })
+                if (slide.display_mode === 'image' && slide.image_url) {
+                  return (
+                    <TouchableOpacity
+                      key={slide.id}
+                      activeOpacity={0.93}
+                      onPress={onSlidePress}
+                      style={{
+                        width: guestBannerW,
+                        height: 166,
+                        backgroundColor: COLORS.slate100,
+                      }}
+                    >
+                      <Image
+                        source={resolveImageSource(slide.image_url)}
+                        style={StyleSheet.absoluteFill}
+                        resizeMode="cover"
+                      />
+                    </TouchableOpacity>
+                  );
                 }
-                style={[
-                  styles.guestBlendedBanner,
-                  { width: guestBannerW, backgroundColor: '#044B2F' },
-                ]}
-              >
-                <Image
-                  source={LOCAL_IMAGES['ayam-geprek.jpg']}
-                  style={styles.rightPhoto66}
-                  resizeMode="cover"
-                />
-                <LinearGradient
-                  colors={[
-                    '#044B2F',
-                    '#065B39',
-                    'rgba(6,91,57,0.85)',
-                    'rgba(6,91,57,0)',
-                  ]}
-                  locations={[0, 0.42, 0.58, 1]}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={{ width: '64%', gap: 6 }}>
-                  <Text style={styles.blendedTitle}>
-                    {'Makan Gratis\nNasi Ayam Geprek'}
-                  </Text>
-                  <Text style={styles.blendedSub}>
-                    Hanya untuk pengguna GRATOZ
-                  </Text>
-                  <View style={styles.whiteCtaPill}>
-                    <Text style={[styles.whiteCtaText, { color: COLORS.green }]}>
-                      Lihat Penawaran
-                    </Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
 
-              {/* Slide 3: Blended FUN Banner */}
-              <TouchableOpacity
-                activeOpacity={0.93}
-                onPress={() =>
-                  navigation.navigate('CategoryOffers', { slug: 'fun' })
+                if (slide.template_key === 'main') {
+                  return (
+                    <MainBlueprintHeroBanner
+                      key={slide.id}
+                      width={guestBannerW}
+                      onPress={onSlidePress}
+                    />
+                  );
                 }
-                style={[
-                  styles.guestBlendedBanner,
-                  { width: guestBannerW, backgroundColor: '#120642' },
-                ]}
-              >
-                <Image
-                  source={LOCAL_IMAGES['karaoke-fun.jpg']}
-                  style={styles.rightPhoto66}
-                  resizeMode="cover"
-                />
-                <LinearGradient
-                  colors={[
-                    '#120642',
-                    '#1C0A5E',
-                    'rgba(28,10,94,0.84)',
-                    'rgba(28,10,94,0)',
-                  ]}
-                  locations={[0, 0.44, 0.6, 1]}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={{ width: '64%', gap: 6 }}>
-                  <View style={styles.funWhiteBadge}>
-                    <FunTicketsGlyph size={13} color="#190854" cutoutColor="#FFFFFF" />
-                    <Text style={styles.funWhiteBadgeText}>FUN</Text>
-                  </View>
-                  <Text style={styles.blendedTitle}>
-                    {'Nonton, Nyanyi,\nMain, Semua Gratis!'}
-                  </Text>
-                  <Text style={styles.blendedSub}>
-                    Nikmati berbagai penawaran hiburan seru dari mitra GRATOZ.
-                  </Text>
-                  <View style={styles.whiteCtaPill}>
-                    <Text style={[styles.whiteCtaText, { color: COLORS.green }]}>
-                      Lihat Semua
-                    </Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
+
+                const isFunSlide =
+                  slide.template_key === 'fun' || slide.theme_color === 'purple';
+                const theme = getBannerTheme(slide.theme_color);
+                const lines = splitTitleTwoLines(
+                  slide.title,
+                  slide.highlight_text
+                );
+
+                return (
+                  <TouchableOpacity
+                    key={slide.id}
+                    activeOpacity={0.93}
+                    onPress={onSlidePress}
+                    style={[
+                      styles.guestBlendedBanner,
+                      { width: guestBannerW, backgroundColor: theme.base },
+                    ]}
+                  >
+                    <Image
+                      source={resolveImageSource(
+                        slide.image_url,
+                        isFunSlide ? 'fun' : 'food'
+                      )}
+                      style={styles.rightPhoto66}
+                      resizeMode="cover"
+                    />
+                    <LinearGradient
+                      colors={theme.grad}
+                      locations={[0, 0.43, 0.6, 1]}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <View style={{ width: '64%', gap: 6 }}>
+                      {isFunSlide ? (
+                        <View style={styles.funWhiteBadge}>
+                          <FunTicketsGlyph
+                            size={13}
+                            color="#190854"
+                            cutoutColor="#FFFFFF"
+                          />
+                          <Text style={styles.funWhiteBadgeText}>
+                            {slide.badge_text || 'FUN'}
+                          </Text>
+                        </View>
+                      ) : slide.badge_text ? (
+                        <View style={styles.miniYellowTag}>
+                          <Text style={styles.miniYellowTagText}>
+                            {slide.badge_text}
+                          </Text>
+                        </View>
+                      ) : null}
+                      <Text numberOfLines={2} style={styles.blendedTitle}>
+                        {lines[1] ? `${lines[0]}\n${lines[1]}` : lines[0]}
+                      </Text>
+                      {!!slide.subtitle && (
+                        <Text numberOfLines={2} style={styles.blendedSub}>
+                          {slide.subtitle}
+                        </Text>
+                      )}
+                      <View style={styles.whiteCtaPill}>
+                        <Text
+                          style={[styles.whiteCtaText, { color: COLORS.green }]}
+                        >
+                          {slide.cta_label || 'Lihat Penawaran'}
+                        </Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           </View>
 
-          <View style={styles.dotsRow}>
-            {[0, 1, 2].map((idx) => (
-              <View
-                key={idx}
-                style={[
-                  styles.dot,
-                  bannerIndex === idx && {
-                    backgroundColor: idx === 2 ? '#2B127C' : COLORS.green,
-                  },
-                ]}
-              />
-            ))}
-          </View>
+          {activeMobileSlides.length > 1 && (
+            <View style={styles.dotsRow}>
+              {activeMobileSlides.map((slide, idx) => {
+                const theme = getBannerTheme(slide.theme_color);
+                return (
+                  <TouchableOpacity
+                    key={slide.id}
+                    onPress={() => {
+                      setBannerIndex(idx);
+                      bannerScrollRef.current?.scrollTo({
+                        x: idx * guestBannerW,
+                        animated: true,
+                      });
+                    }}
+                    hitSlop={6}
+                  >
+                    <View
+                      style={[
+                        styles.dot,
+                        bannerIndex % activeMobileSlides.length === idx && {
+                          backgroundColor: theme.dot,
+                        },
+                      ]}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
         </View>
 
         {/* Pilih Kategori Manfaat (4 + 3 colorful icon grid matching Image 1) */}

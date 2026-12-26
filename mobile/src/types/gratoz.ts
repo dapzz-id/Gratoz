@@ -19,6 +19,9 @@ export interface PartnerSummary {
   review_count: number;
   logo_url?: string | null;
   cover_url?: string;
+  qr_logo_mode?: 'partner' | 'gratoz' | 'custom' | 'none' | null;
+  qr_logo_shape?: 'circle' | 'rounded' | null;
+  qr_logo_url?: string | null;
   status?: string;
   created_at?: string;
   updated_at?: string;
@@ -294,8 +297,8 @@ export interface SupportTicket {
   status: 'open' | 'in_progress' | 'resolved';
   response_note: string | null;
   created_at: string;
-  user?: { id: number; name: string; role: string };
-  partner?: { id: number; name: string } | null;
+  user?: { id: number; name: string; role: string; avatar_url?: string | null };
+  partner?: { id: number; name: string; cover_url?: string | null } | null;
   voucher?: { id: number; voucher_code: string } | null;
 }
 
@@ -411,6 +414,27 @@ export interface AdminOverviewResponse {
   daily_voucher_trend?: AdminVoucherTrendPoint[];
   category_partner_counts?: AdminCategoryPartnerCount[];
   operational_status?: AdminOperationalStatusItem[];
+}
+
+export interface HomeBanner {
+  id: number;
+  title: string;
+  highlight_text: string | null;
+  subtitle: string | null;
+  badge_text: string | null;
+  cta_label: string | null;
+  link_url: string | null;
+  display_mode: 'template' | 'image';
+  template_key: 'main' | 'member_main' | 'food' | 'fun' | null;
+  theme_color: 'emerald' | 'purple' | 'amber' | 'blue';
+  image_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  show_on_mobile: boolean;
+  show_on_member_mobile: boolean;
+  show_on_desktop: boolean;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface AppFeedback {
