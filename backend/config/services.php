@@ -35,4 +35,15 @@ return [
         ],
     ],
 
+    'fluxpay' => [
+        'env' => env('FLUXPAY_ENV', 'sandbox'),
+        'base_url' => env('FLUXPAY_BASE_URL'),
+        'slug' => env('FLUXPAY_SLUG'),
+        'api_key' => env('FLUXPAY_API_KEY'),
+        'timeout' => (int) env('FLUXPAY_TIMEOUT', 15),
+        'min_topup' => (int) env('FLUXPAY_MIN_TOPUP', 10000),
+        'max_topup' => (int) env('FLUXPAY_MAX_TOPUP', 10000000),
+        'methods_cache_ttl' => (int) env('FLUXPAY_METHODS_CACHE_TTL', 300),
+    ],
+
 ];

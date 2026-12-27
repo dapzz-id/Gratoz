@@ -65,5 +65,24 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('media-upload', function (Request $request) {
             return Limit::perMinute(20)->by('upload|' . ($request->user()?->id ?: $request->ip()));
         });
+
+        RateLimiter::for('topup-create', function (Request $request) {
+            $key = $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
+
+            return [
+                Limit::perMinute(10)->by($key),
+                Limit::perHour(60)->by($key),
+            ];
+        });
+
+        RateLimiter::for('topup-read', function (Request $request) {
+            $key = $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
+
+            return Limit::perMinute(45)->by($key);
+        });
+
+        RateLimiter::for('fluxpay-webhook', function (Request $request) {
+            return Limit::perMinute(120)->by((string) $request->ip());
+        });
     }
 }

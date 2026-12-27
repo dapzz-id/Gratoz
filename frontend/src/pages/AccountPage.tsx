@@ -27,11 +27,13 @@ import {
   Ticket,
   Trash2,
   User as UserIcon,
+  Wallet,
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { FeedbackModal } from '../components/FeedbackModal';
+import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -78,6 +80,7 @@ export function AccountPage() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -605,6 +608,12 @@ export function AccountPage() {
           title="Favorit Saya"
           subtitle="Kelola penawaran yang disimpan"
           to="/favorites"
+        />
+        <MenuRowButton
+          icon={Wallet}
+          title="Saldo Gratoz & Top-up"
+          subtitle={`Rp ${Number(user?.wallet_balance ?? 0).toLocaleString('id-ID')} • Top-up via FluxPay`}
+          onClick={() => setWalletOpen(true)}
         />
         <MenuRowButton
           icon={Coins}
@@ -1404,6 +1413,7 @@ export function AccountPage() {
         onClose={() => setFeedbackOpen(false)}
         pageContext="/account"
       />
+      <WalletTopupModal open={walletOpen} onClose={() => setWalletOpen(false)} />
 
       {/* Delete Account Confirmation Modal */}
       {deleteOpen &&

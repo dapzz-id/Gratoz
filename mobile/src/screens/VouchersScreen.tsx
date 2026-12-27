@@ -11,10 +11,9 @@ import {
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Calendar, MapPin, QrCode, Ticket } from 'lucide-react-native';
+import { Calendar, ChevronRight, QrCode, Ticket } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
+import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -24,20 +23,26 @@ import { formatDateId, resolveImageSource } from '../utils/format';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const TABS = [
-  { key: 'active', label: 'Aktif' },
-  { key: 'used', label: 'Terpakai' },
-  { key: 'history', label: 'Riwayat' },
-] as const;
+const STATUS_BADGES: Record<string, { label: string; bg: string; color: string }> = {
+  active: { label: 'Aktif', bg: COLORS.emerald100, color: COLORS.green },
+  pending: { label: 'Menunggu Konfirmasi', bg: '#FEF3C7', color: '#92400E' },
+  used: { label: 'Digunakan', bg: COLORS.slate200, color: COLORS.slate700 },
+  cancelled: { label: 'Dibatalkan', bg: '#FFE4E6', color: '#BE123C' },
+  expired: { label: 'Kedaluwarsa', bg: COLORS.slate100, color: COLORS.slate500 },
+  no_show: { label: 'No-Show', bg: '#FFE4E6', color: '#BE123C' },
+};
 
+/**
+ * Exact 1:1 port of VouchersPage.tsx mobile layout
+ */
 export function VouchersScreen() {
   const navigation = useNavigation<Nav>();
-  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const [tab, setTab] = useState<'active' | 'used' | 'history'>('active');
+  const [tab, setTab] = useState<'active' | 'history'>('active');
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
+  const [counts, setCounts] = useState({ active: 0, history: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -49,15 +54,24 @@ export function VouchersScreen() {
       return;
     }
     try {
-      const res = await apiRequest<{ vouchers: Voucher[] }>('/vouchers');
+      const res = await apiRequest<{
+        vouchers: Voucher[];
+        counts?: { active: number; history: number };
+      }>(`/vouchers?tab=${tab}`);
       setVouchers(res.vouchers || []);
+      if (res.counts) {
+        setCounts({
+          active: res.counts.active ?? 0,
+          history: res.counts.history ?? 0,
+        });
+      }
     } catch (e: unknown) {
       showToast(e instanceof Error ? e.message : 'Gagal memuat voucher.', 'error');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user, showToast]);
+  }, [showToast, tab, user]);
 
   useFocusEffect(
     useCallback(() => {
@@ -69,101 +83,108 @@ export function VouchersScreen() {
     loadVouchers();
   }, [loadVouchers]);
 
-  const filtered = vouchers.filter((v) => {
-    if (tab === 'active') return v.status === 'active' || v.status === 'pending';
-    if (tab === 'used') return v.status === 'used';
-    return v.status === 'expired' || v.status === 'cancelled' || v.status === 'no_show';
-  });
-
-  const statusMeta = (status: Voucher['status']) => {
-    switch (status) {
-      case 'active':
-        return { label: 'AKTIF', bg: COLORS.greenLight, color: COLORS.greenDark };
-      case 'pending':
-        return { label: 'MENUNGGU', bg: COLORS.amber50, color: COLORS.amber700 };
-      case 'used':
-        return { label: 'TERPAKAI', bg: COLORS.blue50, color: COLORS.blue700 };
-      case 'cancelled':
-        return { label: 'DIBATALKAN', bg: COLORS.slate100, color: COLORS.slate600 };
-      case 'no_show':
-        return { label: 'NO-SHOW', bg: COLORS.rose50, color: COLORS.rose600 };
-      default:
-        return { label: 'KEDALUWARSA', bg: COLORS.slate100, color: COLORS.slate500 };
-    }
-  };
-
-  return (
-    <View style={styles.root}>
-      <LinearGradient
-        colors={[COLORS.forest, COLORS.green]}
-        style={[styles.header, { paddingTop: Math.max(insets.top + 14, 24) }]}
-      >
-        <Text style={styles.headerTitle}>Voucher Saya</Text>
-        <Text style={styles.headerSub}>
-          Tunjukkan QR Dinamis di kasir mitra untuk menukarkan manfaat.
-        </Text>
-        <View style={styles.tabRow}>
-          {TABS.map((t) => {
-            const active = tab === t.key;
-            return (
-              <TouchableOpacity
-                key={t.key}
-                onPress={() => setTab(t.key)}
-                style={[styles.tabBtn, active && styles.tabBtnActive]}
-              >
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                  {t.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </LinearGradient>
-
-      {!user ? (
-        <View style={styles.emptyBox}>
-          <Ticket size={46} color={COLORS.slate300} />
-          <Text style={styles.emptyTitle}>Masuk untuk melihat voucher</Text>
-          <Text style={styles.emptySub}>
-            Semua voucher FOOD & FUN yang Anda klaim akan tersimpan aman di sini.
+  if (!user) {
+    return (
+      <View style={styles.root}>
+        <MobileGlobalHeader />
+        <View style={styles.guestCenter}>
+          <View style={styles.guestIconBox}>
+            <Ticket size={32} color={COLORS.green} />
+          </View>
+          <Text style={styles.guestTitle}>Voucher Saya</Text>
+          <Text style={styles.guestSub}>
+            Masuk dengan akun member GRATOZ untuk melihat voucher FOOD & FUN aktif serta QR verifikasi Anda.
           </Text>
           <TouchableOpacity
             onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
-            style={styles.loginBtn}
+            style={styles.primaryBtn}
           >
-            <Text style={styles.loginBtnText}>Masuk / Daftar OTP</Text>
+            <Text style={styles.primaryBtnText}>Masuk / Daftar OTP</Text>
           </TouchableOpacity>
         </View>
-      ) : loading ? (
-        <View style={styles.emptyBox}>
-          <ActivityIndicator size="large" color={COLORS.green} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <MobileGlobalHeader />
+
+      <ScrollView
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadVouchers();
+            }}
+            colors={[COLORS.green]}
+          />
+        }
+      >
+        <View style={{ gap: 2 }}>
+          <Text style={styles.pageTitle}>Voucher Saya</Text>
+          <Text style={styles.pageSub}>
+            Tunjukkan QR dinamis ke petugas mitra saat menukarkan manfaat di lokasi.
+          </Text>
         </View>
-      ) : (
-        <ScrollView
-          contentContainerStyle={styles.list}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                loadVouchers();
-              }}
-              colors={[COLORS.green]}
-            />
-          }
-        >
-          {filtered.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Ticket size={44} color={COLORS.slate300} />
-              <Text style={styles.emptyTitle}>Belum ada voucher</Text>
-              <Text style={styles.emptySub}>
-                Yuk jelajahi penawaran gratis FOOD & FUN di Beranda!
-              </Text>
+
+        {/* 2-Column Segmented Tabs matching VouchersPage.tsx */}
+        <View style={styles.tabsBox}>
+          <TouchableOpacity
+            onPress={() => setTab('active')}
+            style={[styles.tabBtn, tab === 'active' && styles.tabBtnActive]}
+          >
+            <Text style={[styles.tabText, tab === 'active' && styles.tabTextActive]}>
+              Aktif ({counts.active})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setTab('history')}
+            style={[styles.tabBtn, tab === 'history' && styles.tabBtnActive]}
+          >
+            <Text style={[styles.tabText, tab === 'history' && styles.tabTextActive]}>
+              Riwayat ({counts.history})
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {loading ? (
+          <View style={styles.loadingPad}>
+            <ActivityIndicator size="large" color={COLORS.green} />
+          </View>
+        ) : vouchers.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIconBox}>
+              <Ticket size={28} color={COLORS.green} />
             </View>
-          ) : (
-            filtered.map((v) => {
-              const st = statusMeta(v.status);
-              const isFun = v.offer?.category?.slug === 'fun';
+            <Text style={styles.emptyTitle}>
+              {tab === 'active'
+                ? 'Belum ada voucher aktif'
+                : 'Belum ada riwayat penukaran'}
+            </Text>
+            <Text style={styles.emptySub}>
+              Jelajahi penawaran gratis dari kategori FOOD dan FUN sekarang.
+            </Text>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
+              style={styles.smallGreenBtn}
+            >
+              <Text style={styles.smallGreenBtnText}>Cari Penawaran Gratis</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={{ gap: 12 }}>
+            {vouchers.map((v) => {
+              const st = STATUS_BADGES[v.status] || {
+                label: v.status,
+                bg: COLORS.slate100,
+                color: COLORS.slate700,
+              };
+              const reqPurchase = Boolean(v.offer?.requires_purchase);
+
               return (
                 <TouchableOpacity
                   key={v.id}
@@ -179,130 +200,182 @@ export function VouchersScreen() {
                     style={styles.thumb}
                     resizeMode="cover"
                   />
-                  <View style={styles.cardBody}>
-                    <View style={styles.cardTop}>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.badgeRow}>
+                      <View
+                        style={[
+                          styles.typeBadge,
+                          {
+                            backgroundColor: reqPurchase
+                              ? '#FEF3C7'
+                              : COLORS.emerald100,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.typeBadgeText,
+                            { color: reqPurchase ? '#92400E' : COLORS.green },
+                          ]}
+                        >
+                          {v.offer?.badge_text || 'GRATIS'}
+                        </Text>
+                      </View>
                       <View style={[styles.statusPill, { backgroundColor: st.bg }]}>
-                        <Text style={[styles.statusText, { color: st.color }]}>
+                        <Text style={[styles.statusPillText, { color: st.color }]}>
                           {st.label}
                         </Text>
                       </View>
-                      <Text style={styles.codeText}>{v.voucher_code}</Text>
                     </View>
-                    <Text numberOfLines={1} style={styles.title}>
+
+                    <Text numberOfLines={1} style={styles.voucherTitle}>
                       {v.offer?.title}
                     </Text>
-                    <View style={styles.metaRow}>
-                      <MapPin size={11} color={COLORS.slate400} />
-                      <Text numberOfLines={1} style={styles.metaText}>
-                        {v.partner?.name} • {v.branch?.name}
-                      </Text>
-                    </View>
-                    <View style={styles.cardBottom}>
-                      <View style={styles.metaRow}>
-                        <Calendar size={11} color={COLORS.slate400} />
-                        <Text style={styles.metaText}>
-                          {v.reservation_date
-                            ? `${formatDateId(v.reservation_date)} ${v.reservation_slot || ''}`
-                            : `s.d. ${formatDateId(v.expires_at)}`}
+                    <Text numberOfLines={1} style={styles.voucherSub}>
+                      {v.partner?.name} • {v.offer?.benefit_label}
+                    </Text>
+
+                    {v.reservation_slot ? (
+                      <View style={styles.slotRow}>
+                        <Calendar size={12} color={COLORS.violet700} />
+                        <Text numberOfLines={1} style={styles.slotText}>
+                          {formatDateId(v.reservation_date)} • {v.reservation_slot}
                         </Text>
                       </View>
-                      <View
-                        style={[
-                          styles.qrChip,
-                          { backgroundColor: isFun ? COLORS.violet600 : COLORS.green },
-                        ]}
-                      >
-                        <QrCode size={13} color="#FFFFFF" />
-                        <Text style={styles.qrChipText}>QR</Text>
-                      </View>
-                    </View>
+                    ) : (
+                      <Text numberOfLines={1} style={styles.expiryText}>
+                        Berlaku hingga {formatDateId(v.expires_at)}
+                      </Text>
+                    )}
+                  </View>
+
+                  <View style={styles.rightIcons}>
+                    <QrCode size={20} color={COLORS.green} />
+                    <ChevronRight size={16} color={COLORS.slate400} />
                   </View>
                 </TouchableOpacity>
               );
-            })
-          )}
-        </ScrollView>
-      )}
+            })}
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    paddingHorizontal: 18,
-    paddingBottom: 16,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    gap: 6,
-  },
-  headerTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
-  headerSub: { color: '#D1FAE5', fontSize: 12, lineHeight: 16 },
-  tabRow: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderRadius: 12,
-    padding: 4,
-    marginTop: 8,
-  },
-  tabBtn: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
-  tabBtnActive: { backgroundColor: '#FFFFFF' },
-  tabText: { color: '#E2E8F0', fontSize: 12.5, fontWeight: '700' },
-  tabTextActive: { color: COLORS.greenDark, fontWeight: '800' },
-  list: { padding: 16, gap: 12, paddingBottom: 110 },
-  voucherCard: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 12,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: COLORS.slate200,
-    ...SHADOWS.xs,
-  },
-  thumb: { width: 86, height: 96, borderRadius: 12, backgroundColor: COLORS.slate100 },
-  cardBody: { flex: 1, justifyContent: 'space-between', gap: 4 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  statusPill: { paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 6 },
-  statusText: { fontSize: 9.5, fontWeight: '900', letterSpacing: 0.3 },
-  codeText: { fontSize: 10.5, fontWeight: '700', color: COLORS.slate500 },
-  title: { fontSize: 14, fontWeight: '800', color: COLORS.slate900 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 },
-  metaText: { fontSize: 11, color: COLORS.slate500, flex: 1 },
-  cardBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.slate100,
-    gap: 6,
-  },
-  qrChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  qrChipText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
-  emptyBox: {
+  guestCenter: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 80,
-    paddingHorizontal: 32,
-    gap: 8,
+    paddingHorizontal: 28,
+    gap: 14,
   },
-  emptyTitle: { fontSize: 16, fontWeight: '800', color: COLORS.slate800 },
-  emptySub: { fontSize: 13, color: COLORS.slate500, textAlign: 'center', lineHeight: 19 },
-  loginBtn: {
-    marginTop: 8,
+  guestIconBox: {
+    width: 64,
+    height: 64,
+    borderRadius: 18,
+    backgroundColor: COLORS.emerald50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestTitle: { fontSize: 20, fontWeight: '900', color: COLORS.slate900 },
+  guestSub: { fontSize: 13.5, color: COLORS.slate500, textAlign: 'center', lineHeight: 20 },
+  primaryBtn: {
     backgroundColor: COLORS.green,
-    paddingHorizontal: 22,
+    paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 12,
+    ...SHADOWS.xs,
   },
-  loginBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13.5 },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
+
+  body: { padding: 16, paddingBottom: 112, gap: 14 },
+  pageTitle: { fontSize: 20, fontWeight: '900', color: COLORS.slate900 },
+  pageSub: { fontSize: 12, color: COLORS.slate500, lineHeight: 17 },
+
+  tabsBox: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.slate200,
+    padding: 4,
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  tabBtnActive: { backgroundColor: COLORS.green, ...SHADOWS.xs },
+  tabText: { fontSize: 12, fontWeight: '700', color: COLORS.slate600 },
+  tabTextActive: { color: '#FFFFFF' },
+
+  loadingPad: { paddingVertical: 40, alignItems: 'center' },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.slate200,
+    padding: 28,
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 8,
+    ...SHADOWS.xs,
+  },
+  emptyIconBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: COLORS.emerald50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: { fontSize: 15, fontWeight: '800', color: COLORS.slate800 },
+  emptySub: { fontSize: 12, color: COLORS.slate500, textAlign: 'center', lineHeight: 18 },
+  smallGreenBtn: {
+    backgroundColor: COLORS.green,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  smallGreenBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+
+  voucherCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(226,232,240,0.85)',
+    padding: 12,
+    ...SHADOWS.xs,
+  },
+  thumb: {
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+    backgroundColor: COLORS.slate100,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginBottom: 4,
+  },
+  typeBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
+  typeBadgeText: { fontSize: 10, fontWeight: '800' },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99 },
+  statusPillText: { fontSize: 10, fontWeight: '700' },
+  voucherTitle: { fontSize: 14, fontWeight: '800', color: COLORS.slate900 },
+  voucherSub: { fontSize: 12, color: COLORS.slate500, marginTop: 1 },
+  slotRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  slotText: { fontSize: 11, fontWeight: '700', color: COLORS.violet700 },
+  expiryText: { fontSize: 11, color: COLORS.slate400, marginTop: 3 },
+  rightIcons: { alignItems: 'flex-end', gap: 4 },
 });

@@ -40,7 +40,7 @@ function MainTabs() {
       <Tab.Screen name="HomeTab" component={HomeScreen} />
       <Tab.Screen name="CategoriesTab" component={CategoriesScreen} />
       <Tab.Screen name="VouchersTab" component={VouchersScreen} />
-      <Tab.Screen name="NotificationsTab" component={NotificationsScreen} />
+      <Tab.Screen name="FavoritesTab" component={FavoritesScreen} />
       <Tab.Screen name="AccountTab" component={AccountScreen} />
     </Tab.Navigator>
   );
@@ -52,7 +52,7 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <NavigationContainer>
-            <StatusBar style="light" />
+            <StatusBar style="dark" />
             <Stack.Navigator screenOptions={{ headerShown: false }}>
               <Stack.Screen name="MainTabs" component={MainTabs} />
               <Stack.Screen name="CategoryOffers" component={CategoryOffersScreen} />
@@ -60,6 +60,7 @@ export default function App() {
               <Stack.Screen name="PublicPartner" component={PublicPartnerScreen} />
               <Stack.Screen name="VoucherQr" component={VoucherQrScreen} />
               <Stack.Screen name="Favorites" component={FavoritesScreen} />
+              <Stack.Screen name="Notifications" component={NotificationsScreen} />
               <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
               <Stack.Screen name="Auth" component={AuthScreen} />
               <Stack.Screen name="StaffLogin" component={StaffLoginScreen} />

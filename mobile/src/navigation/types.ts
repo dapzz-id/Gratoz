@@ -4,7 +4,7 @@ export type MainTabParamList = {
   HomeTab: undefined;
   CategoriesTab: undefined;
   VouchersTab: undefined;
-  NotificationsTab: undefined;
+  FavoritesTab: undefined;
   AccountTab: undefined;
 };
 
@@ -13,9 +13,10 @@ export type RootStackParamList = {
   CategoryOffers: { slug: string; query?: string };
   OfferDetail: { slug: string };
   PublicPartner: { slug: string };
-  VoucherQr: { id: number };
+  VoucherQr: { id: number; justClaimed?: boolean };
   Favorites: undefined;
-  HelpCenter: undefined;
+  Notifications: undefined;
+  HelpCenter: { topic?: string } | undefined;
   Auth: { initialMode?: 'login' | 'register'; redirectTo?: string } | undefined;
   StaffLogin: undefined;
   BusinessPortal: undefined;

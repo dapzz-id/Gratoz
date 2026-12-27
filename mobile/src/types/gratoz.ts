@@ -19,6 +19,9 @@ export interface PartnerSummary {
   review_count: number;
   logo_url?: string | null;
   cover_url?: string;
+  qr_logo_mode?: 'partner' | 'gratoz' | 'custom' | 'none' | null;
+  qr_logo_shape?: 'circle' | 'rounded' | null;
+  qr_logo_url?: string | null;
   status?: string;
   created_at?: string;
   updated_at?: string;
@@ -85,9 +88,74 @@ export interface User {
   avatar_url?: string | null;
   is_verified: boolean;
   account_status?: 'active' | 'restricted' | 'suspended';
+  wallet_balance?: number;
   privacy_consent_at?: string | null;
   owned_partners?: PartnerSummary[];
   staff_assignment?: StaffAssignment | null;
+}
+
+export type FluxPayMethodType = 'qris' | 'va' | 'ewallet' | 'retail' | 'payment_link';
+
+export interface FluxPayPaymentMethod {
+  method: string;
+  type: 'qris' | 'va' | 'ewallet' | 'retail';
+  code: string;
+  name: string;
+  fee?: { percent: number; flat: number };
+  fee_bearer?: string;
+  min_amount?: number;
+  max_amount?: number;
+}
+
+export interface WalletTopup {
+  id: number;
+  user_id: number;
+  reference_id: string;
+  fluxpay_transaction_id: string | null;
+  method_type: FluxPayMethodType;
+  method_code: string | null;
+  amount: number;
+  fee: number;
+  total_payment: number;
+  net_amount: number;
+  status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'failed';
+  payment_payload?: {
+    qr_string?: string;
+    bank?: string;
+    bank_name?: string;
+    va_number?: string;
+    checkout_url?: string;
+    retailer?: string;
+    payment_code?: string;
+    [key: string]: unknown;
+  } | null;
+  checkout_url?: string | null;
+  expires_at?: string | null;
+  paid_at?: string | null;
+  cancelled_at?: string | null;
+  created_at: string;
+}
+
+export interface WalletTransaction {
+  id: number;
+  user_id: number;
+  type: 'topup' | 'debit' | 'refund' | 'adjustment';
+  amount: number;
+  balance_before: number;
+  balance_after: number;
+  description: string;
+  reference_type?: string | null;
+  reference_id?: number | null;
+  created_at: string;
+}
+
+export interface WalletSummaryResponse {
+  wallet_balance: number;
+  min_topup: number;
+  max_topup: number;
+  fluxpay_configured: boolean;
+  transactions: WalletTransaction[];
+  topups: WalletTopup[];
 }
 
 export interface Category {
@@ -229,8 +297,8 @@ export interface SupportTicket {
   status: 'open' | 'in_progress' | 'resolved';
   response_note: string | null;
   created_at: string;
-  user?: { id: number; name: string; role: string };
-  partner?: { id: number; name: string } | null;
+  user?: { id: number; name: string; role: string; avatar_url?: string | null };
+  partner?: { id: number; name: string; cover_url?: string | null } | null;
   voucher?: { id: number; voucher_code: string } | null;
 }
 
@@ -346,6 +414,27 @@ export interface AdminOverviewResponse {
   daily_voucher_trend?: AdminVoucherTrendPoint[];
   category_partner_counts?: AdminCategoryPartnerCount[];
   operational_status?: AdminOperationalStatusItem[];
+}
+
+export interface HomeBanner {
+  id: number;
+  title: string;
+  highlight_text: string | null;
+  subtitle: string | null;
+  badge_text: string | null;
+  cta_label: string | null;
+  link_url: string | null;
+  display_mode: 'template' | 'image';
+  template_key: 'main' | 'member_main' | 'food' | 'fun' | null;
+  theme_color: 'emerald' | 'purple' | 'amber' | 'blue';
+  image_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  show_on_mobile: boolean;
+  show_on_member_mobile: boolean;
+  show_on_desktop: boolean;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface AppFeedback {

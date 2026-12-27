@@ -42,9 +42,9 @@ chown -R www-data:www-data "$BACKEND_DIR/storage" "$BACKEND_DIR/bootstrap/cache"
 chmod -R ug+rwx "$BACKEND_DIR/storage" "$BACKEND_DIR/bootstrap/cache"
 
 if [ -f "$BACKEND_DIR/database/database.sqlite" ]; then
-  chown www-data:www-data "$BACKEND_DIR/database" "$BACKEND_DIR/database/database.sqlite"
+  chown -R www-data:www-data "$BACKEND_DIR/database"
   chmod 775 "$BACKEND_DIR/database"
-  chmod 664 "$BACKEND_DIR/database/database.sqlite"
+  chmod 664 "$BACKEND_DIR/database/database.sqlite"*
 fi
 
 for svc in php8.3-fpm php8.4-fpm; do
