@@ -53,7 +53,7 @@ export function OfferCard({
         style={styles.memberCard}
       >
         <View style={styles.memberImageWrap}>
-          <Image source={imageSrc} style={styles.fillImage} resizeMode="cover" />
+          <Image source={imageSrc} style={StyleSheet.absoluteFill} resizeMode="cover" />
           <LinearGradient
             colors={['rgba(0,0,0,0.18)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.32)']}
             style={StyleSheet.absoluteFill}
@@ -175,7 +175,7 @@ export function OfferCard({
         style={styles.carouselCard}
       >
         <View style={styles.carouselImageWrap}>
-          <Image source={imageSrc} style={styles.fillImage} resizeMode="cover" />
+          <Image source={imageSrc} style={StyleSheet.absoluteFill} resizeMode="cover" />
           <LinearGradient
             colors={['rgba(0,0,0,0.18)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.36)']}
             style={StyleSheet.absoluteFill}
@@ -514,7 +514,7 @@ export function OfferCard({
       style={styles.gridCard}
     >
       <View style={styles.gridImageWrap}>
-        <Image source={imageSrc} style={styles.fillImage} resizeMode="cover" />
+        <Image source={imageSrc} style={StyleSheet.absoluteFill} resizeMode="cover" />
         <LinearGradient
           colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']}
           style={StyleSheet.absoluteFill}
@@ -680,7 +680,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...SHADOWS.xs,
   },
-  memberImageWrap: { height: 96, backgroundColor: COLORS.slate100, position: 'relative' },
+  memberImageWrap: {
+    width: '100%',
+    height: 96,
+    backgroundColor: COLORS.slate100,
+    position: 'relative',
+    overflow: 'hidden',
+  },
   memberCatBadge: {
     position: 'absolute',
     top: 6,
@@ -760,7 +766,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...SHADOWS.xs,
   },
-  carouselImageWrap: { height: 104, backgroundColor: COLORS.slate100, position: 'relative' },
+  carouselImageWrap: {
+    width: '100%',
+    height: 104,
+    backgroundColor: COLORS.slate100,
+    position: 'relative',
+    overflow: 'hidden',
+  },
   pillBadge: {
     position: 'absolute',
     bottom: 6,
@@ -900,7 +912,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...SHADOWS.sm,
   },
-  gridImageWrap: { height: 172, backgroundColor: COLORS.slate100, position: 'relative' },
+  gridImageWrap: {
+    width: '100%',
+    height: 172,
+    backgroundColor: COLORS.slate100,
+    position: 'relative',
+    overflow: 'hidden',
+  },
   gridTopBadges: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', gap: 6 },
   gridBadge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, ...SHADOWS.xs },
   gridBadgeText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' },
