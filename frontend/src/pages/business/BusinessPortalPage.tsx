@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRightCircle,
   BarChart3,
   Bell,
   Building2,
@@ -12,9 +13,13 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
+  Eye,
+  EyeOff,
   HelpCircle,
   LayoutDashboard,
+  Lock,
   LogOut,
+  Mail,
   MapPin,
   Megaphone,
   Menu,
@@ -33,6 +38,7 @@ import {
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../api/client';
+import { BusinessHelpSection } from '../../components/BusinessHelpSection';
 import { CategoryIcon, FoodGlyph, FunTicketsGlyph } from '../../components/CategoryIcon';
 import { CreateOfferWizard } from '../../components/CreateOfferWizard';
 import { CustomSelect } from '../../components/CustomSelect';
@@ -254,7 +260,105 @@ function formatBizActivityTime(iso?: string | null): string {
   return `${date.getDate()} ${months[date.getMonth()]}`;
 }
 
-function PartnerClaimsTrendChart({ claims }: { claims: PartnerClaim[] }) {
+function StorefrontOpenGraphic() {
+  return (
+    <svg
+      width="156"
+      height="136"
+      viewBox="0 0 176 154"
+      fill="none"
+      className="shrink-0 drop-shadow-[0_14px_20px_rgba(2,56,34,0.38)]"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="sfAwningOrange" x1="0" y1="14" x2="0" y2="62" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFD43B" />
+          <stop offset="65%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#EA8C00" />
+        </linearGradient>
+        <linearGradient id="sfAwningCream" x1="0" y1="14" x2="0" y2="62" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#FEF3C7" />
+        </linearGradient>
+        <linearGradient id="sfWall" x1="88" y1="54" x2="88" y2="140" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFDF5" />
+          <stop offset="100%" stopColor="#F5F5DC" />
+        </linearGradient>
+        <linearGradient id="sfGlass" x1="36" y1="68" x2="140" y2="132" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0C8250" />
+          <stop offset="100%" stopColor="#045233" />
+        </linearGradient>
+      </defs>
+
+      {/* Soft ground shadow */}
+      <ellipse cx="88" cy="143" rx="68" ry="6.5" fill="#034229" fillOpacity="0.32" />
+
+      {/* Main cream shop body */}
+      <rect x="24" y="54" width="128" height="82" rx="10" fill="url(#sfWall)" />
+      {/* Inner emerald window opening */}
+      <rect x="34" y="64" width="108" height="64" rx="7" fill="url(#sfGlass)" />
+      {/* Subtle window glass shine */}
+      <path d="M42 64H68L48 128H34V71C34 67.1 37.1 64 41 64H42Z" fill="#FFFFFF" fillOpacity="0.09" />
+      {/* Cream bottom counter sill */}
+      <rect x="18" y="130" width="140" height="11" rx="5.5" fill="#FFFDF5" />
+      <rect x="20" y="136.5" width="136" height="4.5" rx="2.2" fill="#E8E4C9" />
+
+      {/* Hanging OPEN sign strings */}
+      <path d="M72 78L88 67L104 78" stroke="#D1FAE5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="88" cy="67" r="2.5" fill="#FFD43B" />
+      {/* OPEN sign card */}
+      <rect x="49" y="77" width="78" height="39" rx="8" fill="#033F27" fillOpacity="0.3" />
+      <rect x="49" y="75" width="78" height="39" rx="8" fill="#FFFFFF" />
+      <rect x="53" y="79" width="70" height="31" rx="5.5" fill="none" stroke="#E2EFE8" strokeWidth="1.5" />
+      <text
+        x="88"
+        y="101.5"
+        textAnchor="middle"
+        fill="#055837"
+        fontSize="21.5"
+        fontWeight="900"
+        letterSpacing="0.8"
+      >
+        OPEN
+      </text>
+
+      {/* Awning shadow strip against wall */}
+      <path
+        d="M16 56H160V64C160 66.2 158.2 68 156 68H20C17.8 68 16 66.2 16 64V56Z"
+        fill="#033E26"
+        fillOpacity="0.18"
+      />
+
+      {/* Striped awning canopy (6 scalloped panels alternating orange & cream) */}
+      <path d="M22 14H46L39 48H12L22 14Z" fill="url(#sfAwningOrange)" />
+      <path d="M46 14H70L65 48H39L46 14Z" fill="url(#sfAwningCream)" />
+      <path d="M70 14H92L92 48H65L70 14Z" fill="url(#sfAwningOrange)" />
+      <path d="M92 14H114L117 48H92V14Z" fill="url(#sfAwningCream)" />
+      <path d="M114 14H138L142 48H117L114 14Z" fill="url(#sfAwningOrange)" />
+      <path d="M138 14H154L164 48H142L138 14Z" fill="url(#sfAwningCream)" />
+
+      {/* Top highlight on awning */}
+      <rect x="22" y="14" width="132" height="5.5" rx="2.75" fill="#FFFFFF" fillOpacity="0.28" />
+
+      {/* Scalloped front flaps */}
+      <path d="M12 48H39V52C39 58.6 33 63 25.5 63C18 63 12 58.6 12 52V48Z" fill="#E58D00" />
+      <path d="M39 48H65V52C65 58.6 59.2 63 52 63C44.8 63 39 58.6 39 52V48Z" fill="#FDE68A" />
+      <path d="M65 48H92V52C92 58.6 86 63 78.5 63C71 63 65 58.6 65 52V48Z" fill="#E58D00" />
+      <path d="M92 48H117V52C117 58.6 111.4 63 104.5 63C97.6 63 92 58.6 92 52V48Z" fill="#FDE68A" />
+      <path d="M117 48H142V52C142 58.6 136.4 63 129.5 63C122.6 63 117 58.6 117 52V48Z" fill="#E58D00" />
+      <path d="M142 48H164V52C164 58.6 159.1 63 153 63C146.9 63 142 58.6 142 52V48Z" fill="#FDE68A" />
+      <path d="M12 48H164" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function PartnerClaimsTrendChart({
+  claims,
+  variant = 'compact',
+}: {
+  claims: PartnerClaim[];
+  variant?: 'compact' | 'desktop';
+}) {
   const bucketMap = new Map<string, { label: string; count: number; ts: number }>();
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -274,13 +378,18 @@ function PartnerClaimsTrendChart({ claims }: { claims: PartnerClaim[] }) {
     }
   }
 
+  const isDesktop = variant === 'desktop';
   let points = Array.from(bucketMap.values())
     .sort((a, b) => a.ts - b.ts)
-    .slice(-5);
+    .slice(isDesktop ? -6 : -5);
 
   if (points.length === 0) {
     return (
-      <div className="h-[108px] flex items-center justify-center rounded-xl bg-slate-50/80 border border-dashed border-slate-200 text-[10px] text-slate-400 text-center px-2">
+      <div
+        className={`${
+          isDesktop ? 'h-[158px] text-xs' : 'h-[108px] text-[10px]'
+        } flex items-center justify-center rounded-xl bg-slate-50/80 border border-dashed border-slate-200 text-slate-400 text-center px-3`}
+      >
         Belum ada data tren klaim
       </div>
     );
@@ -294,13 +403,13 @@ function PartnerClaimsTrendChart({ claims }: { claims: PartnerClaim[] }) {
   }
 
   const maxVal = Math.max(4, ...points.map((p) => p.count));
-  const yTop = Math.ceil(maxVal / 2) * 2;
-  const W = 210;
-  const H = 104;
-  const padL = 22;
-  const padR = 10;
-  const padT = 10;
-  const padB = 20;
+  const yTop = Math.ceil(maxVal / 4) * 4;
+  const W = isDesktop ? 360 : 210;
+  const H = isDesktop ? 156 : 104;
+  const padL = isDesktop ? 28 : 22;
+  const padR = isDesktop ? 14 : 10;
+  const padT = isDesktop ? 12 : 10;
+  const padB = isDesktop ? 24 : 20;
   const innerW = W - padL - padR;
   const innerH = H - padT - padB;
 
@@ -312,14 +421,19 @@ function PartnerClaimsTrendChart({ claims }: { claims: PartnerClaim[] }) {
 
   const lineD = coords.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
   const areaD = `${lineD} L${coords[coords.length - 1].x.toFixed(1)},${(padT + innerH).toFixed(1)} L${coords[0].x.toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
-  const gridSteps = [0, 0.5, 1];
+  const gridSteps = isDesktop ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1];
+  const gradId = isDesktop ? 'bizTrendFillDesk' : 'bizTrendFill';
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[108px] overflow-visible" aria-label="Grafik tren klaim voucher">
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className={`w-full ${isDesktop ? 'h-[158px]' : 'h-[108px]'} overflow-visible`}
+      aria-label="Grafik tren klaim voucher"
+    >
       <defs>
-        <linearGradient id="bizTrendFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#16A34A" stopOpacity="0.34" />
-          <stop offset="100%" stopColor="#16A34A" stopOpacity="0.03" />
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#16A34A" stopOpacity={isDesktop ? '0.32' : '0.34'} />
+          <stop offset="100%" stopColor="#16A34A" stopOpacity="0.04" />
         </linearGradient>
       </defs>
 
@@ -334,14 +448,14 @@ function PartnerClaimsTrendChart({ claims }: { claims: PartnerClaim[] }) {
               x2={W - padR}
               y2={y}
               stroke="#E2E8F0"
-              strokeWidth="1"
+              strokeWidth={isDesktop ? '1.1' : '1'}
             />
             <text
-              x={padL - 4}
-              y={y + 3}
+              x={padL - 6}
+              y={y + 3.5}
               textAnchor="end"
               fill="#64748B"
-              fontSize="8"
+              fontSize={isDesktop ? '10.5' : '8'}
               fontWeight="600"
             >
               {tickVal}
@@ -350,19 +464,37 @@ function PartnerClaimsTrendChart({ claims }: { claims: PartnerClaim[] }) {
         );
       })}
 
-      <path d={areaD} fill="url(#bizTrendFill)" />
-      <path d={lineD} fill="none" stroke="#0B9A5B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={areaD} fill={`url(#${gradId})`} />
+      <path
+        d={lineD}
+        fill="none"
+        stroke="#0DA24E"
+        strokeWidth={isDesktop ? '3' : '2.2'}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
 
       {coords.map((pt, i) => (
         <g key={`${pt.label}-${i}`}>
-          <circle cx={pt.x} cy={pt.y} r="3.4" fill="#FFFFFF" stroke="#0B9A5B" strokeWidth="2" />
-          {(i === 0 || i === coords.length - 1 || coords.length <= 4 || i === Math.floor(coords.length / 2)) && (
+          <circle
+            cx={pt.x}
+            cy={pt.y}
+            r={isDesktop ? '4.8' : '3.4'}
+            fill="#FFFFFF"
+            stroke="#0DA24E"
+            strokeWidth={isDesktop ? '2.8' : '2'}
+          />
+          {(isDesktop ||
+            i === 0 ||
+            i === coords.length - 1 ||
+            coords.length <= 4 ||
+            i === Math.floor(coords.length / 2)) && (
             <text
               x={pt.x}
-              y={H - 4}
+              y={H - (isDesktop ? 5 : 4)}
               textAnchor={i === 0 ? 'start' : i === coords.length - 1 ? 'end' : 'middle'}
-              fill="#64748B"
-              fontSize="7.5"
+              fill="#475569"
+              fontSize={isDesktop ? '10' : '7.5'}
               fontWeight="600"
             >
               {pt.label}
@@ -431,6 +563,7 @@ export function BusinessPortalPage() {
   );
   const [bizLoginId, setBizLoginId] = useState('');
   const [bizLoginPass, setBizLoginPass] = useState('');
+  const [bizShowLoginPass, setBizShowLoginPass] = useState(false);
   const [bizLoggingIn, setBizLoggingIn] = useState(false);
   const [bizRegName, setBizRegName] = useState('');
   const [bizRegEmail, setBizRegEmail] = useState('');
@@ -523,6 +656,15 @@ export function BusinessPortalPage() {
   useEffect(() => {
     setStaffPage(1);
   }, [staffSearch, isMobileView]);
+
+  useEffect(() => {
+    if (!bizDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBizDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [bizDrawerOpen]);
 
   if (!isAuthorized) {
     const handleBizLogin = async (e: React.FormEvent) => {
@@ -877,114 +1019,235 @@ export function BusinessPortalPage() {
       );
     }
 
-    // Desktop Web Layout: Clean 2-column Partner Portal Gate (Dark cafe brand showcase + Masuk/Daftar tabs)
+    // Desktop Web Layout: Airy Full-Bleed Cafe Hero + Bottom Wave + Floating White Card (cohesive with StaffLoginPage)
     const desktopAuthMode = bizAuthView === 'register' ? 'register' : 'login';
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-[#F5F7F6] flex items-center justify-center p-6">
-        <div className="max-w-5xl w-full bg-white rounded-[32px] border border-slate-200 shadow-xl overflow-hidden grid grid-cols-5">
-          {/* Left Dark Bistro Brand Showcase */}
-          <div className="col-span-2 relative text-white p-8 flex flex-col justify-between bg-slate-950 overflow-hidden min-h-[540px]">
-            <img
-              src="/images/kopi-susu.jpg"
-              alt="Suasana gerai mitra GRATOZ Business"
-              className="absolute inset-0 w-full h-full object-cover opacity-70"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-slate-950/90 via-slate-950/60 to-slate-950/95" />
+      <div className="relative flex-1 min-h-[calc(100vh-73px)] w-full overflow-hidden bg-[#F4F8F5] flex items-center">
+        {/* Full-bleed sunlit cafe staff hero backdrop */}
+        <img
+          src="/images/staff-mitra-hero.jpg"
+          alt="Suasana gerai mitra GRATOZ Business"
+          className="absolute inset-y-0 left-[-6%] lg:left-[-10%] h-full w-[112%] lg:w-[96%] max-w-none object-cover object-[42%_30%] pointer-events-none select-none"
+        />
+        {/* Blurred right extension behind the floating login card */}
+        <img
+          src="/images/staff-mitra-hero.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-y-0 right-0 w-[46%] h-full object-cover object-right blur-md scale-110 opacity-70 pointer-events-none select-none"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 38%, black 100%)',
+            maskImage: 'linear-gradient(to right, transparent 0%, black 38%, black 100%)',
+          }}
+        />
+        {/* Smooth white upper scrim keeping headline razor sharp */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.88) 32%, rgba(255,255,255,0.2) 56%, rgba(255,255,255,0) 76%)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(ellipse 46% 44% at 24% 24%, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0) 100%)',
+          }}
+        />
 
-            <div className="relative z-10 space-y-5 pt-4">
-              <div>
-                <GratozLogo dark />
-                <p className="text-sm font-semibold text-emerald-200 mt-1">Business (Mitra Usaha)</p>
+        {/* Sweeping Bottom Green + Lime + Golden-Yellow Wave */}
+        <div className="absolute inset-x-0 bottom-0 h-[96px] pointer-events-none z-10 overflow-hidden">
+          <svg
+            viewBox="0 0 1440 120"
+            fill="none"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full"
+            aria-hidden="true"
+          >
+            <path d="M0 36C125 14 235 46 390 120H0V36Z" fill="#FFD23F" />
+            <path d="M0 64C150 38 300 72 520 96C800 126 1120 34 1440 6V120H0V64Z" fill="#0B8A4B" />
+            <path d="M620 120C890 88 1170 46 1440 18V120H620Z" fill="#4ADE80" fillOpacity="0.35" />
+            <path d="M840 120C1060 94 1260 64 1440 42V120H840Z" fill="#045A38" fillOpacity="0.65" />
+          </svg>
+          <Store className="w-12 h-12 text-white/30 absolute right-10 bottom-3.5" />
+        </div>
+
+        {/* Main 2-Column Content */}
+        <div className="relative z-20 max-w-7xl mx-auto w-full px-8 pt-6 pb-20 grid grid-cols-12 gap-8 items-start">
+          {/* Left Brand Showcase */}
+          <div className="col-span-6 lg:col-span-7 flex flex-col items-start">
+            <Link
+              to="/"
+              className="gratoz-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 hover:bg-white border border-slate-200/80 text-[#044B2F] text-xs font-extrabold shadow-2xs backdrop-blur-xs mb-3"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Kembali ke Katalog Publik</span>
+            </Link>
+
+            <div className="text-center max-w-[540px] flex flex-col items-center space-y-2.5 pl-2">
+              <div className="flex items-center gap-3 justify-center">
+                <div className="inline-flex flex-col items-center leading-none">
+                  <span className="font-black text-[46px] xl:text-[52px] tracking-tight text-[#045834]">
+                    GRATOZ
+                  </span>
+                  <svg width="160" height="16" viewBox="0 0 110 14" fill="none" className="-mt-2" aria-hidden="true">
+                    <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.6" strokeLinecap="round" />
+                  </svg>
+                </div>
+                <span className="px-4 py-1.5 rounded-2xl bg-[#FFD23F] text-[#053C26] text-[22px] font-black shadow-xs -mt-2">
+                  Business
+                </span>
               </div>
-              <h1 className="text-2xl font-extrabold leading-snug">
-                Bersama GRATOZ, lebih banyak pelanggan, lebih besar peluang.
+
+              <span className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-[#0B6B43] text-white text-[14.5px] font-extrabold shadow-sm">
+                <Building2 className="w-4.5 h-4.5" />
+                <span>Portal Mitra Usaha</span>
+              </span>
+
+              <h1 className="text-[32px] xl:text-[38px] font-black text-[#033A24] tracking-tight leading-[1.1] pt-1">
+                Bersama GRATOZ, Lebih Banyak Pelanggan &amp; Peluang
               </h1>
-              <p className="text-xs text-slate-200 leading-relaxed">
-                Kelola penawaran gratis, atur kuota pelanggan baru vs lama, pantau transaksi tambahan sukarela, dan verifikasi voucher di setiap cabang.
+              <p className="text-[15px] font-semibold text-slate-800 leading-snug max-w-[460px]">
+                Kelola penawaran gratis, atur kuota harian, pantau transaksi tambahan sukarela, dan verifikasi voucher di setiap cabang.
               </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1.5">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 border border-emerald-200/80 text-[#044B2F] text-[11.5px] font-extrabold shadow-2xs backdrop-blur-xs">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                  <span>Gerai FOOD &amp; Hiburan FUN</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 border border-emerald-200/80 text-[#044B2F] text-[11.5px] font-extrabold shadow-2xs backdrop-blur-xs">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                  <span>Kontrol Kuota &amp; Multi-Cabang</span>
+                </span>
+              </div>
             </div>
 
-            <div className="relative z-10 pt-6 border-t border-white/15 space-y-3">
-              <ul className="space-y-1.5 text-xs text-emerald-100">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>Mendukung gerai FOOD & tempat hiburan FUN</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>Akun kasir terbatas per cabang usaha</span>
-                </li>
-              </ul>
-              <p className="text-xs text-white/80 pt-1">
-                Butuh bantuan?{' '}
-                <button
-                  type="button"
-                  onClick={() => setShowBizHelpModal(true)}
-                  className="font-bold underline text-white cursor-pointer"
-                >
-                  Hubungi kami
-                </button>
-              </p>
-            </div>
+            <div className="h-[240px]" aria-hidden="true" />
           </div>
 
-          {/* Right Form Card */}
-          <div className="col-span-3 p-8 lg:p-10 flex flex-col justify-center space-y-6">
-            <div className="flex bg-slate-100 p-1 rounded-2xl gap-1">
-              <button
-                type="button"
-                onClick={() => setBizAuthView('login')}
-                className={`flex-1 py-2.5 rounded-xl text-xs font-bold cursor-pointer transition ${
-                  desktopAuthMode === 'login'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Masuk Mitra / Kasir
-              </button>
-              <button
-                type="button"
-                onClick={() => setBizAuthView('register')}
-                className={`flex-1 py-2.5 rounded-xl text-xs font-bold cursor-pointer transition ${
-                  desktopAuthMode === 'register'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Daftar Mitra Baru
-              </button>
-            </div>
+          {/* Right Floating White Card */}
+          <div className="col-span-6 lg:col-span-5 flex items-center justify-end lg:pt-4">
+            <div className="gratoz-pop w-full max-w-[500px] bg-white rounded-[32px] border border-white/90 shadow-[0_24px_60px_-18px_rgba(4,75,47,0.28)] p-8 lg:p-9 space-y-5">
+              {/* Segmented Tab Switcher */}
+              <div className="grid grid-cols-2 bg-[#EEF6F1] p-1 rounded-full gap-1 border border-emerald-100">
+                <button
+                  type="button"
+                  onClick={() => setBizAuthView('login')}
+                  className={`py-2.5 rounded-full text-[13px] font-extrabold cursor-pointer transition ${
+                    desktopAuthMode === 'login'
+                      ? 'bg-[#0B6B43] text-white shadow-sm'
+                      : 'text-[#044B2F] hover:bg-white/70'
+                  }`}
+                >
+                  Masuk Mitra
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBizAuthView('register')}
+                  className={`py-2.5 rounded-full text-[13px] font-extrabold cursor-pointer transition ${
+                    desktopAuthMode === 'register'
+                      ? 'bg-[#0B6B43] text-white shadow-sm'
+                      : 'text-[#044B2F] hover:bg-white/70'
+                  }`}
+                >
+                  Daftar Mitra Baru
+                </button>
+              </div>
 
-            {desktopAuthMode === 'login' ? (
-              <div className="space-y-4">
-                <div>
-                  <h2 className="text-xl font-extrabold text-slate-900">Masuk ke Portal Mitra</h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Gunakan akun Pemilik Mitra atau Petugas Cabang yang terdaftar.
+              {desktopAuthMode === 'login' ? (
+                <div className="space-y-4">
+                  <div className="text-center space-y-1">
+                    <h2 className="text-[28px] font-black text-[#044B2F] tracking-tight leading-tight">
+                      Masuk Portal Mitra
+                    </h2>
+                    <p className="text-[13.5px] text-slate-600 font-medium">
+                      Gunakan akun Pemilik Mitra atau Petugas Cabang terdaftar.
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleBizLogin} className="space-y-3.5">
+                    <div className="relative">
+                      <Mail className="w-5 h-5 text-[#0A6A42] absolute left-4.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        required
+                        value={bizLoginId}
+                        onChange={(e) => setBizLoginId(e.target.value)}
+                        placeholder="Email atau Nomor HP Mitra"
+                        className="w-full pl-12 pr-5 py-3.5 rounded-full bg-white border-[1.5px] border-[#0A6A42]/45 text-[14.5px] font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
+                      />
+                    </div>
+                    <div className="relative">
+                      <Lock className="w-5 h-5 text-[#0A6A42] absolute left-4.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type={bizShowLoginPass ? 'text' : 'password'}
+                        required
+                        value={bizLoginPass}
+                        onChange={(e) => setBizLoginPass(e.target.value)}
+                        placeholder="Kata Sandi"
+                        className="w-full pl-12 pr-12 py-3.5 rounded-full bg-white border-[1.5px] border-[#0A6A42]/45 text-[14.5px] font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setBizShowLoginPass((v) => !v)}
+                        aria-label={bizShowLoginPass ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        {bizShowLoginPass ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      </button>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={bizLoggingIn}
+                      className="gratoz-press w-full py-3.5 rounded-full text-white font-black text-[16px] inline-flex items-center justify-center gap-2.5 shadow-[0_12px_24px_-8px_rgba(11,122,75,0.62)] cursor-pointer transition disabled:opacity-60"
+                      style={{
+                        background: 'linear-gradient(180deg, #16A34A 0%, #0B7A4B 60%, #045A38 100%)',
+                      }}
+                    >
+                      <ArrowRightCircle className="w-5 h-5" />
+                      <span>{bizLoggingIn ? 'Memproses...' : 'Masuk GRATOZ Business'}</span>
+                    </button>
+                  </form>
+
+                  <div className="rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] px-4 py-3 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-700 font-semibold">Kasir / Staff Cabang?</span>
+                    <Link
+                      to="/business/staff-login"
+                      className="font-extrabold text-[#044B2F] hover:text-[#0B7A4B] hover:underline"
+                    >
+                      Buka Login Staff Mitra →
+                    </Link>
+                  </div>
+
+                  <p className="text-center text-xs text-slate-500">
+                    Butuh bantuan pendaftaran atau akses?{' '}
+                    <button
+                      type="button"
+                      onClick={() => setShowBizHelpModal(true)}
+                      className="font-extrabold text-[#0B7A4B] hover:underline cursor-pointer"
+                    >
+                      Hubungi kami
+                    </button>
                   </p>
                 </div>
-                {loginFormEl}
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-500">Kasir atau Staff Cabang?</span>
-                  <Link
-                    to="/business/staff-login"
-                    className="font-extrabold text-[#0B7A4B] hover:underline"
-                  >
-                    Buka Login Staff Mitra →
-                  </Link>
+              ) : (
+                <div className="space-y-3.5">
+                  <div className="text-center">
+                    <h2 className="text-[24px] font-black text-[#044B2F] tracking-tight">
+                      Daftarkan Usaha Anda
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-0.5 font-medium">
+                      Buat akun GRATOZ Business dan cabang pertama dalam satu langkah.
+                    </p>
+                  </div>
+                  {registerFormEl}
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-3.5">
-                <div>
-                  <h2 className="text-xl font-extrabold text-slate-900">Daftarkan Usaha Anda</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Buat akun GRATOZ Business dan cabang pertama dalam satu langkah.
-                  </p>
-                </div>
-                {registerFormEl}
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
         {helpModalEl}
@@ -1311,13 +1574,12 @@ export function BusinessPortalPage() {
         </header>
       )}
 
-      {/* Left Slide-in Navigation Drawer on Mobile */}
-      {isMobileView &&
-        typeof document !== 'undefined' &&
+      {/* Left Slide-in Navigation Drawer (Mobile & Desktop) */}
+      {typeof document !== 'undefined' &&
         createPortal(
           <div
             aria-hidden={!bizDrawerOpen}
-            className={`${mobilePreviewMode ? 'absolute' : 'fixed'} inset-0 z-50 transition-opacity duration-300 ${
+            className={`${isMobileView && mobilePreviewMode ? 'absolute' : 'fixed'} inset-0 z-50 transition-opacity duration-300 ${
               bizDrawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
             }`}
           >
@@ -1438,145 +1700,335 @@ export function BusinessPortalPage() {
               </div>
             </aside>
           </div>,
-          (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
+          (isMobileView && mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
         )}
 
-      <div className={`max-w-7xl mx-auto w-full flex-1 flex flex-col ${isMobileView ? 'px-3.5 py-3 space-y-3' : 'px-6 py-6 space-y-5'}`}>
-        {/* Emerald Wave Partner Hero Banner (hidden inside sub-pages that render tailored headers/heroes) */}
-        {tab === 'dashboard' && (
-        <section
-          className={`gratoz-pop relative overflow-hidden text-white shadow-[0_12px_26px_-14px_rgba(4,75,47,0.5)] ${
-            isMobileView ? 'rounded-[20px] px-3.5 py-3.5' : 'rounded-3xl px-6 py-5'
-          }`}
-          style={{
-            background: 'linear-gradient(122deg, #045A38 0%, #097A4B 48%, #0E9A5C 84%, #18B46C 100%)',
-          }}
-        >
-          <svg
-            viewBox="0 0 420 120"
-            fill="none"
-            preserveAspectRatio="none"
-            className="absolute inset-0 w-full h-full pointer-events-none"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="bizHeroWave1" x1="160" y1="0" x2="420" y2="120" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#34D399" stopOpacity="0.16" />
-                <stop offset="100%" stopColor="#4ADE80" stopOpacity="0.42" />
-              </linearGradient>
-              <linearGradient id="bizHeroWave2" x1="0" y1="120" x2="260" y2="0" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#023F27" stopOpacity="0.52" />
-                <stop offset="100%" stopColor="#065F3B" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d="M0 84C90 104 190 62 292 86C352 100 390 58 420 34V120H0V84Z" fill="url(#bizHeroWave1)" />
-            <path d="M0 0H120C82 22 50 62 0 106V0Z" fill="url(#bizHeroWave2)" />
-          </svg>
-
-          <div className="relative z-10 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="relative shrink-0">
-                <div
-                  className={`${
-                    isMobileView ? 'w-[66px] h-[66px]' : 'w-[78px] h-[78px]'
-                  } rounded-full bg-white ring-[3px] ring-white/85 shadow-lg overflow-hidden`}
-                >
-                  <img
-                    src={
-                      activePartner?.logo_url ||
-                      activePartner?.cover_url ||
-                      user.avatar_url ||
-                      '/images/ayam-geprek.jpg'
-                    }
-                    alt={activePartner?.name || 'GRATOZ Business'}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                {canManageOffers && (
-                  <button
-                    type="button"
-                    onClick={() => partnerPhotoInputRef.current?.click()}
-                    disabled={uploadingPartnerPhoto}
-                    title="Upload Foto Profil Mitra"
-                    aria-label="Upload Foto Profil Mitra"
-                    className="gratoz-press absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#FFD23F] hover:bg-[#F5B700] text-slate-950 border-2 border-[#045A38] shadow-md flex items-center justify-center cursor-pointer"
-                  >
-                    <Camera className={`w-3 h-3 ${uploadingPartnerPhoto ? 'animate-pulse' : ''}`} />
-                  </button>
-                )}
-              </div>
-
+      <div className={`max-w-7xl mx-auto w-full flex-1 flex flex-col ${isMobileView ? 'px-3.5 py-3 space-y-3' : 'px-6 pt-3.5 pb-8 space-y-4'}`}>
+        {/* Desktop Sub-Header Row matching Reference (hidden on sub-pages that render their own tailored sub-header) */}
+        {!isMobileView &&
+          tab !== 'profile' &&
+          tab !== 'branches' &&
+          tab !== 'offer_detail' &&
+          tab !== 'claims' &&
+          tab !== 'help' && (
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
-                onClick={() => setTab('profile')}
-                className="min-w-0 flex-1 space-y-1 text-left cursor-pointer group"
+                onClick={() => setBizDrawerOpen(true)}
+                aria-label="Menu Dashboard Mitra"
+                title="Menu navigasi GRATOZ Business"
+                className="w-10 h-10 -ml-2 rounded-full hover:bg-emerald-50 flex items-center justify-center text-[#044B2F] transition cursor-pointer shrink-0"
               >
-                <h2
-                  className={`${
-                    isMobileView ? 'text-[17px]' : 'text-[22px]'
-                  } font-extrabold leading-tight tracking-tight text-white truncate group-hover:underline`}
-                >
-                  {selectedBranch
-                    ? selectedBranch.name
-                    : isAllPartnersScope
-                    ? 'Semua Gerai Mitra'
-                    : activePartner?.name || 'GRATOZ Business'}
-                </h2>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD23F] text-slate-950 text-[9.5px] font-extrabold shadow-2xs">
-                    <CheckCircle2 className="w-3 h-3 fill-[#0B7A4B] text-[#FFD23F]" />
-                    {dashboard?.permissions.is_staff ? 'Kasir Cabang' : 'Mitra Terverifikasi'}
-                  </span>
-                </div>
-                <p className="flex items-center gap-1 text-[10.5px] text-emerald-50/95 truncate">
-                  <Utensils className="w-3 h-3 text-emerald-200 shrink-0" />
-                  <span className="truncate">
-                    {isAllPartnersScope
-                      ? `${dashboard?.partners.length || 0} gerai terhubung`
-                      : activePartner?.business_type || 'Food & Beverage'}
-                  </span>
-                </p>
-                <p className="flex items-center gap-1 text-[10.5px] text-emerald-50/95 truncate">
-                  <MapPin className="w-3 h-3 text-emerald-200 shrink-0" />
-                  <span className="truncate">
-                    {user.staff_assignment?.branch
-                      ? `${user.staff_assignment.branch.name} (${user.staff_assignment.branch.branch_code})`
-                      : partnerCityLabel}
-                  </span>
-                </p>
+                <Menu className="w-6 h-6 stroke-[2.2]" />
               </button>
+              {tab !== 'dashboard' && (
+                <button
+                  type="button"
+                  onClick={() => setTab('dashboard')}
+                  aria-label="Kembali ke Dashboard Mitra"
+                  className="w-9 h-9 rounded-full hover:bg-emerald-50 flex items-center justify-center text-[#044B2F] transition cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-5 h-5 stroke-[2.3]" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setTab('dashboard')}
+                className="inline-flex items-center gap-2 cursor-pointer shrink-0"
+              >
+                <span className="font-black text-[23px] tracking-tight text-[#044B2F] leading-none">
+                  GRATOZ
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-[#FFD23F] text-[#053C26] text-[12px] font-extrabold leading-none shadow-2xs">
+                  Business
+                </span>
+              </button>
+              <span className="h-5 w-px bg-slate-300 mx-0.5 shrink-0" />
+              <h1 className="text-[19px] font-extrabold text-slate-900 truncate">
+                {tab === 'staff'
+                  ? 'Kelola Staf & Akses'
+                  : tab === 'offers'
+                  ? 'Kelola Penawaran'
+                  : tab === 'reports'
+                  ? 'Laporan & Statistik'
+                  : tab === 'verify'
+                  ? 'Verifikasi QR / Kasir'
+                  : 'Dashboard Mitra'}
+              </h1>
             </div>
 
-            {/* Right: Storefront Awning OPEN Sticker SVG */}
-            <svg
-              width={isMobileView ? '68' : '90'}
-              height={isMobileView ? '64' : '82'}
-              viewBox="0 0 88 80"
-              fill="none"
-              className="relative z-10 shrink-0 drop-shadow-[0_8px_14px_rgba(2,63,39,0.4)]"
-              aria-hidden="true"
+            <button
+              type="button"
+              onClick={() => setTab('help')}
+              aria-label="Bantuan Mitra"
+              title="Pusat Bantuan GRATOZ Business"
+              className="w-10 h-10 rounded-full hover:bg-emerald-50 flex items-center justify-center text-[#044B2F] transition cursor-pointer shrink-0"
             >
-              {/* Shop wall */}
-              <rect x="10" y="34" width="68" height="40" rx="6" fill="#FFFFFF" />
-              <rect x="16" y="40" width="56" height="28" rx="4" fill="#0B7A4B" />
-              {/* Hanging OPEN sign */}
-              <path d="M36 40L44 33L52 40" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
-              <rect x="24" y="45" width="40" height="17" rx="4" fill="#FFFFFF" />
-              <text x="44" y="57" textAnchor="middle" fill="#044B2F" fontSize="10.5" fontWeight="900" letterSpacing="0.6">OPEN</text>
-              {/* Orange & white striped awning */}
-              <path d="M12 12H76L82 32C82 36.4 78.4 40 74 40C69.6 40 66 36.4 66 32C66 36.4 62.4 40 58 40C53.6 40 50 36.4 50 32C50 36.4 46.4 40 42 40C37.6 40 34 36.4 34 32C34 36.4 30.4 40 26 40C21.6 40 18 36.4 18 32C18 36.4 14.4 40 10 40C7.8 40 6 38.2 6 36L12 12Z" fill="#FFF7ED" />
-              <path d="M12 12H24L18 36C18 38.2 15.5 40 12 40C8.5 40 6 38.2 6 36L12 12Z" fill="#F59E0B" />
-              <path d="M36 12H50L50 36C50 38.2 46.5 40 42 40C37.5 40 34 38.2 34 36L36 12Z" fill="#F59E0B" />
-              <path d="M62 12H76L82 36C82 38.2 78.5 40 74 40C69.5 40 66 38.2 66 36L62 12Z" fill="#F59E0B" />
-              {/* Awning top bar */}
-              <rect x="8" y="69" width="72" height="5" rx="2.5" fill="#E6F5EE" />
-            </svg>
+              <HelpCircle className="w-6 h-6 stroke-[2]" />
+            </button>
           </div>
-        </section>
         )}
 
-        {/* Scope Selectors (when multiple partners or branches exist) */}
-        {canManageOffers && dashboard && (dashboard.partners.length > 1 || (!isAllPartnersScope && activePartnerBranches.length > 1)) && (
+        {/* Emerald Wave Partner Hero Banner (hidden inside sub-pages that render tailored headers/heroes) */}
+        {tab === 'dashboard' && (
+          isMobileView ? (
+            <section
+              className="gratoz-pop relative overflow-hidden text-white shadow-[0_12px_26px_-14px_rgba(4,75,47,0.5)] rounded-[20px] px-3.5 py-3.5"
+              style={{
+                background: 'linear-gradient(122deg, #045A38 0%, #097A4B 48%, #0E9A5C 84%, #18B46C 100%)',
+              }}
+            >
+              <svg
+                viewBox="0 0 420 120"
+                fill="none"
+                preserveAspectRatio="none"
+                className="absolute inset-0 w-full h-full pointer-events-none"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="bizHeroWave1" x1="160" y1="0" x2="420" y2="120" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#34D399" stopOpacity="0.16" />
+                    <stop offset="100%" stopColor="#4ADE80" stopOpacity="0.42" />
+                  </linearGradient>
+                  <linearGradient id="bizHeroWave2" x1="0" y1="120" x2="260" y2="0" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#023F27" stopOpacity="0.52" />
+                    <stop offset="100%" stopColor="#065F3B" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M0 84C90 104 190 62 292 86C352 100 390 58 420 34V120H0V84Z" fill="url(#bizHeroWave1)" />
+                <path d="M0 0H120C82 22 50 62 0 106V0Z" fill="url(#bizHeroWave2)" />
+              </svg>
+
+              <div className="relative z-10 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="relative shrink-0">
+                    <div className="w-[66px] h-[66px] rounded-full bg-white ring-[3px] ring-white/85 shadow-lg overflow-hidden">
+                      <img
+                        src={
+                          activePartner?.logo_url ||
+                          activePartner?.cover_url ||
+                          user.avatar_url ||
+                          '/images/ayam-geprek.jpg'
+                        }
+                        alt={activePartner?.name || 'GRATOZ Business'}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    {canManageOffers && (
+                      <button
+                        type="button"
+                        onClick={() => partnerPhotoInputRef.current?.click()}
+                        disabled={uploadingPartnerPhoto}
+                        title="Upload Foto Profil Mitra"
+                        aria-label="Upload Foto Profil Mitra"
+                        className="gratoz-press absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#FFD23F] hover:bg-[#F5B700] text-slate-950 border-2 border-[#045A38] shadow-md flex items-center justify-center cursor-pointer"
+                      >
+                        <Camera className={`w-3 h-3 ${uploadingPartnerPhoto ? 'animate-pulse' : ''}`} />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setTab('profile')}
+                    className="min-w-0 flex-1 space-y-1 text-left cursor-pointer group"
+                  >
+                    <h2 className="text-[17px] font-extrabold leading-tight tracking-tight text-white truncate group-hover:underline">
+                      {selectedBranch
+                        ? selectedBranch.name
+                        : isAllPartnersScope
+                        ? 'Semua Gerai Mitra'
+                        : activePartner?.name || 'GRATOZ Business'}
+                    </h2>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD23F] text-slate-950 text-[9.5px] font-extrabold shadow-2xs">
+                        <CheckCircle2 className="w-3 h-3 fill-[#0B7A4B] text-[#FFD23F]" />
+                        {dashboard?.permissions.is_staff ? 'Kasir Cabang' : 'Mitra Terverifikasi'}
+                      </span>
+                    </div>
+                    <p className="flex items-center gap-1 text-[10.5px] text-emerald-50/95 truncate">
+                      <Utensils className="w-3 h-3 text-emerald-200 shrink-0" />
+                      <span className="truncate">
+                        {isAllPartnersScope
+                          ? `${dashboard?.partners.length || 0} gerai terhubung`
+                          : activePartner?.business_type || 'Food & Beverage'}
+                      </span>
+                    </p>
+                    <p className="flex items-center gap-1 text-[10.5px] text-emerald-50/95 truncate">
+                      <MapPin className="w-3 h-3 text-emerald-200 shrink-0" />
+                      <span className="truncate">
+                        {user.staff_assignment?.branch
+                          ? `${user.staff_assignment.branch.name} (${user.staff_assignment.branch.branch_code})`
+                          : partnerCityLabel}
+                      </span>
+                    </p>
+                  </button>
+                </div>
+
+                {/* Right: Storefront Awning OPEN Sticker SVG */}
+                <svg
+                  width="68"
+                  height="64"
+                  viewBox="0 0 88 80"
+                  fill="none"
+                  className="relative z-10 shrink-0 drop-shadow-[0_8px_14px_rgba(2,63,39,0.4)]"
+                  aria-hidden="true"
+                >
+                  <rect x="10" y="34" width="68" height="40" rx="6" fill="#FFFFFF" />
+                  <rect x="16" y="40" width="56" height="28" rx="4" fill="#0B7A4B" />
+                  <path d="M36 40L44 33L52 40" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+                  <rect x="24" y="45" width="40" height="17" rx="4" fill="#FFFFFF" />
+                  <text x="44" y="57" textAnchor="middle" fill="#044B2F" fontSize="10.5" fontWeight="900" letterSpacing="0.6">OPEN</text>
+                  <path d="M12 12H76L82 32C82 36.4 78.4 40 74 40C69.6 40 66 36.4 66 32C66 36.4 62.4 40 58 40C53.6 40 50 36.4 50 32C50 36.4 46.4 40 42 40C37.6 40 34 36.4 34 32C34 36.4 30.4 40 26 40C21.6 40 18 36.4 18 32C18 36.4 14.4 40 10 40C7.8 40 6 38.2 6 36L12 12Z" fill="#FFF7ED" />
+                  <path d="M12 12H24L18 36C18 38.2 15.5 40 12 40C8.5 40 6 38.2 6 36L12 12Z" fill="#F59E0B" />
+                  <path d="M36 12H50L50 36C50 38.2 46.5 40 42 40C37.5 40 34 38.2 34 36L36 12Z" fill="#F59E0B" />
+                  <path d="M62 12H76L82 36C82 38.2 78.5 40 74 40C69.5 40 66 38.2 66 36L62 12Z" fill="#F59E0B" />
+                  <rect x="8" y="69" width="72" height="5" rx="2.5" fill="#E6F5EE" />
+                </svg>
+              </div>
+            </section>
+          ) : (
+            <section
+              className="gratoz-pop relative overflow-hidden rounded-[28px] text-white px-9 py-6 min-h-[168px] flex items-center justify-between gap-6 shadow-[0_14px_34px_-16px_rgba(4,75,47,0.52)]"
+              style={{
+                background:
+                  'linear-gradient(112deg, #035A38 0%, #097A4B 44%, #109B5E 76%, #1CB86E 100%)',
+              }}
+            >
+              {/* Layered Emerald & Bold Golden-Yellow Wave Ribbon Background */}
+              <svg
+                viewBox="0 0 1200 210"
+                fill="none"
+                preserveAspectRatio="none"
+                className="absolute inset-0 w-full h-full pointer-events-none"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="bizDeskDeep" x1="0" y1="0" x2="420" y2="210" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#023F27" stopOpacity="0.48" />
+                    <stop offset="100%" stopColor="#065F3B" stopOpacity="0" />
+                  </linearGradient>
+                  <linearGradient id="bizDeskYellow" x1="780" y1="210" x2="1200" y2="60" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#F5B700" stopOpacity="0.96" />
+                    <stop offset="100%" stopColor="#FFD23F" stopOpacity="0.98" />
+                  </linearGradient>
+                </defs>
+                <path d="M0 0H420C310 56 170 96 0 165V0Z" fill="url(#bizDeskDeep)" />
+                <path
+                  d="M540 210C690 162 840 168 1020 112C1098 88 1152 62 1200 32V210H540Z"
+                  fill="#4ADE80"
+                  fillOpacity="0.3"
+                />
+                <path
+                  d="M840 210C960 182 1085 138 1200 84V210H840Z"
+                  fill="url(#bizDeskYellow)"
+                />
+              </svg>
+
+              {/* Left Partner Identity Cluster */}
+              <div className="relative z-10 flex items-center gap-7 min-w-0 flex-1">
+                <div className="relative shrink-0">
+                  <div className="w-[116px] h-[116px] rounded-full bg-white ring-[5px] ring-white shadow-[0_10px_28px_rgba(2,47,30,0.36)] overflow-hidden">
+                    <img
+                      src={
+                        activePartner?.logo_url ||
+                        activePartner?.cover_url ||
+                        user.avatar_url ||
+                        '/images/ayam-geprek.jpg'
+                      }
+                      alt={activePartner?.name || 'GRATOZ Business'}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  {canManageOffers && (
+                    <button
+                      type="button"
+                      onClick={() => partnerPhotoInputRef.current?.click()}
+                      disabled={uploadingPartnerPhoto}
+                      title="Upload Foto Profil Mitra"
+                      aria-label="Upload Foto Profil Mitra"
+                      className="gratoz-press absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[#FFD23F] hover:bg-[#F5B700] text-[#053C26] border-[3px] border-[#045A38] shadow-md flex items-center justify-center cursor-pointer"
+                    >
+                      <Camera className={`w-3.5 h-3.5 ${uploadingPartnerPhoto ? 'animate-pulse' : ''}`} />
+                    </button>
+                  )}
+                </div>
+
+                <span className="h-[96px] w-px bg-white/32 shrink-0" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() => setTab('profile')}
+                  className="min-w-0 flex-1 flex flex-wrap items-center gap-x-9 gap-y-3 text-left cursor-pointer group"
+                >
+                  <div className="min-w-0 space-y-2.5">
+                    <h2 className="text-[32px] xl:text-[35px] font-black leading-[1.08] tracking-tight text-white truncate group-hover:underline">
+                      {selectedBranch
+                        ? selectedBranch.name
+                        : isAllPartnersScope
+                        ? 'Semua Gerai Mitra'
+                        : activePartner?.name || 'GRATOZ Business'}
+                    </h2>
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFD23F] text-[#053C26] text-[13px] font-extrabold shadow-xs">
+                        <CheckCircle2 className="w-[18px] h-[18px] fill-[#0A6A42] text-white" />
+                        {dashboard?.permissions.is_staff ? 'Kasir Cabang' : 'Mitra Terverifikasi'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 space-y-2 pt-2">
+                    <p className="flex items-center gap-2.5 text-[15px] font-semibold text-white/95 truncate">
+                      <Utensils className="w-4 h-4 text-emerald-100 shrink-0" />
+                      <span className="truncate">
+                        {isAllPartnersScope
+                          ? `${dashboard?.partners.length || 0} gerai terhubung`
+                          : activePartner?.business_type || 'Food & Beverage'}
+                      </span>
+                    </p>
+                    <p className="flex items-center gap-2.5 text-[15px] font-semibold text-white/95 truncate">
+                      <MapPin className="w-4 h-4 text-emerald-100 shrink-0" />
+                      <span className="truncate">
+                        {user.staff_assignment?.branch
+                          ? `${user.staff_assignment.branch.name} (${user.staff_assignment.branch.branch_code})`
+                          : partnerCityLabel}
+                      </span>
+                    </p>
+                  </div>
+                </button>
+              </div>
+
+              {/* Right: Golden Sparkles + 3D Awning Storefront OPEN Graphic */}
+              <div className="relative z-10 shrink-0 flex items-center pr-1 select-none pointer-events-none">
+                <svg
+                  width="36"
+                  height="48"
+                  viewBox="0 0 36 48"
+                  fill="none"
+                  className="-mr-1 -mt-6 text-[#FFD23F]"
+                  aria-hidden="true"
+                >
+                  <path d="M18 6L26 17" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+                  <path d="M6 21L21 25" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+                  <path d="M9 38L23 33" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+                </svg>
+                <StorefrontOpenGraphic />
+              </div>
+            </section>
+          )
+        )}
+
+        {/* Scope Selectors (when multiple partners or branches exist; hidden on desktop full-layout sub-pages) */}
+        {canManageOffers &&
+          dashboard &&
+          (isMobileView ||
+            (tab !== 'profile' &&
+              tab !== 'branches' &&
+              tab !== 'offer_detail' &&
+              tab !== 'claims' &&
+              tab !== 'help')) &&
+          (dashboard.partners.length > 1 || (!isAllPartnersScope && activePartnerBranches.length > 1)) && (
           <div className="flex flex-wrap items-center gap-2">
             {dashboard.partners.length > 1 && (
               <CustomSelect
@@ -1618,41 +2070,66 @@ export function BusinessPortalPage() {
           </div>
         )}
 
-      {/* Navigation: Desktop Clean Tabs (Mobile uses Left Slide-in Drawer + Quick Actions Grid) */}
-      {!isMobileView && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {portalNavOptions.map((item) => {
-              const Icon = item.icon;
-              return (
+      {/* Navigation: Neat single-row desktop pill bar for utility sub-pages */}
+      {!isMobileView &&
+        tab !== 'dashboard' &&
+        tab !== 'offers' &&
+        tab !== 'claims' &&
+        tab !== 'reports' &&
+        tab !== 'profile' &&
+        tab !== 'branches' &&
+        tab !== 'offer_detail' &&
+        tab !== 'help' && (
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_6px_18px_-14px_rgba(4,75,47,0.18)] p-1.5 flex items-center gap-2">
+            <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto no-scrollbar">
+              {[
+                { id: 'dashboard' as BizTab, label: 'Dashboard', icon: LayoutDashboard },
+                { id: 'profile' as BizTab, label: 'Profil', icon: Store },
+                { id: 'verify' as BizTab, label: 'Verifikasi QR', icon: QrCode },
+                { id: 'offers' as BizTab, label: 'Penawaran', icon: ClipboardList },
+                { id: 'claims' as BizTab, label: 'Penggunaan', icon: Ticket },
+                { id: 'reports' as BizTab, label: 'Laporan', icon: BarChart3 },
+                { id: 'branches' as BizTab, label: 'Cabang', icon: Building2 },
+                { id: 'staff' as BizTab, label: 'Staf & Akses', icon: Users },
+                { id: 'help' as BizTab, label: 'Bantuan', icon: HelpCircle },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`gratoz-press px-3 py-2 rounded-xl text-[12.5px] font-extrabold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition ${
+                      active
+                        ? 'bg-[#0B6B43] text-white shadow-xs'
+                        : 'text-slate-700 hover:bg-emerald-50/75 hover:text-[#044B2F]'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0A6A42]'}`} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {canManageOffers && (
+              <>
+                <span className="h-6 w-px bg-slate-200 shrink-0" aria-hidden="true" />
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition ${
-                    tab === item.id
-                      ? 'bg-[#0B7A4B] text-white shadow-xs'
-                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
+                  onClick={() => setShowCreateOffer(true)}
+                  className="gratoz-press px-4 py-2 rounded-full border border-[#E2A500] text-[#053C26] text-[12.5px] font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-2xs hover:brightness-[0.98] transition whitespace-nowrap"
+                  style={{
+                    background: 'linear-gradient(180deg, #FFE04A 0%, #F5B700 100%)',
+                  }}
                 >
-                  <Icon className="w-4 h-4" />
-                  {item.label}
+                  <Plus className="w-4 h-4 stroke-[2.6]" />
+                  <span>Buat Penawaran</span>
                 </button>
-              );
-            })}
+              </>
+            )}
           </div>
-          {canManageOffers && (
-            <button
-              type="button"
-              onClick={() => setShowCreateOffer(true)}
-              className="gratoz-press px-4 py-2.5 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <Plus className="w-4 h-4" />
-              Buat Penawaran
-            </button>
-          )}
-        </div>
-      )}
+        )}
 
       {/* TAB 1: DASHBOARD */}
       {tab === 'dashboard' && dashboard && (
@@ -1681,281 +2158,601 @@ export function BusinessPortalPage() {
             </div>
           )}
 
-          {/* 4-Column KPI Row matching Reference */}
-          <div className="grid grid-cols-4 gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setTab('claims')}
-              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer hover:border-emerald-200 transition"
-            >
-              <Ticket className="w-5 h-5 text-[#044B2F]" />
-              <span className="text-[17px] sm:text-2xl font-extrabold text-[#044B2F] leading-tight">
-                {dashboard.kpi.total_claims.toLocaleString('id-ID')}
-              </span>
-              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-600 leading-tight">
-                Total Klaim
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTab('claims')}
-              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer hover:border-emerald-200 transition"
-            >
-              <CheckCircle2 className="w-5 h-5 text-[#044B2F]" />
-              <span className="text-[17px] sm:text-2xl font-extrabold text-[#044B2F] leading-tight">
-                {dashboard.kpi.redeemed_count.toLocaleString('id-ID')}
-              </span>
-              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-600 leading-tight">
-                Telah Digunakan
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTab('claims')}
-              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer hover:border-emerald-200 transition"
-            >
-              <Users className="w-5 h-5 text-[#044B2F]" />
-              <span className="text-[17px] sm:text-2xl font-extrabold text-[#044B2F] leading-tight">
-                {dashboard.kpi.new_customer_redeemed.toLocaleString('id-ID')}
-              </span>
-              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-600 leading-tight">
-                Member Baru
-              </span>
-            </button>
-
-            <div className="bg-[#FFFDF2] rounded-2xl border border-[#F5E3AC]/80 shadow-2xs py-2.5 px-1.5 sm:p-4 flex flex-col items-center justify-center text-center gap-0.5">
-              <Star className="w-5 h-5 fill-[#F5B700] text-[#F5B700]" />
-              <span className="text-[17px] sm:text-2xl font-extrabold text-[#044B2F] leading-tight">
-                {partnerRating > 0 ? partnerRating.toFixed(1).replace('.', ',') : '-'}
-              </span>
-              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-600 leading-tight truncate max-w-full">
-                ({partnerReviewCount} Ulasan)
-              </span>
-            </div>
-          </div>
-
-          {/* Program Aktif Cream Highlight Strip */}
-          <button
-            type="button"
-            onClick={() => setTab('offers')}
-            className="gratoz-press w-full text-left rounded-2xl bg-[#FFFBF0] border border-[#F5E3AC]/90 px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-2xs cursor-pointer hover:bg-[#FFF6DB] transition"
-          >
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <span className="w-9 h-9 rounded-xl bg-[#FEF0C7] text-[#D97706] flex items-center justify-center shrink-0">
-                <Megaphone className="w-4 h-4 -rotate-12 stroke-[2.2]" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[12.5px] font-extrabold text-slate-900 leading-tight">
-                  Program Aktif
-                </p>
-                <p className="text-[10.5px] text-slate-600 truncate mt-0.5">
-                  {featuredOffer
-                    ? `${featuredOffer.title} – s.d. ${formatDateId(featuredOffer.ends_at)}`
-                    : 'Belum ada program penawaran aktif'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              <span
-                className={`px-2.5 py-1 rounded-full text-[9.5px] font-extrabold ${
-                  featuredOffer ? 'bg-[#DCFCE7] text-[#044B2F]' : 'bg-slate-200 text-slate-600'
-                }`}
-              >
-                {featuredOffer ? 'Sedang Berjalan' : 'Kosong'}
-              </span>
-              <ChevronRight className="w-4 h-4 text-[#044B2F]" />
-            </div>
-          </button>
-
-          {/* 4 Quick Action Cards Row */}
-          <div className="grid grid-cols-4 gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                if (canManageOffers) setShowCreateOffer(true);
-                else showToast('Khusus pemilik mitra untuk membuat penawaran.', 'info');
-              }}
-              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
-            >
-              <span className="relative">
-                <Ticket className="w-5 h-5 text-[#044B2F]" />
-                <Plus className="w-2.5 h-2.5 bg-[#0B7A4B] text-white rounded-full absolute -bottom-0.5 -right-1 p-0.5 stroke-[3]" />
-              </span>
-              <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15]">
-                Buat
-                <br />
-                Penawaran
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTab('offers')}
-              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
-            >
-              <ClipboardList className="w-5 h-5 text-[#044B2F]" />
-              <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15]">
-                Kelola
-                <br />
-                Penawaran
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTab('verify')}
-              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
-            >
-              <QrCode className="w-5 h-5 text-[#044B2F]" />
-              <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15]">
-                Scan
-                <br />
-                Voucher
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTab('reports')}
-              className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
-            >
-              <BarChart3 className="w-5 h-5 text-[#044B2F]" />
-              <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15]">
-                Laporan
-                <br />
-                &amp; Statistik
-              </span>
-            </button>
-          </div>
-
-          {/* Performa & Tren Klaim Voucher Card */}
-          <div
-            ref={perfCardRef}
-            className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 sm:p-5 grid grid-cols-12 gap-3 items-start"
-          >
-            <div className="col-span-5 space-y-2 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <BarChart3 className="w-4 h-4 text-[#0B7A4B] shrink-0" />
-                <h3 className="text-[11.5px] sm:text-sm font-extrabold text-slate-900 leading-tight truncate">
-                  Performa Mitra
-                </h3>
-              </div>
-              <div className="space-y-1.5 text-[10px] sm:text-xs">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1 text-slate-600 truncate">
-                    <Ticket className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
-                    <span className="truncate">Klaim</span>
+          {isMobileView ? (
+            <>
+              {/* Mobile 4-Column KPI Row */}
+              <div className="grid grid-cols-4 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab('claims')}
+                  className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer hover:border-emerald-200 transition"
+                >
+                  <Ticket className="w-5 h-5 text-[#044B2F]" />
+                  <span className="text-[17px] font-extrabold text-[#044B2F] leading-tight">
+                    {dashboard.kpi.total_claims.toLocaleString('id-ID')}
                   </span>
-                  <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.total_claims}</span>
-                </div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1 text-slate-600 truncate">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
-                    <span className="truncate">Digunakan</span>
+                  <span className="text-[9px] font-semibold text-slate-600 leading-tight">
+                    Total Klaim
                   </span>
-                  <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.redeemed_count}</span>
-                </div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1 text-slate-600 truncate">
-                    <Users className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
-                    <span className="truncate">Pel. Baru</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('claims')}
+                  className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer hover:border-emerald-200 transition"
+                >
+                  <CheckCircle2 className="w-5 h-5 text-[#044B2F]" />
+                  <span className="text-[17px] font-extrabold text-[#044B2F] leading-tight">
+                    {dashboard.kpi.redeemed_count.toLocaleString('id-ID')}
                   </span>
-                  <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.new_customer_redeemed}</span>
-                </div>
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1 text-slate-600 truncate">
-                    <TrendingUp className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
-                    <span className="truncate">Konversi</span>
+                  <span className="text-[9px] font-semibold text-slate-600 leading-tight">
+                    Telah Digunakan
                   </span>
-                  <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.redemption_rate}%</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('claims')}
+                  className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer hover:border-emerald-200 transition"
+                >
+                  <Users className="w-5 h-5 text-[#044B2F]" />
+                  <span className="text-[17px] font-extrabold text-[#044B2F] leading-tight">
+                    {dashboard.kpi.new_customer_redeemed.toLocaleString('id-ID')}
+                  </span>
+                  <span className="text-[9px] font-semibold text-slate-600 leading-tight">
+                    Member Baru
+                  </span>
+                </button>
+
+                <div className="bg-[#FFFDF2] rounded-2xl border border-[#F5E3AC]/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center text-center gap-0.5">
+                  <Star className="w-5 h-5 fill-[#F5B700] text-[#F5B700]" />
+                  <span className="text-[17px] font-extrabold text-[#044B2F] leading-tight">
+                    {partnerRating > 0 ? partnerRating.toFixed(1).replace('.', ',') : '-'}
+                  </span>
+                  <span className="text-[9px] font-semibold text-slate-600 leading-tight truncate max-w-full">
+                    ({partnerReviewCount} Ulasan)
+                  </span>
                 </div>
               </div>
-            </div>
 
-            <div className="col-span-7 space-y-1 min-w-0 border-l border-slate-100 pl-2.5 sm:pl-4">
-              <h3 className="text-[11.5px] sm:text-sm font-extrabold text-slate-900 leading-tight truncate">
-                Tren Klaim Voucher
-              </h3>
-              <PartnerClaimsTrendChart claims={dashboard.recent_claims} />
-            </div>
-          </div>
-
-          {/* Aktivitas Terbaru Feed */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 sm:p-5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-[13px] sm:text-base font-extrabold text-slate-900">
-                <Clock className="w-4 h-4 text-[#044B2F]" />
-                <span>Aktivitas Terbaru</span>
-              </h3>
+              {/* Mobile Program Aktif Cream Highlight Strip */}
               <button
                 type="button"
-                onClick={() => setTab('claims')}
-                className="text-[11px] font-extrabold text-[#0B7A4B] hover:underline cursor-pointer shrink-0"
+                onClick={() => setTab('offers')}
+                className="gratoz-press w-full text-left rounded-2xl bg-[#FFFBF0] border border-[#F5E3AC]/90 px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-2xs cursor-pointer hover:bg-[#FFF6DB] transition"
               >
-                Lihat Semua ›
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span className="w-9 h-9 rounded-xl bg-[#FEF0C7] text-[#D97706] flex items-center justify-center shrink-0">
+                    <Megaphone className="w-4 h-4 -rotate-12 stroke-[2.2]" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[12.5px] font-extrabold text-slate-900 leading-tight">
+                      Program Aktif
+                    </p>
+                    <p className="text-[10.5px] text-slate-600 truncate mt-0.5">
+                      {featuredOffer
+                        ? `${featuredOffer.title} – s.d. ${formatDateId(featuredOffer.ends_at)}`
+                        : 'Belum ada program penawaran aktif'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[9.5px] font-extrabold ${
+                      featuredOffer ? 'bg-[#DCFCE7] text-[#044B2F]' : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {featuredOffer ? 'Sedang Berjalan' : 'Kosong'}
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-[#044B2F]" />
+                </div>
               </button>
-            </div>
 
-            {dashboard.recent_claims.length === 0 ? (
-              <p className="py-4 text-center text-xs text-slate-400">
-                Belum ada aktivitas klaim atau penukaran voucher terbaru.
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {dashboard.recent_claims.slice(0, 4).map((c) => {
-                  const isUsed = c.status === 'used';
-                  const isCancelled = c.status === 'cancelled' || c.status === 'no_show';
-                  const iconBoxCls = isUsed
-                    ? 'bg-[#E6F5EE] text-[#0B7A4B]'
-                    : isCancelled
-                    ? 'bg-amber-50 text-amber-600'
-                    : 'bg-emerald-50 text-[#044B2F]';
-                  const headline = isUsed
-                    ? 'Voucher digunakan'
-                    : c.status === 'pending'
-                    ? 'Reservasi menunggu konfirmasi'
-                    : isCancelled
-                    ? 'Voucher dibatalkan / No-Show'
-                    : 'Klaim voucher baru';
-                  const tsLabel = formatBizActivityTime(isUsed ? c.verified_at || c.claimed_at : c.claimed_at);
+              {/* Mobile 4 Quick Action Cards Row */}
+              <div className="grid grid-cols-4 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (canManageOffers) setShowCreateOffer(true);
+                    else showToast('Khusus pemilik mitra untuk membuat penawaran.', 'info');
+                  }}
+                  className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
+                >
+                  <span className="relative">
+                    <Ticket className="w-5 h-5 text-[#044B2F]" />
+                    <Plus className="w-2.5 h-2.5 bg-[#0B7A4B] text-white rounded-full absolute -bottom-0.5 -right-1 p-0.5 stroke-[3]" />
+                  </span>
+                  <span className="text-[9.5px] font-extrabold text-slate-800 leading-[1.15]">
+                    Buat
+                    <br />
+                    Penawaran
+                  </span>
+                </button>
 
-                  return (
+                <button
+                  type="button"
+                  onClick={() => setTab('offers')}
+                  className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
+                >
+                  <ClipboardList className="w-5 h-5 text-[#044B2F]" />
+                  <span className="text-[9.5px] font-extrabold text-slate-800 leading-[1.15]">
+                    Kelola
+                    <br />
+                    Penawaran
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('verify')}
+                  className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
+                >
+                  <QrCode className="w-5 h-5 text-[#044B2F]" />
+                  <span className="text-[9.5px] font-extrabold text-slate-800 leading-[1.15]">
+                    Scan
+                    <br />
+                    Voucher
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('reports')}
+                  className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-2xs py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer hover:border-emerald-300 transition"
+                >
+                  <BarChart3 className="w-5 h-5 text-[#044B2F]" />
+                  <span className="text-[9.5px] font-extrabold text-slate-800 leading-[1.15]">
+                    Laporan
+                    <br />
+                    &amp; Statistik
+                  </span>
+                </button>
+              </div>
+
+              {/* Mobile Performa & Tren Klaim Voucher Card */}
+              <div
+                ref={perfCardRef}
+                className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 grid grid-cols-12 gap-3 items-start"
+              >
+                <div className="col-span-5 space-y-2 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <BarChart3 className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                    <h3 className="text-[11.5px] font-extrabold text-slate-900 leading-tight truncate">
+                      Performa Mitra
+                    </h3>
+                  </div>
+                  <div className="space-y-1.5 text-[10px]">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="flex items-center gap-1 text-slate-600 truncate">
+                        <Ticket className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                        <span className="truncate">Klaim</span>
+                      </span>
+                      <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.total_claims}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="flex items-center gap-1 text-slate-600 truncate">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                        <span className="truncate">Digunakan</span>
+                      </span>
+                      <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.redeemed_count}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="flex items-center gap-1 text-slate-600 truncate">
+                        <Users className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                        <span className="truncate">Pel. Baru</span>
+                      </span>
+                      <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.new_customer_redeemed}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="flex items-center gap-1 text-slate-600 truncate">
+                        <TrendingUp className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                        <span className="truncate">Konversi</span>
+                      </span>
+                      <span className="font-extrabold text-[#044B2F]">{dashboard.kpi.redemption_rate}%</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="col-span-7 space-y-1 min-w-0 border-l border-slate-100 pl-2.5">
+                  <h3 className="text-[11.5px] font-extrabold text-slate-900 leading-tight truncate">
+                    Tren Klaim Voucher
+                  </h3>
+                  <PartnerClaimsTrendChart claims={dashboard.recent_claims} />
+                </div>
+              </div>
+
+              {/* Mobile Aktivitas Terbaru Feed */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-[13px] font-extrabold text-slate-900">
+                    <Clock className="w-4 h-4 text-[#044B2F]" />
+                    <span>Aktivitas Terbaru</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setTab('claims')}
+                    className="text-[11px] font-extrabold text-[#0B7A4B] hover:underline cursor-pointer shrink-0"
+                  >
+                    Lihat Semua ›
+                  </button>
+                </div>
+
+                {dashboard.recent_claims.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-slate-400">
+                    Belum ada aktivitas klaim atau penukaran voucher terbaru.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {dashboard.recent_claims.slice(0, 4).map((c) => {
+                      const isUsed = c.status === 'used';
+                      const isCancelled = c.status === 'cancelled' || c.status === 'no_show';
+                      const iconBoxCls = isUsed
+                        ? 'bg-[#E6F5EE] text-[#0B7A4B]'
+                        : isCancelled
+                        ? 'bg-amber-50 text-amber-600'
+                        : 'bg-emerald-50 text-[#044B2F]';
+                      const headline = isUsed
+                        ? 'Voucher digunakan'
+                        : c.status === 'pending'
+                        ? 'Reservasi menunggu konfirmasi'
+                        : isCancelled
+                        ? 'Voucher dibatalkan / No-Show'
+                        : 'Klaim voucher baru';
+                      const tsLabel = formatBizActivityTime(isUsed ? c.verified_at || c.claimed_at : c.claimed_at);
+
+                      return (
+                        <button
+                          key={`act-${c.id}`}
+                          type="button"
+                          onClick={() => setTab('claims')}
+                          className="w-full py-2.5 flex items-center gap-2.5 text-left hover:bg-emerald-50/40 rounded-xl px-1 transition cursor-pointer"
+                        >
+                          <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${iconBoxCls}`}>
+                            {isUsed ? (
+                              <QrCode className="w-4 h-4" />
+                            ) : isCancelled ? (
+                              <Star className="w-4 h-4" />
+                            ) : (
+                              <UserPlus className="w-4 h-4" />
+                            )}
+                          </span>
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-[11.5px] font-extrabold text-slate-900 truncate">
+                              {headline}
+                            </span>
+                            <span className="block text-[10px] text-slate-500 truncate mt-0.5">
+                              {c.voucher_code} • {c.offer_title} ({c.member_name})
+                            </span>
+                          </span>
+                          <span className="flex items-center gap-1 shrink-0 text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
+                            <span>{tsLabel}</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="space-y-4">
+              {/* Desktop 4-Column Horizontal KPI Cards */}
+              <div className="grid grid-cols-4 gap-4">
+                <button
+                  type="button"
+                  onClick={() => setTab('claims')}
+                  className="gratoz-press bg-white rounded-[22px] border border-slate-200/80 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.28)] px-6 py-4 flex items-center justify-center gap-4 hover:border-emerald-300 transition cursor-pointer"
+                >
+                  <Ticket className="w-10 h-10 text-[#0A6A42] stroke-[1.9] shrink-0" />
+                  <div className="text-left min-w-0">
+                    <p className="text-[30px] font-black text-[#044129] leading-none tabular-nums">
+                      {dashboard.kpi.total_claims.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[13.5px] font-semibold text-slate-700 mt-1 truncate">
+                      Total Klaim
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('claims')}
+                  className="gratoz-press bg-white rounded-[22px] border border-slate-200/80 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.28)] px-6 py-4 flex items-center justify-center gap-4 hover:border-emerald-300 transition cursor-pointer"
+                >
+                  <CheckCircle2 className="w-10 h-10 text-[#0A6A42] stroke-[1.9] shrink-0" />
+                  <div className="text-left min-w-0">
+                    <p className="text-[30px] font-black text-[#044129] leading-none tabular-nums">
+                      {dashboard.kpi.redeemed_count.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[13.5px] font-semibold text-slate-700 mt-1 truncate">
+                      Telah Digunakan
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('claims')}
+                  className="gratoz-press bg-white rounded-[22px] border border-slate-200/80 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.28)] px-6 py-4 flex items-center justify-center gap-4 hover:border-emerald-300 transition cursor-pointer"
+                >
+                  <Users className="w-10 h-10 text-[#0A6A42] stroke-[1.9] shrink-0" />
+                  <div className="text-left min-w-0">
+                    <p className="text-[30px] font-black text-[#044129] leading-none tabular-nums">
+                      {dashboard.kpi.new_customer_redeemed.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[13.5px] font-semibold text-slate-700 mt-1 truncate">
+                      Member Baru
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('reports')}
+                  className="gratoz-press rounded-[22px] border border-[#F3E2A2] shadow-[0_8px_24px_-16px_rgba(180,120,0,0.22)] px-6 py-4 flex items-center justify-between gap-3 hover:brightness-[0.99] transition cursor-pointer"
+                  style={{
+                    background: 'linear-gradient(110deg, #FFFDF2 0%, #FFF7D6 100%)',
+                  }}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0 mx-auto">
+                    <Star className="w-10 h-10 fill-[#FFD23F] text-[#F5B700] shrink-0 drop-shadow-2xs" />
+                    <div className="text-left min-w-0">
+                      <p className="text-[30px] font-black text-[#044129] leading-none tabular-nums">
+                        {partnerRating > 0 ? partnerRating.toFixed(1).replace('.', ',') : '-'}
+                      </p>
+                      <p className="text-[13px] font-semibold text-slate-700 mt-1 truncate">
+                        ({partnerReviewCount} Ulasan)
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-[#0A6A42] stroke-[2.3] shrink-0" />
+                </button>
+              </div>
+
+              {/* Desktop Program Aktif Full-Width Cream Strip */}
+              <button
+                type="button"
+                onClick={() => setTab('offers')}
+                className="gratoz-press w-full text-left rounded-[20px] border border-[#F3E2A2] px-6 py-3.5 flex items-center justify-between gap-4 shadow-[0_6px_18px_-14px_rgba(180,120,0,0.22)] cursor-pointer hover:brightness-[0.99] transition"
+                style={{
+                  background: 'linear-gradient(90deg, #FFFDF2 0%, #FFF8DE 100%)',
+                }}
+              >
+                <div className="flex items-center gap-4 min-w-0 flex-1">
+                  <span className="w-11 h-11 rounded-2xl bg-[#FEF0C7] text-[#F59E0B] flex items-center justify-center shrink-0">
+                    <Megaphone className="w-6 h-6 -rotate-12 stroke-[2.2]" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[16px] font-extrabold text-slate-900 leading-tight">
+                      Program Aktif
+                    </p>
+                    <p className="text-[13.5px] text-slate-700 truncate mt-0.5">
+                      {featuredOffer
+                        ? `${featuredOffer.title} – s.d. ${formatDateId(featuredOffer.ends_at)}`
+                        : 'Belum ada program penawaran aktif'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <span
+                    className={`px-4 py-1.5 rounded-full text-[13px] font-extrabold ${
+                      featuredOffer ? 'bg-[#D8F3DC] text-[#054A2E]' : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {featuredOffer ? 'Sedang Berjalan' : 'Kosong'}
+                  </span>
+                  <ChevronRight className="w-5 h-5 text-[#0A6A42] stroke-[2.3]" />
+                </div>
+              </button>
+
+              {/* Desktop 2-Column Workspace: Left (Quick Actions + Performa & Chart) | Right (Aktivitas Terbaru) */}
+              <div className="grid grid-cols-12 gap-5 items-stretch">
+                <div className="col-span-7 flex flex-col gap-4 min-w-0">
+                  {/* 4 Quick Action Cards */}
+                  <div className="grid grid-cols-4 gap-3.5">
                     <button
-                      key={`act-${c.id}`}
                       type="button"
-                      onClick={() => setTab('claims')}
-                      className="w-full py-2.5 flex items-center gap-2.5 text-left hover:bg-emerald-50/40 rounded-xl px-1 transition cursor-pointer"
+                      onClick={() => {
+                        if (canManageOffers) setShowCreateOffer(true);
+                        else showToast('Khusus pemilik mitra untuk membuat penawaran.', 'info');
+                      }}
+                      className="gratoz-press bg-white rounded-[22px] border border-slate-200/80 shadow-[0_8px_22px_-16px_rgba(4,75,47,0.24)] py-5 px-3 flex flex-col items-center justify-center gap-2.5 text-center cursor-pointer hover:border-emerald-300 transition"
                     >
-                      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${iconBoxCls}`}>
-                        {isUsed ? (
-                          <QrCode className="w-4 h-4" />
-                        ) : isCancelled ? (
-                          <Star className="w-4 h-4" />
-                        ) : (
-                          <UserPlus className="w-4 h-4" />
-                        )}
+                      <span className="relative">
+                        <Ticket className="w-9 h-9 text-[#0A6A42] stroke-[1.9]" />
+                        <Plus className="w-4 h-4 bg-[#0A6A42] text-white rounded-full absolute -bottom-0.5 -right-1 p-0.5 stroke-[3]" />
                       </span>
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-[11.5px] sm:text-xs font-extrabold text-slate-900 truncate">
-                          {headline}
-                        </span>
-                        <span className="block text-[10px] sm:text-[11px] text-slate-500 truncate mt-0.5">
-                          {c.voucher_code} • {c.offer_title} ({c.member_name})
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-1 shrink-0 text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
-                        <span>{tsLabel}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                      <span className="text-[13.5px] font-extrabold text-slate-900 leading-[1.2]">
+                        Buat
+                        <br />
+                        Penawaran
                       </span>
                     </button>
-                  );
-                })}
+
+                    <button
+                      type="button"
+                      onClick={() => setTab('offers')}
+                      className="gratoz-press bg-white rounded-[22px] border border-slate-200/80 shadow-[0_8px_22px_-16px_rgba(4,75,47,0.24)] py-5 px-3 flex flex-col items-center justify-center gap-2.5 text-center cursor-pointer hover:border-emerald-300 transition"
+                    >
+                      <ClipboardList className="w-9 h-9 text-[#0A6A42] stroke-[1.9]" />
+                      <span className="text-[13.5px] font-extrabold text-slate-900 leading-[1.2]">
+                        Kelola
+                        <br />
+                        Penawaran
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setTab('verify')}
+                      className="gratoz-press bg-white rounded-[22px] border border-slate-200/80 shadow-[0_8px_22px_-16px_rgba(4,75,47,0.24)] py-5 px-3 flex flex-col items-center justify-center gap-2.5 text-center cursor-pointer hover:border-emerald-300 transition"
+                    >
+                      <QrCode className="w-9 h-9 text-[#0A6A42] stroke-[1.9]" />
+                      <span className="text-[13.5px] font-extrabold text-slate-900 leading-[1.2]">
+                        Scan
+                        <br />
+                        Voucher
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setTab('reports')}
+                      className="gratoz-press bg-white rounded-[22px] border border-slate-200/80 shadow-[0_8px_22px_-16px_rgba(4,75,47,0.24)] py-5 px-3 flex flex-col items-center justify-center gap-2.5 text-center cursor-pointer hover:border-emerald-300 transition"
+                    >
+                      <BarChart3 className="w-9 h-9 text-[#0A6A42] stroke-[1.9]" />
+                      <span className="text-[13.5px] font-extrabold text-slate-900 leading-[1.2]">
+                        Laporan &amp;
+                        <br />
+                        Statistik
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Performa 30 Hari Terakhir + Tren Klaim Voucher */}
+                  <div
+                    ref={perfCardRef}
+                    className="flex-1 bg-white rounded-[26px] border border-slate-200/80 shadow-[0_8px_26px_-16px_rgba(4,75,47,0.22)] p-6 grid grid-cols-12 gap-5 items-center"
+                  >
+                    <div className="col-span-5 space-y-4 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <BarChart3 className="w-6 h-6 text-[#0A6A42] stroke-[2.1] shrink-0" />
+                        <h3 className="text-[16px] font-extrabold text-slate-900 leading-tight truncate">
+                          Performa Mitra
+                        </h3>
+                      </div>
+
+                      <div className="space-y-3 text-[14px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-2.5 text-slate-700 font-medium truncate">
+                            <Ticket className="w-5 h-5 text-[#0A6A42] stroke-[1.9] shrink-0" />
+                            <span className="truncate">Klaim Voucher</span>
+                          </span>
+                          <span className="font-black text-[17px] text-[#044129] tabular-nums">
+                            {dashboard.kpi.total_claims.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-2.5 text-slate-700 font-medium truncate">
+                            <CheckCircle2 className="w-5 h-5 text-[#0A6A42] stroke-[1.9] shrink-0" />
+                            <span className="truncate">Digunakan</span>
+                          </span>
+                          <span className="font-black text-[17px] text-[#044129] tabular-nums">
+                            {dashboard.kpi.redeemed_count.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-2.5 text-slate-700 font-medium truncate">
+                            <Users className="w-5 h-5 text-[#0A6A42] stroke-[1.9] shrink-0" />
+                            <span className="truncate">Member Baru</span>
+                          </span>
+                          <span className="font-black text-[17px] text-[#044129] tabular-nums">
+                            {dashboard.kpi.new_customer_redeemed.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-2.5 text-slate-700 font-medium truncate">
+                            <TrendingUp className="w-5 h-5 text-[#0A6A42] stroke-[1.9] shrink-0" />
+                            <span className="truncate">Konversi</span>
+                          </span>
+                          <span className="font-black text-[17px] text-[#044129] tabular-nums">
+                            {dashboard.kpi.redemption_rate}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="col-span-7 space-y-2.5 min-w-0 border-l border-slate-100 pl-5">
+                      <h3 className="text-[16px] font-extrabold text-slate-900 leading-tight">
+                        Tren Klaim Voucher
+                      </h3>
+                      <PartnerClaimsTrendChart claims={dashboard.recent_claims} variant="desktop" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Aktivitas Terbaru Card */}
+                <div className="col-span-5 bg-white rounded-[26px] border border-slate-200/80 shadow-[0_8px_26px_-16px_rgba(4,75,47,0.22)] p-6 flex flex-col">
+                  <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <h3 className="flex items-center gap-2 text-[17px] font-extrabold text-slate-900">
+                      <Clock className="w-5 h-5 text-[#044B2F] stroke-[2.2]" />
+                      <span>Aktivitas Terbaru</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setTab('claims')}
+                      className="inline-flex items-center gap-0.5 text-[13.5px] font-extrabold text-[#0A6A42] hover:underline cursor-pointer shrink-0"
+                    >
+                      <span>Lihat Semua</span>
+                      <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+                    </button>
+                  </div>
+
+                  {dashboard.recent_claims.length === 0 ? (
+                    <div className="flex-1 flex items-center justify-center py-8 text-xs text-slate-400">
+                      Belum ada aktivitas klaim atau penukaran voucher terbaru.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 flex-1 flex flex-col justify-center">
+                      {dashboard.recent_claims.slice(0, 4).map((c) => {
+                        const isUsed = c.status === 'used';
+                        const isCancelled = c.status === 'cancelled' || c.status === 'no_show';
+                        const iconBoxCls = isUsed
+                          ? 'bg-[#E6F5EE] text-[#0A6A42]'
+                          : isCancelled
+                          ? 'bg-[#FFF6D1] text-[#D97706]'
+                          : 'bg-[#E8F6EE] text-[#0A6A42]';
+                        const headline = isUsed
+                          ? 'Voucher digunakan'
+                          : c.status === 'pending'
+                          ? 'Reservasi menunggu konfirmasi'
+                          : isCancelled
+                          ? 'Voucher dibatalkan / No-Show'
+                          : 'Klaim voucher baru';
+                        const tsLabel = formatBizActivityTime(isUsed ? c.verified_at || c.claimed_at : c.claimed_at);
+
+                        return (
+                          <button
+                            key={`act-d-${c.id}`}
+                            type="button"
+                            onClick={() => setTab('claims')}
+                            className="w-full py-3.5 px-2 -mx-2 flex items-center gap-3.5 text-left hover:bg-emerald-50/45 rounded-2xl transition cursor-pointer"
+                          >
+                            <span className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${iconBoxCls}`}>
+                              {isUsed ? (
+                                <QrCode className="w-6 h-6 stroke-[2]" />
+                              ) : isCancelled ? (
+                                <Star className="w-6 h-6 fill-[#F5B700] text-[#F5B700]" />
+                              ) : (
+                                <UserPlus className="w-6 h-6 stroke-[2]" />
+                              )}
+                            </span>
+                            <span className="flex-1 min-w-0">
+                              <span className="flex items-start justify-between gap-2">
+                                <span className="text-[14px] font-extrabold text-slate-900 truncate">
+                                  {headline}
+                                </span>
+                                <span className="text-[11.5px] font-semibold text-slate-500 whitespace-nowrap shrink-0">
+                                  {tsLabel}
+                                </span>
+                              </span>
+                              <span className="block text-[12.5px] text-slate-600 truncate mt-0.5">
+                                {c.voucher_code} • {c.offer_title} ({c.member_name})
+                              </span>
+                            </span>
+                            <ChevronRight className="w-4 h-4 text-[#0A6A42] stroke-[2.3] shrink-0" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Penjualan Tambahan Sukarela + Pelanggan Kembali (Compact Real Summary Bar) */}
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 flex items-center justify-between gap-3">
@@ -2177,6 +2974,7 @@ export function BusinessPortalPage() {
           onTriggerPhotoUpload={() => partnerPhotoInputRef.current?.click()}
           onSaved={loadAll}
           onNavigateTab={(target) => setTab(target)}
+          onBack={() => setTab('dashboard')}
           featuredOfferSlug={featuredOffer?.slug}
         />
       )}
@@ -2358,10 +3156,13 @@ export function BusinessPortalPage() {
         return (
           <OfferDetailPartnerView
             offer={activeDetailOffer}
+            partner={photoUploadPartner}
             claims={claims}
             branches={branches}
             canManageOffers={canManageOffers}
             onRefresh={loadAll}
+            onBack={() => setTab('offers')}
+            onNavigateTab={(nextTab) => setTab(nextTab)}
             onOpenUsage={(oid) => {
               setSelectedOfferId(oid);
               setTab('claims');
@@ -2382,6 +3183,8 @@ export function BusinessPortalPage() {
           selectedOfferId={selectedOfferId}
           claims={claims}
           branches={branches}
+          partner={photoUploadPartner}
+          onNavigateTab={(nextTab) => setTab(nextTab)}
           onSelectOfferDetail={(offer) => {
             setSelectedOfferId(offer.id);
             setTab('offer_detail');
@@ -2403,6 +3206,8 @@ export function BusinessPortalPage() {
           onChangeSelectedOffer={setSelectedOfferId}
           claims={claims}
           branches={branches}
+          partner={photoUploadPartner}
+          onNavigateTab={(nextTab) => setTab(nextTab)}
         />
       )}
 
@@ -2414,7 +3219,11 @@ export function BusinessPortalPage() {
           filteredBranches={filteredBranches}
           pagedBranches={pagedBranches}
           canManage={!dashboard?.permissions.is_staff}
+          totalStaffCount={staffList.length}
+          totalClaimsCount={dashboard?.kpi?.total_claims ?? claims.length}
           onRefresh={loadAll}
+          onBack={() => setTab('dashboard')}
+          onNavigateMenu={(target) => setTab(target)}
           onOpenProfile={() => setTab('profile')}
           onOpenPerformance={() => {
             setActiveBranchId('all');
@@ -2513,32 +3322,11 @@ export function BusinessPortalPage() {
 
       {/* TAB 6: PUSAT BANTUAN MITRA */}
       {tab === 'help' && (
-        <div key="biz-tab-help" className="gratoz-page-enter bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-5">
-          <h2 className="text-xl font-extrabold text-slate-900">Pusat Bantuan GRATOZ Business</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div className="p-4 rounded-2xl bg-slate-50 space-y-1.5">
-              <p className="font-extrabold text-slate-900">Prinsip Manfaat Gratis</p>
-              <p className="text-slate-600 leading-relaxed">
-                Penawaran berlabel GRATIS tidak boleh mewajibkan member membeli menu lain. Jika berupa syarat beli, gunakan tipe BONUS atau DISKON.
-              </p>
-            </div>
-            <div className="p-4 rounded-2xl bg-slate-50 space-y-1.5">
-              <p className="font-extrabold text-slate-900">Kuota Baru vs Lama</p>
-              <p className="text-slate-600 leading-relaxed">
-                Anda dapat membagi kuota (misal 70% pelanggan baru dan 30% pelanggan lama) agar akuisisi berjalan sekaligus menjaga loyalitas.
-              </p>
-            </div>
-            <div className="p-4 rounded-2xl bg-[#0B7A4B] text-white space-y-2">
-              <p className="font-extrabold text-sm">Butuh Bantuan Tim Partnership?</p>
-              <p className="text-emerald-100 leading-relaxed">
-                Hubungi tim GRATOZ melalui tiket di menu Akun atau ajukan penawaran ke antrean Review Admin.
-              </p>
-              <Link to="/account" className="inline-block px-3.5 py-2 rounded-xl bg-white text-[#0B7A4B] font-bold">
-                Buka Tiket Bantuan
-              </Link>
-            </div>
-          </div>
-        </div>
+        <BusinessHelpSection
+          partner={photoUploadPartner}
+          onBack={() => setTab('dashboard')}
+          onNavigateTab={(nextTab) => setTab(nextTab)}
+        />
       )}
 
       {/* WIZARD BUAT PENAWARAN BARU — 4 Langkah Sesuai Blueprint & Referensi */}
@@ -2549,6 +3337,10 @@ export function BusinessPortalPage() {
         branches={branches}
         onClose={() => setShowCreateOffer(false)}
         onSuccess={loadAll}
+        onNavigateTab={(nextTab) => {
+          setShowCreateOffer(false);
+          setTab(nextTab);
+        }}
       />
 
       {loading && <div className="text-xs text-slate-400">Memuat pembaruan data...</div>}

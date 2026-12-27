@@ -32,6 +32,7 @@ import {
   AdminShieldLockOutlineSvg,
 } from '../marketing/MarketingHeroArtwork.tsx';
 import { downloadCsv } from '../marketing/MarketingTypes.tsx';
+import { AdminDesktopHeroPortal } from './AdminHeroSlot';
 
 type RangeKey = 'all' | 'today' | '7d' | '30d' | 'custom';
 type CatKey = 'all' | 'access' | 'ops' | 'data' | 'role';
@@ -109,6 +110,18 @@ function getRoleShort(role?: string): string {
     default:
       return 'US';
   }
+}
+
+function getDesktopVisiblePages(current: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 6) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: (number | 'ellipsis')[] = [1];
+  if (current > 3) pages.push('ellipsis');
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (current < total - 2) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
 }
 
 export function AdminAuditLogView({
@@ -287,8 +300,577 @@ export function AdminAuditLogView({
   const circ = 2 * Math.PI * radius;
   let runningOffset = 0;
 
+  const deskRadius = 32;
+  const deskCirc = 2 * Math.PI * deskRadius;
+
   return (
-    <div className={isMobileView ? 'rounded-2xl overflow-hidden shadow-md border border-emerald-900/10 bg-white' : 'rounded-3xl overflow-hidden shadow-md border border-emerald-900/10 bg-white'}>
+    <div
+      className={
+        isMobileView
+          ? 'rounded-2xl overflow-hidden shadow-md border border-emerald-900/10 bg-white'
+          : 'space-y-3.5'
+      }
+    >
+      {!isMobileView ? (
+        <>
+          {/* Desktop Full-Rounded Emerald Ribbon Hero */}
+          <AdminDesktopHeroPortal>
+          <section
+            className="relative overflow-hidden rounded-[22px] text-white px-7 py-4.5 min-h-[108px] flex items-center justify-between gap-6 shadow-[0_12px_26px_-14px_rgba(4,75,47,0.48)]"
+            style={{
+              background:
+                'linear-gradient(112deg, #035A38 0%, #087A45 46%, #149A48 78%, #22B84F 100%)',
+            }}
+          >
+            <svg
+              viewBox="0 0 1200 140"
+              fill="none"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              aria-hidden="true"
+            >
+              <path d="M0 0H295C210 52 115 92 0 132V0Z" fill="#023F27" fillOpacity="0.28" />
+              <path d="M680 140C855 88 1020 58 1200 10V140H680Z" fill="#4ADE80" fillOpacity="0.34" />
+            </svg>
+            <div className="relative z-10 flex items-center gap-5 min-w-0 flex-1">
+              <AdminAuditDocClockSvg className="w-[62px] h-[64px] shrink-0" />
+              <span className="h-[56px] w-px bg-white/38 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-[30px] font-black leading-[1.08] tracking-tight">
+                  Audit Log &amp; Riwayat Aktivitas Sistem
+                </h2>
+                <p className="text-[14px] text-emerald-50/95 font-medium leading-snug">
+                  Lihat dan telusuri seluruh aktivitas penting di sistem GRATOZ secara lengkap, aman, dan dapat diaudit.
+                </p>
+              </div>
+            </div>
+            <AdminShieldLockOutlineSvg className="relative z-10 w-[76px] h-[80px] shrink-0 drop-shadow-[0_8px_16px_rgba(2,44,27,0.26)]" />
+          </section>
+          </AdminDesktopHeroPortal>
+
+          {/* Desktop Row 1: 5 Horizontal Pastel KPI Cards */}
+          <div className="grid grid-cols-5 gap-3">
+            <button
+              type="button"
+              onClick={() => { setCatFilter('all'); setPage(1); }}
+              className={`gratoz-press rounded-[18px] bg-[#EEFBF3] border px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition ${
+                catFilter === 'all'
+                  ? 'border-[#0B7A4B]/55 ring-2 ring-[#0B7A4B]/20'
+                  : 'border-[#D4F3E0] hover:border-[#0B7A4B]/40'
+              }`}
+            >
+              <FileText className="w-10 h-10 text-[#0B9E4E] shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpi.total.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Total Aktivitas
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setCatFilter('all'); setPage(1); }}
+              className="gratoz-press rounded-[18px] bg-[#EEF6FF] border border-[#D7E9FF] hover:border-sky-400/50 px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition"
+            >
+              <UserIcon className="w-10 h-10 text-sky-600 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpi.activeUsers.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Pengguna Aktif
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setCatFilter('ops'); setPage(1); }}
+              className={`gratoz-press rounded-[18px] bg-[#FFF9EB] border px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition ${
+                catFilter === 'ops'
+                  ? 'border-amber-500/60 ring-2 ring-amber-400/25'
+                  : 'border-[#FCE9BA] hover:border-amber-400/50'
+              }`}
+            >
+              <Settings className="w-10 h-10 text-amber-500 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpi.ops.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Aktivitas Operasional
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setCatFilter('role'); setPage(1); }}
+              className={`gratoz-press rounded-[18px] bg-[#F5F3FF] border px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition ${
+                catFilter === 'role'
+                  ? 'border-violet-500/60 ring-2 ring-violet-400/25'
+                  : 'border-[#DDD6FE] hover:border-violet-400/50'
+              }`}
+            >
+              <ShieldCheck className="w-10 h-10 text-violet-600 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpi.role.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Perubahan Hak Akses
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setCatFilter('data'); setPage(1); }}
+              className={`gratoz-press rounded-[18px] bg-[#FFF1F3] border px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition ${
+                catFilter === 'data'
+                  ? 'border-rose-500/60 ring-2 ring-rose-400/25'
+                  : 'border-[#FCD9DF] hover:border-rose-400/50'
+              }`}
+            >
+              <KeyRound className="w-10 h-10 text-rose-500 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpi.data.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Perubahan Data Penting
+                </p>
+              </div>
+            </button>
+          </div>
+
+          {/* Desktop Row 2: Period Pills + 2 Charts (Left) & 5 Category Stack Pills (Right) */}
+          <div className="grid grid-cols-[minmax(0,2.55fr)_minmax(0,1fr)] gap-3.5 items-stretch">
+            <div className="space-y-3 min-w-0 flex flex-col">
+              {/* Period Range Pills */}
+              <div className="grid grid-cols-[0.8fr_0.95fr_0.8fr_0.8fr_1.35fr] gap-2">
+                {(
+                  [
+                    { key: 'all', label: 'Semua' },
+                    { key: 'today', label: 'Hari Ini' },
+                    { key: '7d', label: '7 Hari' },
+                    { key: '30d', label: '30 Hari' },
+                    { key: 'custom', label: 'Periode Custom' },
+                  ] as const
+                ).map((r) => {
+                  const active = range === r.key;
+                  return (
+                    <button
+                      key={r.key}
+                      type="button"
+                      onClick={() => { setRange(r.key); setPage(1); }}
+                      className={`gratoz-press rounded-full py-2 px-3 text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition shadow-2xs ${
+                        active
+                          ? 'bg-gradient-to-b from-[#16A34A] to-[#0B6B43] text-white shadow-xs'
+                          : 'bg-white border border-slate-200/90 text-slate-800 hover:bg-emerald-50/70'
+                      }`}
+                    >
+                      {(r.key === 'today' || r.key === 'custom') && (
+                        <Calendar className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />
+                      )}
+                      <span>{r.label}</span>
+                      {r.key === 'custom' && (
+                        <ChevronDown className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {range === 'custom' && (
+                <div className="grid grid-cols-2 gap-2.5 bg-white rounded-2xl border border-slate-200/90 p-2.5 text-xs shadow-2xs">
+                  <label className="space-y-1 font-bold text-slate-600">
+                    <span>Dari Tanggal</span>
+                    <input
+                      type="date"
+                      value={customFrom}
+                      onChange={(e) => { setCustomFrom(e.target.value); setPage(1); }}
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-slate-800"
+                    />
+                  </label>
+                  <label className="space-y-1 font-bold text-slate-600">
+                    <span>Sampai Tanggal</span>
+                    <input
+                      type="date"
+                      value={customTo}
+                      onChange={(e) => { setCustomTo(e.target.value); setPage(1); }}
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-slate-800"
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* 2 Charts Side-by-Side */}
+              <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 flex-1">
+                <div className="rounded-[20px] border border-slate-200/85 bg-white p-4 shadow-2xs space-y-2 min-w-0 flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-[15.5px] font-black text-slate-950 inline-flex items-center gap-2 truncate">
+                      <TrendingUp className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                      <span className="truncate">Tren Aktivitas Sistem</span>
+                    </h4>
+                    <span className="px-2.5 py-0.5 rounded-md bg-[#16A34A] text-white text-[11.5px] font-extrabold shrink-0 tabular-nums">
+                      {lastPt.count.toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                  <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-[112px]" aria-label="Grafik tren aktivitas sistem">
+                    <defs>
+                      <linearGradient id="audTrendFillDesk" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#22C55E" stopOpacity="0.38" />
+                        <stop offset="100%" stopColor="#22C55E" stopOpacity="0.03" />
+                      </linearGradient>
+                    </defs>
+                    {[0.25, 0.5, 0.75, 1].map((g) => (
+                      <line
+                        key={g}
+                        x1={padX}
+                        x2={chartW - padX}
+                        y1={padY + (1 - g) * (chartH - padY * 2)}
+                        y2={padY + (1 - g) * (chartH - padY * 2)}
+                        stroke="#E2E8F0"
+                        strokeWidth="0.8"
+                        strokeDasharray="2,2"
+                      />
+                    ))}
+                    <path d={areaPath} fill="url(#audTrendFillDesk)" />
+                    <path d={linePath} fill="none" stroke="#16A34A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                    {points.map((pt, i) => (
+                      <circle
+                        key={i}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={i === points.length - 1 ? 3.8 : 2.6}
+                        fill="#FFFFFF"
+                        stroke="#16A34A"
+                        strokeWidth="2"
+                      />
+                    ))}
+                  </svg>
+                  <div className="flex justify-between text-[11px] font-medium text-slate-600 px-1 truncate">
+                    <span>{trendSeries[0]?.label}</span>
+                    <span>{trendSeries[trendSeries.length - 1]?.label}</span>
+                  </div>
+                </div>
+
+                <div className="rounded-[20px] border border-slate-200/85 bg-white p-4 shadow-2xs space-y-2 min-w-0 flex flex-col justify-between">
+                  <h4 className="text-[15.5px] font-black text-slate-950 inline-flex items-center gap-2 truncate">
+                    <PieChart className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Aktivitas per Kategori</span>
+                  </h4>
+                  <div className="flex items-center gap-4 flex-1">
+                    <div className="relative w-[122px] h-[122px] shrink-0">
+                      <svg viewBox="0 0 88 88" className="w-full h-full -rotate-90">
+                        <circle cx="44" cy="44" r={deskRadius} fill="none" stroke="#F1F5F9" strokeWidth="12" />
+                        {(() => {
+                          let offset = 0;
+                          return donutData.map((seg) => {
+                            if (seg.count === 0) return null;
+                            const dash = (seg.count / Math.max(1, kpi.total)) * deskCirc;
+                            const cur = offset;
+                            offset += dash;
+                            return (
+                              <circle
+                                key={seg.key}
+                                cx="44"
+                                cy="44"
+                                r={deskRadius}
+                                fill="none"
+                                stroke={seg.color}
+                                strokeWidth="12"
+                                strokeDasharray={`${dash} ${deskCirc}`}
+                                strokeDashoffset={-cur}
+                              />
+                            );
+                          });
+                        })()}
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-none">
+                        <span className="text-[19px] font-black text-slate-950 tabular-nums">
+                          {kpi.total.toLocaleString('id-ID')}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-600 mt-0.5">
+                          Aktivitas
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-1.5 text-[12.5px]">
+                      {donutData.map((seg) => (
+                        <div key={seg.key} className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 text-slate-800 truncate">
+                            <span className="w-3 h-3 rounded-[3px] shrink-0" style={{ backgroundColor: seg.color }} />
+                            <span className="font-semibold truncate">{seg.label}</span>
+                          </span>
+                          <span className="font-black text-slate-950 shrink-0 tabular-nums">{seg.pct}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Stack: 5 Category Filter Pills */}
+            <div className="flex flex-col gap-2 justify-between">
+              {(
+                [
+                  { key: 'all', label: `Semua Aktivitas (${kpi.total.toLocaleString('id-ID')})`, icon: null },
+                  { key: 'access', label: 'Login & Akses', icon: UserIcon },
+                  { key: 'ops', label: 'Operasional', icon: Settings },
+                  { key: 'data', label: 'Perubahan Data', icon: FileText },
+                  { key: 'role', label: 'Hak Akses', icon: ShieldCheck },
+                ] as const
+              ).map((pill) => {
+                const active = catFilter === pill.key;
+                const Icon = pill.icon;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    onClick={() => { setCatFilter(pill.key); setPage(1); }}
+                    className={`gratoz-press flex-1 px-4 py-2 rounded-full text-[13.5px] font-extrabold inline-flex items-center gap-2.5 cursor-pointer transition shadow-2xs ${
+                      active
+                        ? 'bg-gradient-to-b from-[#16A34A] to-[#0B6B43] text-white justify-center shadow-xs'
+                        : 'bg-white border border-slate-200/90 text-slate-900 hover:bg-emerald-50/70'
+                    }`}
+                  >
+                    {Icon && <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />}
+                    <span className="truncate">{pill.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Desktop Row 3: Daftar Riwayat Aktivitas Header + Search + Sort + Filter */}
+          <div className="space-y-2.5 pt-0.5">
+            <div className="flex items-center gap-3.5">
+              <h3 className="text-[17px] font-black text-slate-950 inline-flex items-center gap-2 shrink-0">
+                <FileText className="w-5 h-5 text-[#0B7A4B]" />
+                Daftar Riwayat Aktivitas
+              </h3>
+
+              <div className="relative flex-1 min-w-[240px]">
+                <Search className="w-4.5 h-4.5 text-[#0B7A4B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                  placeholder="Cari aktivitas, pengguna, modul, atau ID referensi..."
+                  className="w-full pl-10 pr-4 py-2 rounded-full bg-white border border-slate-200/95 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] shadow-2xs"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSortOrder((s) => (s === 'newest' ? 'oldest' : 'newest'))}
+                className="px-4 py-2 rounded-full bg-white border border-slate-200/95 text-[13px] font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer hover:bg-slate-50 shadow-2xs shrink-0"
+              >
+                Urutkan: <strong className="text-slate-950">{sortOrder === 'newest' ? 'Terbaru' : 'Terlama'}</strong>
+                <ChevronDown className="w-4 h-4 text-[#0B7A4B]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                className={`px-4 py-2 rounded-full border text-[13px] font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition shadow-2xs ${
+                  showFilters || entityFilter !== 'all'
+                    ? 'bg-emerald-50 border-[#0B7A4B] text-[#044B2F]'
+                    : 'bg-white border-slate-200/95 text-slate-800 hover:bg-slate-50'
+                }`}
+              >
+                <Filter className="w-4 h-4 text-[#0B7A4B]" />
+                <span>Filter</span>
+                <ChevronDown className="w-4 h-4 text-[#0B7A4B]" />
+              </button>
+            </div>
+
+            {showFilters && (
+              <div className="bg-white rounded-2xl border border-slate-200/90 px-4 py-2.5 flex flex-wrap items-center gap-2 shadow-2xs">
+                <span className="text-[11.5px] font-bold text-slate-500 mr-1">Entitas:</span>
+                {[
+                  { key: 'all', label: 'Semua Entitas' },
+                  { key: 'partner', label: 'Mitra' },
+                  { key: 'offer', label: 'Penawaran' },
+                  { key: 'voucher', label: 'Voucher' },
+                  { key: 'user', label: 'Member' },
+                  { key: 'category', label: 'Kategori' },
+                ].map((ent) => (
+                  <button
+                    key={ent.key}
+                    type="button"
+                    onClick={() => { setEntityFilter(ent.key); setPage(1); }}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                      entityFilter === ent.key
+                        ? 'bg-[#0B6B43] text-white'
+                        : 'bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {ent.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Desktop Horizontal Activity Rows */}
+            {pageItems.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-xs text-slate-500">
+                Belum ada catatan aktivitas yang cocok dengan filter ini.
+              </div>
+            ) : (
+              <div className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs divide-y divide-slate-100 overflow-hidden">
+                {pageItems.map((log) => {
+                  const { Icon, bg, color } = getRowIcon(log);
+                  return (
+                    <button
+                      key={log.id}
+                      type="button"
+                      onClick={() => setSelected(log)}
+                      className="w-full text-left px-4 py-2.5 flex items-center gap-3.5 hover:bg-emerald-50/40 cursor-pointer transition"
+                    >
+                      <div className={`w-10 h-10 rounded-xl ${bg} flex items-center justify-center shrink-0`}>
+                        <Icon className={`w-5 h-5 ${color}`} />
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-0.5">
+                        <h4 className="font-black text-[14px] text-slate-950 truncate leading-snug">
+                          {formatActionLabel(log.action)}
+                        </h4>
+                        <p className="text-[12px] text-slate-600 truncate">
+                          {log.reason || `${log.entity_type} #${log.entity_id ?? '-'}`}
+                          {log.from_status || log.to_status
+                            ? ` • ${log.from_status || '-'} → ${log.to_status || '-'}`
+                            : ''}
+                        </p>
+                      </div>
+
+                      <span className="h-8 w-px bg-slate-200/85 shrink-0" aria-hidden="true" />
+
+                      <p className="w-[210px] shrink-0 text-[12.5px] font-bold text-slate-800 inline-flex items-center gap-1.5 truncate">
+                        <UserIcon className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                        <span className="truncate">
+                          {log.actor?.name || 'Sistem'} ({getRoleShort(log.actor?.role)})
+                        </span>
+                      </p>
+
+                      <span className="h-8 w-px bg-slate-200/85 shrink-0" aria-hidden="true" />
+
+                      <p className="w-[185px] shrink-0 text-[12.5px] font-semibold text-slate-700 inline-flex items-center gap-1.5 truncate">
+                        <Layers className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                        <span className="truncate">{getModuleLabel(log.entity_type)}</span>
+                      </p>
+
+                      <span className="h-8 w-px bg-slate-200/85 shrink-0" aria-hidden="true" />
+
+                      <p className="w-[175px] shrink-0 text-[12.5px] text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <Calendar className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                        <span>{formatDateTimeId(log.created_at)}</span>
+                      </p>
+
+                      <ChevronRight className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Desktop Inline Pagination */}
+            {filtered.length > 0 && (
+              <div className="flex items-center justify-between gap-4 px-1 pt-0.5">
+                <p className="text-[13px] font-medium text-slate-700">
+                  Menampilkan {(safePage - 1) * PAGE_SIZE + 1} –{' '}
+                  {Math.min(safePage * PAGE_SIZE, filtered.length)} dari{' '}
+                  {filtered.length.toLocaleString('id-ID')} aktivitas
+                </p>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    aria-label="Halaman sebelumnya"
+                    className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer transition"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  {getDesktopVisiblePages(safePage, totalPages).map((num, idx) =>
+                    num === 'ellipsis' ? (
+                      <span key={`el-${idx}`} className="px-1 text-xs font-bold text-slate-400">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={`pg-${num}`}
+                        type="button"
+                        onClick={() => setPage(num)}
+                        className={`w-8 h-8 rounded-[10px] text-[13px] font-extrabold cursor-pointer transition ${
+                          num === safePage
+                            ? 'bg-[#0B6B43] text-white shadow-xs'
+                            : 'bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {num}
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    aria-label="Halaman berikutnya"
+                    className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer transition"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Bottom 4 Equal Action Pill Buttons */}
+          <div className="grid grid-cols-4 gap-3.5 pt-1">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="gratoz-press py-3 px-4 rounded-full bg-white border-2 border-[#0B6B43]/80 hover:bg-emerald-50 text-[#044B2F] text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition"
+            >
+              <Download className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              Ekspor Log
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSummary}
+              className="gratoz-press py-3 px-4 rounded-full bg-white border-2 border-[#0B6B43]/80 hover:bg-emerald-50 text-[#044B2F] text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition"
+            >
+              <BarChart3 className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              Laporan Audit
+            </button>
+            <button
+              type="button"
+              onClick={() => setInfoModal('retention')}
+              className="gratoz-press py-3 px-4 rounded-full bg-white border-2 border-[#0B6B43]/80 hover:bg-emerald-50 text-[#044B2F] text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition"
+            >
+              <Database className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              Aturan Retensi
+            </button>
+            <button
+              type="button"
+              onClick={() => setInfoModal('settings')}
+              className="gratoz-press py-3 px-4 rounded-full bg-gradient-to-b from-[#16A34A] to-[#0B6B43] hover:from-[#15803D] hover:to-[#065232] text-white text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 shadow-md shadow-emerald-900/20 cursor-pointer whitespace-nowrap transition"
+            >
+              <Settings className="w-5 h-5 shrink-0" />
+              Pengaturan Audit
+            </button>
+          </div>
+        </>
+      ) : (
+      <>
       {/* Seamless Diagonal Emerald Hero */}
       <section
         className={`relative overflow-hidden text-white ${
@@ -817,6 +1399,8 @@ export function AdminAuditLogView({
           </button>
         </div>
       </div>
+      </>
+      )}
 
       {/* Audit Detail Modal */}
       {selected &&

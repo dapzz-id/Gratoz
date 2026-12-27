@@ -4,7 +4,6 @@ import {
   Bell,
   Building2,
   ChevronDown,
-  Compass,
   Grid2x2,
   Heart,
   Home,
@@ -12,6 +11,7 @@ import {
   LogOut,
   Megaphone,
   Monitor,
+  QrCode,
   Search,
   ShieldCheck,
   Smartphone,
@@ -36,13 +36,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
+      }
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setSearchOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -199,7 +204,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }`}
       >
         {!hideMobileGlobalHeader && (
-          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 px-3.5 h-15 flex items-center justify-between gap-2 shrink-0">
+          <header
+            className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 px-3.5 h-15 flex items-center justify-between gap-2 shrink-0"
+            style={{
+              paddingTop: mobilePreviewMode ? undefined : 'env(safe-area-inset-top, 0px)',
+              height: mobilePreviewMode ? undefined : 'calc(3.75rem + env(safe-area-inset-top, 0px))',
+            }}
+          >
             <Link to="/" className="leading-none shrink-0 flex items-center">
               <GratozLogo mini subtitle="Gratis untuk Semua" />
             </Link>
@@ -225,6 +236,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className={`flex-1 flex flex-col overflow-x-clip ${
             mobilePreviewMode ? 'min-h-0 overflow-y-auto no-scrollbar' : ''
           } ${isFullBleedMobileAuth ? '' : 'pb-24'}`}
+          style={{
+            paddingTop:
+              !mobilePreviewMode && hideMobileGlobalHeader
+                ? 'env(safe-area-inset-top, 0px)'
+                : undefined,
+            paddingBottom:
+              !mobilePreviewMode && !isFullBleedMobileAuth
+                ? 'calc(6rem + env(safe-area-inset-bottom, 0px))'
+                : undefined,
+          }}
         >
           <div
             key={location.pathname}
@@ -252,6 +273,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={`${
                 mobilePreviewMode ? 'absolute' : 'fixed'
               } inset-x-0 bottom-0 z-40 px-3 pb-3 pt-6 bg-gradient-to-t from-[#F5F7F6]/90 via-[#F5F7F6]/40 to-transparent pointer-events-none`}
+              style={{
+                paddingBottom: mobilePreviewMode
+                  ? undefined
+                  : 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
+              }}
             >
               <div
                 className="relative max-w-md mx-auto w-full h-[62px] pointer-events-auto select-none"
@@ -399,127 +425,153 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return mobileContent;
   }
 
-  // Clean, Airy Single-Row Desktop Web Header
+  // Clean, Reference-Aligned Desktop Web Header
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F7F6]">
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-6 h-[68px] flex items-center justify-between gap-6">
-          {/* Left: Clean Brand Logo + Minimal City Selector */}
-          <div className="flex items-center gap-4 shrink-0">
-            <Link to="/">
-              <GratozLogo compact />
-            </Link>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/75 shadow-[0_2px_10px_-6px_rgba(15,23,42,0.08)]">
+        <div className="max-w-7xl mx-auto px-6 h-[72px] flex items-center justify-between gap-4">
+          {/* Left: Official GRATOZ Logo */}
+          <Link to="/" className="shrink-0">
+            <GratozLogo compact subtitle="Gratis untuk Semua" />
+          </Link>
 
-            <div className="h-5 w-px bg-slate-200" />
-
-            <CityDropdown />
-          </div>
-
-          {/* Center: Spacious Readable Search Bar */}
-          <form onSubmit={handleSearchSubmit} className="flex-1 max-w-md relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari penawaran makanan atau hiburan gratis..."
-              className="w-full pl-10 pr-4 py-2 rounded-full bg-slate-100/90 border border-transparent focus:border-[#0B7A4B] focus:bg-white text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition"
-            />
-          </form>
-
-          {/* Right: Streamlined Primary Navigation */}
-          <nav className="flex items-center gap-2 shrink-0">
+          {/* Center: Clean 4-item Primary Navigation matching Desktop Reference */}
+          <nav aria-label="Navigasi Utama Desktop" className="flex items-center gap-1.5 shrink-0">
             <Link
-              to="/category/food"
-              className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition ${
-                isActivePath('/category/food')
-                  ? 'bg-[#E8F5EE] text-[#0B7A4B]'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              to="/"
+              className={`px-4 py-2 rounded-full text-[13.5px] font-bold inline-flex items-center gap-2 transition ${
+                isActivePath('/')
+                  ? 'bg-gradient-to-b from-[#0E8352] to-[#065F3B] text-white shadow-sm'
+                  : 'text-slate-700 hover:text-[#044B2F] hover:bg-emerald-50/70'
               }`}
             >
-              <span className="w-4 h-4 rounded-full bg-[#0B7A4B] text-white flex items-center justify-center shrink-0">
-                <FoodGlyph className="w-2.5 h-2.5" />
-              </span>
-              FOOD
+              <Home className="w-4 h-4 stroke-[2.2]" />
+              <span>Beranda</span>
             </Link>
 
-            <Link
-              to="/category/fun"
-              className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition ${
-                isActivePath('/category/fun')
-                  ? 'bg-violet-100 text-violet-700'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              <span className="w-4 h-4 rounded-full bg-gradient-to-br from-[#A855F7] to-[#6D28D9] text-white flex items-center justify-center shrink-0">
-                <FunTicketsGlyph className="w-2.5 h-2.5" cutoutColor="#7C3AED" />
-              </span>
-              FUN
-            </Link>
+            <div className="relative" ref={searchRef}>
+              <button
+                type="button"
+                onClick={() => setSearchOpen((v) => !v)}
+                className={`px-4 py-2 rounded-full text-[13.5px] inline-flex items-center gap-2 transition cursor-pointer ${
+                  isActivePath('/categories') || isActivePath('/category/')
+                    ? 'bg-gradient-to-b from-[#0C7D4C] to-[#044B2F] text-white font-bold shadow-sm'
+                    : searchOpen
+                    ? 'bg-emerald-50 text-[#0B7A4B] font-bold'
+                    : 'font-semibold text-slate-700 hover:text-[#044B2F] hover:bg-emerald-50/70'
+                }`}
+              >
+                <Search className="w-4 h-4 stroke-[2.2]" />
+                <span>Jelajahi</span>
+              </button>
 
-            <Link
-              to="/categories"
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-                isActivePath('/categories')
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              Kategori
-            </Link>
+              {searchOpen && (
+                <div className="gratoz-dropdown-left absolute left-0 mt-2.5 w-80 bg-white rounded-2xl border border-slate-200/90 shadow-[0_18px_42px_-12px_rgba(15,23,42,0.22)] p-3 z-50 space-y-2.5">
+                  <form
+                    onSubmit={(e) => {
+                      handleSearchSubmit(e);
+                      setSearchOpen(false);
+                    }}
+                    className="relative"
+                  >
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      autoFocus
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Cari makanan, hiburan, atau mitra..."
+                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-100/90 border border-transparent focus:border-[#0B7A4B] focus:bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition"
+                    />
+                  </form>
+                  <div className="grid grid-cols-2 gap-1.5 text-xs">
+                    <Link
+                      to="/category/food"
+                      onClick={() => setSearchOpen(false)}
+                      className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] font-bold flex items-center gap-2"
+                    >
+                      <FoodGlyph className="w-3.5 h-3.5 shrink-0" />
+                      FOOD Gratis
+                    </Link>
+                    <Link
+                      to="/category/fun"
+                      onClick={() => setSearchOpen(false)}
+                      className="px-3 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 font-bold flex items-center gap-2"
+                    >
+                      <FunTicketsGlyph className="w-3.5 h-3.5 shrink-0" cutoutColor="#F5F3FF" />
+                      FUN Gratis
+                    </Link>
+                  </div>
+                  <Link
+                    to="/categories"
+                    onClick={() => setSearchOpen(false)}
+                    className="block text-center py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-[11.5px] font-bold text-slate-700"
+                  >
+                    Lihat Semua Kategori →
+                  </Link>
+                </div>
+              )}
+            </div>
 
             <Link
               to="/vouchers"
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition ${
+              className={`px-4 py-2 rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 transition ${
                 isActivePath('/vouchers')
-                  ? 'bg-[#0B7A4B] text-white'
-                  : 'bg-[#E8F5EE] text-[#0B7A4B] hover:bg-emerald-100'
+                  ? 'bg-gradient-to-b from-[#0E8352] to-[#065F3B] text-white font-bold shadow-sm'
+                  : 'text-slate-700 hover:text-[#044B2F] hover:bg-emerald-50/70'
               }`}
             >
-              <Ticket className="w-3.5 h-3.5" />
-              Voucher
+              <QrCode className="w-4 h-4 stroke-[2.1]" />
+              <span>Voucher</span>
             </Link>
 
             <Link
-              to="/notifications"
-              className="relative p-2 rounded-full text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition"
-              title="Notifikasi"
+              to="/favorites"
+              className={`px-4 py-2 rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 transition ${
+                isActivePath('/favorites')
+                  ? 'bg-gradient-to-b from-[#0E8352] to-[#065F3B] text-white font-bold shadow-sm'
+                  : 'text-slate-700 hover:text-[#044B2F] hover:bg-emerald-50/70'
+              }`}
             >
-              <Bell className="w-4 h-4" />
+              <Heart className="w-4 h-4 stroke-[2.1]" />
+              <span>Favorit</span>
+            </Link>
+          </nav>
+
+          {/* Right: Location Pill, Notification Bell, Account Pill */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <CityDropdown />
+
+            <Link
+              to="/notifications"
+              className="relative w-10 h-10 rounded-full text-slate-700 hover:text-[#044B2F] hover:bg-slate-100 flex items-center justify-center transition"
+              title="Notifikasi"
+              aria-label="Notifikasi"
+            >
+              <Bell className="w-5 h-5 stroke-[2]" />
               {unreadNotifications > 0 && (
-                <span className="absolute top-1 right-1 min-w-[14px] h-3.5 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
-                  {unreadNotifications}
-                </span>
+                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
               )}
             </Link>
-
-            <button
-              type="button"
-              onClick={() => setMobilePreviewMode(true)}
-              title="Pratinjau Tampilan Mobile"
-              className="p-2 rounded-full text-slate-500 hover:text-[#0B7A4B] hover:bg-slate-100 transition cursor-pointer"
-            >
-              <Smartphone className="w-4 h-4" />
-            </button>
 
             {/* Clean Account & Ecosystem Dropdown */}
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-slate-200 hover:border-slate-300 bg-white text-xs font-bold text-slate-800 transition cursor-pointer"
+                className="flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full border border-slate-200/90 hover:border-emerald-300 bg-white shadow-2xs text-[13px] font-bold text-slate-800 transition cursor-pointer"
               >
-                <span className="w-6 h-6 rounded-full bg-[#0B7A4B] text-white flex items-center justify-center text-[11px] overflow-hidden shrink-0">
+                <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[#10935B] to-[#065F3B] text-white flex items-center justify-center text-xs overflow-hidden shrink-0">
                   {user?.avatar_url ? (
                     <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
                   ) : (
-                    user?.name?.charAt(0).toUpperCase() || <Compass className="w-3.5 h-3.5" />
+                    <UserIcon className="w-4 h-4" />
                   )}
                 </span>
-                <span className="max-w-[100px] truncate">
-                  {user ? user.name.split(' ')[0] : 'Masuk'}
+                <span className="max-w-[96px] truncate">
+                  {user ? user.name.split(' ')[0] : 'Akun'}
                 </span>
-                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${menuOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${menuOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {menuOpen && (
@@ -563,6 +615,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <LayoutGrid className="w-3.5 h-3.5 text-slate-400" />
                     Tentang GRATOZ
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setMobilePreviewMode(true);
+                    }}
+                    className="w-full px-4 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-semibold cursor-pointer text-left"
+                  >
+                    <Smartphone className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                    Pratinjau Tampilan Mobile
+                  </button>
 
                   <div className="my-1.5 border-t border-slate-100" />
                   <p className="px-4 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -621,7 +684,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-          </nav>
+          </div>
         </div>
       </header>
 

@@ -33,6 +33,7 @@ import {
   AdminUsersOutlineWhiteSvg,
 } from '../marketing/MarketingHeroArtwork.tsx';
 import { downloadCsv } from '../marketing/MarketingTypes.tsx';
+import { AdminDesktopHeroPortal } from './AdminHeroSlot';
 
 export interface AdminMemberItem {
   id: number;
@@ -344,7 +345,505 @@ export function AdminMembersView({
   ];
 
   return (
-    <div className={isMobileView ? 'rounded-2xl overflow-hidden shadow-md border border-emerald-900/10 bg-white' : 'rounded-3xl overflow-hidden shadow-md border border-emerald-900/10 bg-white'}>
+    <>
+      {!isMobileView ? (
+        <div className="space-y-4">
+          {/* Desktop Emerald Wave Hero Banner */}
+          <AdminDesktopHeroPortal>
+          <section
+            className="relative overflow-hidden rounded-[26px] text-white px-7 py-5 min-h-[124px] flex items-center justify-between gap-6 shadow-[0_14px_34px_-16px_rgba(4,75,47,0.52)]"
+            style={{
+              background:
+                'linear-gradient(112deg, #035A38 0%, #087A45 46%, #149A48 78%, #22B84F 100%)',
+            }}
+          >
+            <svg
+              viewBox="0 0 1200 140"
+              fill="none"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              aria-hidden="true"
+            >
+              <path d="M0 0H295C210 52 115 92 0 132V0Z" fill="#023F27" fillOpacity="0.28" />
+              <path d="M680 140C855 88 1020 58 1200 10V140H680Z" fill="#4ADE80" fillOpacity="0.34" />
+            </svg>
+
+            <div className="relative z-10 flex items-center gap-5 min-w-0 flex-1">
+              <AdminUsersOutlineWhiteSvg className="w-16 h-16 shrink-0" />
+              <span className="h-[68px] w-px bg-white/35 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-[31px] font-black leading-[1.08] tracking-tight">
+                  Manajemen Member &amp; Akun Pengguna
+                </h2>
+                <p className="text-[14.5px] text-emerald-50/95 font-medium">
+                  Kelola data member, verifikasi akun, status keanggotaan, aktivitas, dan penanganan masalah akun.
+                </p>
+              </div>
+            </div>
+
+            <AdminMemberIdCardCheckSvg className="relative z-10 w-[112px] h-[96px] shrink-0 -my-2 drop-shadow-[0_8px_16px_rgba(2,44,27,0.28)]" />
+          </section>
+          </AdminDesktopHeroPortal>
+
+          {/* 6 Clickable Pastel KPI Tiles Row */}
+          <div className="grid grid-cols-6 gap-3">
+            {[
+              {
+                key: 'all' as MemberFilterKey,
+                value: counts.total,
+                label: 'Total Member',
+                cls: 'bg-[#EEFBF3] border-[#D4F3E0]',
+                ring: 'ring-[#0B7A4B]/45',
+                iconCls: 'text-[#0A6A42]',
+                Icon: Users,
+                title: undefined,
+              },
+              {
+                key: 'active' as MemberFilterKey,
+                value: counts.active,
+                label: 'Akun Aktif',
+                cls: 'bg-[#EEF6FF] border-[#D7E9FF]',
+                ring: 'ring-emerald-500/45',
+                iconCls: 'text-[#0A6A42]',
+                Icon: CheckCircle2,
+                title: undefined,
+              },
+              {
+                key: 'pending' as MemberFilterKey,
+                value: counts.pending,
+                label: 'Menunggu Verifikasi',
+                cls: 'bg-[#FFF9EB] border-[#FCE9BA]',
+                ring: 'ring-amber-500/45',
+                iconCls: 'text-amber-500',
+                Icon: Clock,
+                title: undefined,
+              },
+              {
+                key: 'restricted' as MemberFilterKey,
+                value: counts.restricted,
+                label: 'Dibatasi/ Suspended',
+                cls: 'bg-[#FFF1F3] border-[#FCD9DF]',
+                ring: 'ring-rose-400/45',
+                iconCls: 'text-rose-600',
+                Icon: Ban,
+                title: undefined,
+              },
+              {
+                key: 'suspended' as MemberFilterKey,
+                value: counts.suspended,
+                label: 'Nonaktif',
+                cls: 'bg-[#F3F4F6] border-[#E5E7EB]',
+                ring: 'ring-slate-400/60',
+                iconCls: 'text-slate-600',
+                Icon: UserMinus,
+                title: undefined,
+              },
+              {
+                key: 'loyal' as MemberFilterKey,
+                value: counts.loyal,
+                label: 'Member Loyal',
+                cls: 'bg-[#F4F0FF] border-[#E4DCFF]',
+                ring: 'ring-violet-500/45',
+                iconCls: 'text-violet-600',
+                Icon: Crown,
+                title: 'Member yang telah menebus minimal 2 voucher',
+              },
+            ].map((k) => {
+              const Icon = k.Icon;
+              return (
+                <button
+                  key={k.key}
+                  type="button"
+                  title={k.title}
+                  onClick={() => {
+                    setFilter(k.key);
+                    setPage(1);
+                  }}
+                  className={`gratoz-press rounded-[20px] border px-3.5 py-3.5 flex items-center gap-3 text-left cursor-pointer transition ${k.cls} ${
+                    filter === k.key ? `ring-2 ${k.ring}` : ''
+                  }`}
+                >
+                  <Icon className={`w-9 h-9 shrink-0 stroke-[2] ${k.iconCls}`} />
+                  <div className="min-w-0">
+                    <p className="text-[24px] font-black text-slate-950 leading-none tabular-nums">
+                      {k.value.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[11px] font-bold text-slate-800 mt-1 leading-tight">
+                      {k.label}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Combined Pills + Search + Filter Row */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 shrink-0">
+              {statusPills.slice(0, 4).map((pill) => {
+                const active = filter === pill.key;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    onClick={() => {
+                      setFilter(pill.key);
+                      setPage(1);
+                    }}
+                    className={`gratoz-press px-4.5 py-2.5 rounded-full text-[13px] font-extrabold whitespace-nowrap cursor-pointer transition ${
+                      active
+                        ? 'bg-[#0B6B43] text-white shadow-sm'
+                        : 'bg-white border border-slate-200/90 text-slate-800 hover:bg-emerald-50/70 shadow-2xs'
+                    }`}
+                  >
+                    {pill.label} ({pill.count.toLocaleString('id-ID')})
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4.5 h-4.5 text-[#0A6A42] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Cari nama, nomor HP, atau ID member..."
+                className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white border border-slate-200/95 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] shadow-2xs"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className={`gratoz-press px-5 py-2.5 rounded-full border text-[13.5px] font-extrabold inline-flex items-center gap-2 shrink-0 cursor-pointer transition shadow-2xs ${
+                showFilters || cityFilter !== 'Semua' || filter === 'suspended' || filter === 'loyal'
+                  ? 'bg-emerald-50 border-[#0B7A4B] text-[#044B2F]'
+                  : 'bg-white border-slate-200/95 text-slate-800 hover:bg-slate-50'
+              }`}
+            >
+              <Filter className="w-4 h-4 text-[#0A6A42]" />
+              <span>Filter</span>
+              <ChevronDown className="w-4 h-4 text-[#0A6A42]" />
+            </button>
+          </div>
+
+          {showFilters && (
+            <div className="bg-white rounded-2xl border border-slate-200 px-4 py-2.5 flex flex-wrap items-center gap-2 shadow-2xs">
+              <span className="text-xs font-bold text-slate-500 mr-1">Kota:</span>
+              {cities.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    setCityFilter(c);
+                    setPage(1);
+                  }}
+                  className={`px-3.5 py-1 rounded-full text-xs font-extrabold cursor-pointer ${
+                    cityFilter === c
+                      ? 'bg-[#0B6B43] text-white'
+                      : 'bg-slate-50 border border-slate-200 text-slate-700'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+              <span className="h-5 w-px bg-slate-200 mx-1" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter(filter === 'suspended' ? 'all' : 'suspended');
+                  setPage(1);
+                }}
+                className={`px-3.5 py-1 rounded-full text-xs font-extrabold cursor-pointer ${
+                  filter === 'suspended'
+                    ? 'bg-slate-700 text-white'
+                    : 'bg-slate-50 border border-slate-200 text-slate-700'
+                }`}
+              >
+                Nonaktif ({counts.suspended})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter(filter === 'loyal' ? 'all' : 'loyal');
+                  setPage(1);
+                }}
+                className={`px-3.5 py-1 rounded-full text-xs font-extrabold cursor-pointer ${
+                  filter === 'loyal'
+                    ? 'bg-violet-600 text-white'
+                    : 'bg-[#F4F0FF] border border-[#E4DCFF] text-violet-700'
+                }`}
+              >
+                Member Loyal ({counts.loyal})
+              </button>
+            </div>
+          )}
+
+          {/* Main 2-Column Content Grid */}
+          <div className="grid grid-cols-12 gap-5 items-start">
+            {/* Left Column: 5 Stacked Member Rows + Pagination */}
+            <div className="col-span-7 space-y-3">
+              <div className="bg-white rounded-[24px] border border-slate-200/80 shadow-[0_10px_28px_-16px_rgba(4,75,47,0.18)] divide-y divide-slate-100 overflow-hidden">
+                {pageItems.length === 0 ? (
+                  <div className="p-12 text-center space-y-2">
+                    <Users className="w-10 h-10 text-slate-300 mx-auto" />
+                    <p className="text-sm font-extrabold text-slate-700">
+                      Tidak ada akun member pada filter ini
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Pilih <strong>Semua Member</strong> atau tambahkan member secara manual.
+                    </p>
+                  </div>
+                ) : (
+                  pageItems.map((m, idx) => {
+                    const grad = AVATAR_GRADIENTS[(m.id + idx) % AVATAR_GRADIENTS.length];
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => openMemberDetail(m)}
+                        className="w-full px-4 py-3 flex items-center gap-4 text-left hover:bg-emerald-50/40 cursor-pointer transition"
+                      >
+                        <div
+                          className={`w-[64px] h-[64px] rounded-2xl overflow-hidden shrink-0 border border-emerald-100 ring-2 ring-emerald-50 bg-gradient-to-br ${grad} flex items-center justify-center text-white font-black text-2xl`}
+                        >
+                          {m.avatar_url ? (
+                            <img src={m.avatar_url} alt={m.name} className="w-full h-full object-cover object-top" />
+                          ) : (
+                            m.name.charAt(0).toUpperCase()
+                          )}
+                        </div>
+
+                        <div className="flex-1 min-w-0 space-y-0.5">
+                          <h4 className="font-black text-[15.5px] text-slate-900 truncate leading-snug">
+                            {m.name}
+                          </h4>
+                          <p className="text-[12px] text-slate-700 flex items-center gap-1.5 truncate font-mono font-semibold">
+                            <UserIcon className="w-3.5 h-3.5 text-[#0A6A42] shrink-0" />
+                            <span className="truncate">ID: {m.member_number}</span>
+                          </p>
+                          <p className="text-[12px] text-slate-700 flex items-center gap-1.5 truncate font-semibold">
+                            <Phone className="w-3.5 h-3.5 text-[#0A6A42] shrink-0" />
+                            <span className="truncate">{m.phone || m.email || '-'}</span>
+                          </p>
+                        </div>
+
+                        <span className="h-12 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+
+                        <div className="w-[228px] shrink-0 space-y-1">
+                          {renderStatusPill(m)}
+                          <p className="text-[11.5px] text-slate-700 font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                            <Calendar className="w-3.5 h-3.5 text-[#0A6A42] shrink-0" />
+                            <span>
+                              {m.account_status === 'restricted'
+                                ? 'Dibatasi:'
+                                : m.account_status === 'suspended'
+                                ? 'Nonaktif:'
+                                : 'Bergabung:'}{' '}
+                              {formatDateId(m.created_at)}
+                            </span>
+                          </p>
+                          {m.risk_note && m.account_status !== 'active' ? (
+                            <p className="text-[11px] text-rose-700 font-semibold flex items-center gap-1.5 truncate">
+                              <Info className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">Alasan: {m.risk_note}</span>
+                            </p>
+                          ) : (
+                            <p className="text-[11.5px] text-slate-700 font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                              <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                              <span>
+                                {m.redeemed_vouchers_count >= 2 ? 'Member Loyal' : 'Basic (Gratis)'} •{' '}
+                                {m.redeemed_vouchers_count} tebus
+                              </span>
+                            </p>
+                          )}
+                        </div>
+
+                        <ChevronRight className="w-5 h-5 text-[#0A6A42] stroke-[2.3] shrink-0" />
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Pagination Row */}
+              <div className="flex items-center justify-between gap-4 text-[13px] text-slate-600 px-1">
+                <span>
+                  Menampilkan {filtered.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1} –{' '}
+                  {Math.min(safePage * PAGE_SIZE, filtered.length)} dari{' '}
+                  {filtered.length.toLocaleString('id-ID')} member
+                </span>
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center disabled:opacity-40 cursor-pointer hover:bg-slate-50"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    {(() => {
+                      const pages: (number | 'dots')[] = [];
+                      if (totalPages <= 5) {
+                        for (let i = 1; i <= totalPages; i++) pages.push(i);
+                      } else {
+                        const start = Math.max(1, Math.min(safePage - 1, totalPages - 3));
+                        for (let i = start; i <= Math.min(totalPages - 1, start + 2); i++) pages.push(i);
+                        if (start + 2 < totalPages - 1) pages.push('dots');
+                        pages.push(totalPages);
+                      }
+                      return pages.map((entry, idx) =>
+                        entry === 'dots' ? (
+                          <span key={`md-${idx}`} className="px-1.5 text-slate-400 font-bold">
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={entry}
+                            type="button"
+                            onClick={() => setPage(entry)}
+                            className={`w-8 h-8 rounded-lg text-[13px] font-extrabold flex items-center justify-center cursor-pointer ${
+                              entry === safePage
+                                ? 'bg-[#0B6B43] text-white shadow-2xs'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {entry}
+                          </button>
+                        )
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center disabled:opacity-40 cursor-pointer hover:bg-slate-50"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right Column: Akses Cepat Pengelolaan Member (3x2 Grid) */}
+            <div className="col-span-5">
+              <div className="bg-white rounded-[24px] border border-slate-200/80 shadow-[0_10px_28px_-16px_rgba(4,75,47,0.18)] p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <Zap className="w-6 h-6 text-[#0A6A42] shrink-0" />
+                  <h3 className="text-[20px] font-black text-slate-900 tracking-tight">
+                    Akses Cepat Pengelolaan Member
+                  </h3>
+                </div>
+
+                <div className="rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] overflow-hidden grid grid-cols-3">
+                  {[
+                    {
+                      label: 'Tambah Member (Manual)',
+                      icon: UserPlus,
+                      onClick: () => setAddOpen(true),
+                    },
+                    {
+                      label: 'Atur Status Keanggotaan',
+                      icon: Users,
+                      onClick: () => {
+                        if (members[0]) openMemberDetail(members[0]);
+                      },
+                    },
+                    {
+                      label: 'Kelola Pembatasan Akun',
+                      icon: Ban,
+                      onClick: () => {
+                        setFilter('restricted');
+                        setPage(1);
+                      },
+                    },
+                    {
+                      label: 'Reset Filter Pencarian',
+                      icon: RefreshCw,
+                      onClick: () => {
+                        setFilter('all');
+                        setCityFilter('Semua');
+                        setSearch('');
+                        setPage(1);
+                      },
+                    },
+                    {
+                      label: 'Kirim Notifikasi ke Member',
+                      icon: Bell,
+                      onClick: () => {
+                        setNotifyTargetId(members[0]?.id ?? '');
+                        setNotifyOpen(true);
+                      },
+                    },
+                    {
+                      label: 'Lihat Aktivitas Member',
+                      icon: BarChart3,
+                      onClick: onOpenReport,
+                    },
+                  ].map((qa, idx) => {
+                    const Icon = qa.icon;
+                    const borderR = idx % 3 !== 2 ? 'border-r border-[#D4F3E0]' : '';
+                    const borderB = idx < 3 ? 'border-b border-[#D4F3E0]' : '';
+                    return (
+                      <button
+                        key={qa.label}
+                        type="button"
+                        onClick={qa.onClick}
+                        className={`gratoz-press min-h-[136px] p-4 flex flex-col items-center justify-center text-center gap-3 hover:bg-emerald-100/55 cursor-pointer transition ${borderR} ${borderB}`}
+                      >
+                        <Icon className="w-10 h-10 text-[#0A6A42] stroke-[2]" />
+                        <span className="text-[13.5px] font-bold text-slate-800 leading-[1.25]">
+                          {qa.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom 3 Full-Width Pill Buttons */}
+          <div className="grid grid-cols-3 gap-5 pt-0.5">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="gratoz-press py-3.5 px-6 rounded-full bg-white border-[1.8px] border-[#0A6A42]/75 hover:bg-emerald-50 text-[#044B2F] text-[15.5px] font-extrabold inline-flex items-center justify-center gap-2.5 cursor-pointer transition shadow-2xs"
+            >
+              <Download className="w-5 h-5 text-[#0A6A42]" />
+              <span>Unduh Data Member</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenReport}
+              className="gratoz-press py-3.5 px-6 rounded-full bg-white border-[1.8px] border-[#0A6A42]/75 hover:bg-emerald-50 text-[#044B2F] text-[15.5px] font-extrabold inline-flex items-center justify-center gap-2.5 cursor-pointer transition shadow-2xs"
+            >
+              <BarChart3 className="w-5 h-5 text-[#0A6A42]" />
+              <span>Laporan Member</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRulesOpen(true)}
+              className="gratoz-press py-3.5 px-6 rounded-full text-white text-[15.5px] font-black inline-flex items-center justify-center gap-2.5 cursor-pointer transition shadow-[0_12px_24px_-8px_rgba(11,122,75,0.62)]"
+              style={{
+                background: 'linear-gradient(180deg, #16A34A 0%, #0B7A4B 60%, #045A38 100%)',
+              }}
+            >
+              <Users className="w-5 h-5" />
+              <span>Kelola Aturan Member</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+    <div className="rounded-2xl overflow-hidden shadow-md border border-emerald-900/10 bg-white">
       {/* Seamless Diagonal Emerald Hero */}
       <section
         className={`relative overflow-hidden text-white ${
@@ -600,7 +1099,7 @@ export function AdminMembersView({
                     className={`w-[46px] h-[46px] rounded-full overflow-hidden shrink-0 ring-2 ring-emerald-100 bg-gradient-to-br ${grad} flex items-center justify-center text-white font-extrabold text-base`}
                   >
                     {m.avatar_url ? (
-                      <img src={m.avatar_url} alt={m.name} className="w-full h-full object-cover" />
+                      <img src={m.avatar_url} alt={m.name} className="w-full h-full object-cover object-top" />
                     ) : (
                       m.name.charAt(0).toUpperCase()
                     )}
@@ -754,6 +1253,8 @@ export function AdminMembersView({
           </button>
         </div>
       </div>
+    </div>
+      )}
 
       {/* Member Detail & Moderation Modal */}
       {selected &&
@@ -783,7 +1284,7 @@ export function AdminMembersView({
                 <div className="flex items-center gap-3">
                   <div className="w-14 h-14 rounded-full overflow-hidden bg-gradient-to-br from-[#0B7A4B] to-[#044B2F] text-white font-extrabold text-xl flex items-center justify-center shrink-0">
                     {selected.avatar_url ? (
-                      <img src={selected.avatar_url} alt={selected.name} className="w-full h-full object-cover" />
+                      <img src={selected.avatar_url} alt={selected.name} className="w-full h-full object-cover object-top" />
                     ) : (
                       selected.name.charAt(0).toUpperCase()
                     )}
@@ -1077,6 +1578,6 @@ export function AdminMembersView({
           </div>,
           (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
         )}
-    </div>
+    </>
   );
 }

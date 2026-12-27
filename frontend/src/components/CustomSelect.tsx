@@ -4,11 +4,13 @@ import {
   ChevronDown,
   Compass,
   LocateFixed,
+  Map as MapIcon,
   MapPin,
   Search,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { MapLocationPickerModal } from './MapLocationPickerModal';
 
 export interface SelectOption {
   value: string;
@@ -37,12 +39,17 @@ export function CityDropdown({
     setCity,
     locationMode,
     gpsStatus,
+    userCoords,
     realtimeArea,
     isRealtimeActive,
+    isPinnedLocation,
     locationLabel,
     enableRealtimeLocation,
+    setPinnedLocation,
   } = useAuth();
   const [open, setOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapInitialQuery, setMapInitialQuery] = useState('');
   const [cityQuery, setCityQuery] = useState('');
   const [showCityList, setShowCityList] = useState(false);
   const [backendCities, setBackendCities] = useState<BackendCityItem[]>([]);
@@ -134,8 +141,15 @@ export function CityDropdown({
       )
     : backendCities;
 
+  const isLiveGpsActive = isRealtimeActive && !isPinnedLocation;
   const isAllSelected = locationMode === 'manual' && city === 'Semua Kota';
   const isCustomCityActive = locationMode === 'manual' && city !== 'Semua Kota';
+
+  const openMapPicker = (query = '') => {
+    setMapInitialQuery(query.trim());
+    setOpen(false);
+    setMapOpen(true);
+  };
 
   const displayLabel = isRealtimeActive
     ? locationLabel
@@ -150,7 +164,13 @@ export function CityDropdown({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        title={isRealtimeActive ? `Lokasi GPS Real-Time: ${locationLabel}` : 'Pilih Lokasi atau Kota'}
+        title={
+          isPinnedLocation
+            ? `Lokasi Peta: ${locationLabel}`
+            : isRealtimeActive
+            ? `Lokasi GPS Real-Time: ${locationLabel}`
+            : 'Pilih Lokasi atau Kota'
+        }
         aria-label="Pilih lokasi"
         aria-expanded={open}
         aria-haspopup="listbox"
@@ -167,9 +187,39 @@ export function CityDropdown({
         } ${open ? (isViolet ? 'ring-4 ring-violet-500/10' : 'ring-4 ring-emerald-500/10') : ''}`}
       >
         {isRealtimeActive ? (
-          <span className="relative flex h-2 w-2 shrink-0">
-            <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isViolet ? 'bg-violet-500' : 'bg-emerald-500'}`} />
-            <span className={`relative inline-flex rounded-full h-2 w-2 ${isViolet ? 'bg-violet-600' : 'bg-[#0B7A4B]'}`} />
+          <span
+            className={`relative inline-flex items-center justify-center shrink-0 ${
+              compact ? 'w-3.5 h-4' : 'w-4 h-4.5'
+            }`}
+          >
+            {/* Expanding radar ripples under the pin tip */}
+            <span
+              aria-hidden="true"
+              className={`gratoz-pin-ripple pointer-events-none absolute left-1/2 bottom-[0.5px] rounded-full ${
+                compact ? 'w-2.5 h-1' : 'w-3 h-1.5'
+              } ${isViolet ? 'bg-violet-500/60' : 'bg-[#0B7A4B]/55'}`}
+            />
+            <span
+              aria-hidden="true"
+              className={`gratoz-pin-ripple-delayed pointer-events-none absolute left-1/2 bottom-[0.5px] rounded-full ${
+                compact ? 'w-2.5 h-1' : 'w-3 h-1.5'
+              } ${isViolet ? 'bg-violet-400/50' : 'bg-emerald-500/50'}`}
+            />
+            {/* Gently bobbing filled location pin */}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className={`gratoz-pin-bob relative z-10 ${
+                compact ? 'w-3.5 h-3.5' : 'w-4 h-4'
+              } drop-shadow-[0_1px_1.5px_rgba(4,75,47,0.28)]`}
+            >
+              <path
+                d="M12 2C7.86 2 4.5 5.36 4.5 9.5C4.5 14.88 11.1 21.33 11.38 21.6C11.73 21.93 12.27 21.93 12.62 21.6C12.9 21.33 19.5 14.88 19.5 9.5C19.5 5.36 16.14 2 12 2Z"
+                fill={isViolet ? '#7C3AED' : '#0B7A4B'}
+              />
+              <circle cx="12" cy="9.5" r="3" fill="#FFFFFF" />
+            </svg>
           </span>
         ) : locationMode === 'realtime' && gpsStatus === 'watching' ? (
           <LocateFixed className={`${compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} ${isViolet ? 'text-violet-600' : 'text-[#0B7A4B]'} animate-pulse shrink-0`} />
@@ -197,13 +247,13 @@ export function CityDropdown({
           <button
             type="button"
             role="option"
-            aria-selected={isRealtimeActive}
+            aria-selected={isLiveGpsActive}
             onClick={() => {
               enableRealtimeLocation();
               setOpen(false);
             }}
             className={`w-full px-2.5 py-2 rounded-xl flex items-center gap-2 text-left transition-all cursor-pointer ${
-              isRealtimeActive
+              isLiveGpsActive
                 ? isViolet
                   ? 'bg-violet-50 ring-1 ring-violet-300 text-violet-700'
                   : 'bg-emerald-50 ring-1 ring-emerald-300 text-[#0B7A4B]'
@@ -214,7 +264,7 @@ export function CityDropdown({
           >
             <span
               className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition ${
-                isRealtimeActive
+                isLiveGpsActive
                   ? isViolet
                     ? 'bg-violet-600 text-white shadow-xs'
                     : 'bg-[#0B7A4B] text-white shadow-xs'
@@ -231,15 +281,17 @@ export function CityDropdown({
                 <p className="text-xs font-extrabold text-slate-900 whitespace-nowrap">
                   Lokasi Real-Time
                 </p>
-                {isRealtimeActive && (
+                {isLiveGpsActive && (
                   <span className={`px-1.5 py-0.5 rounded-full text-white text-[9px] font-extrabold shrink-0 ${isViolet ? 'bg-violet-600' : 'bg-[#0B7A4B]'}`}>
                     AKTIF
                   </span>
                 )}
               </div>
               <p className="text-[10.5px] text-slate-600 leading-snug mt-0.5 break-words">
-                {isRealtimeActive
+                {isLiveGpsActive
                   ? `${realtimeArea || 'GPS aktif'} • Penawaran terdekat`
+                  : isPinnedLocation
+                  ? 'Ketuk untuk kembali ke GPS live'
                   : gpsStatus === 'watching'
                   ? 'Mendeteksi titik GPS Anda...'
                   : gpsStatus === 'denied'
@@ -248,7 +300,7 @@ export function CityDropdown({
               </p>
             </div>
 
-            {isRealtimeActive && (
+            {isLiveGpsActive && (
               <span className={`w-4 h-4 rounded-full text-white flex items-center justify-center shrink-0 ${isViolet ? 'bg-violet-600' : 'bg-[#0B7A4B]'}`}>
                 <Check className="w-2.5 h-2.5 stroke-[3]" />
               </span>
@@ -336,6 +388,57 @@ export function CityDropdown({
               </button>
             </form>
 
+            {/* Open interactive Leaflet map picker */}
+            <button
+              type="button"
+              onClick={() => openMapPicker(cityQuery)}
+              className={`w-full px-2.5 py-2 rounded-xl border flex items-center gap-2 text-left transition-all cursor-pointer ${
+                isPinnedLocation
+                  ? isViolet
+                    ? 'bg-violet-50 border-violet-300 text-violet-700'
+                    : 'bg-emerald-50 border-emerald-300 text-[#0B7A4B]'
+                  : isViolet
+                  ? 'bg-violet-50/50 border-violet-200/80 text-violet-700 hover:bg-violet-50'
+                  : 'bg-emerald-50/50 border-emerald-200/80 text-[#0B7A4B] hover:bg-emerald-50'
+              }`}
+            >
+              <span
+                className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                  isPinnedLocation
+                    ? isViolet
+                      ? 'bg-violet-600 text-white'
+                      : 'bg-[#0B7A4B] text-white'
+                    : isViolet
+                    ? 'bg-violet-100 text-violet-700'
+                    : 'bg-emerald-100 text-[#0B7A4B]'
+                }`}
+              >
+                <MapIcon className="w-3.5 h-3.5" />
+              </span>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[11px] font-extrabold text-slate-900 truncate">
+                    Pilih & Sesuaikan di Peta
+                  </p>
+                  {isPinnedLocation && (
+                    <span className={`px-1.5 py-0.5 rounded-full text-white text-[8.5px] font-extrabold shrink-0 ${isViolet ? 'bg-violet-600' : 'bg-[#0B7A4B]'}`}>
+                      PIN PETA
+                    </span>
+                  )}
+                </div>
+                <p className="text-[10px] text-slate-500 truncate leading-tight">
+                  {isPinnedLocation
+                    ? `${realtimeArea || 'Lokasi kustom'} • Ketuk untuk geser pin`
+                    : 'Ketik alamat atau geser pin manual'}
+                </p>
+              </div>
+              {isPinnedLocation && (
+                <span className={`w-4 h-4 rounded-full text-white flex items-center justify-center shrink-0 ${isViolet ? 'bg-violet-600' : 'bg-[#0B7A4B]'}`}>
+                  <Check className="w-2.5 h-2.5 stroke-[3]" />
+                </span>
+              )}
+            </button>
+
             {!lowerQuery && (
               <button
                 type="button"
@@ -354,17 +457,27 @@ export function CityDropdown({
             )}
 
             {(lowerQuery !== '' || showCityList) && (
-              <div className="max-h-40 overflow-y-auto no-scrollbar space-y-1 pt-0.5">
+              <div className="max-h-60 overflow-y-auto space-y-1 pt-0.5 pr-1">
                 {lowerQuery !== '' &&
                   !matchingCities.some((c) => c.name.toLowerCase() === lowerQuery) && (
-                    <button
-                      type="button"
-                      onClick={() => handleApplyCity(cityQuery)}
-                      className={`w-full px-2.5 py-1.5 rounded-xl text-left text-xs font-bold flex items-center gap-2 cursor-pointer ${isViolet ? 'bg-violet-50 hover:bg-violet-100 text-violet-700' : 'bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B]'}`}
-                    >
-                      <MapPin className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">Cari di "{cityQuery.trim()}"</span>
-                    </button>
+                    <div className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => handleApplyCity(cityQuery)}
+                        className={`w-full px-2.5 py-1.5 rounded-xl text-left text-xs font-bold flex items-center gap-2 cursor-pointer ${isViolet ? 'bg-violet-50 hover:bg-violet-100 text-violet-700' : 'bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B]'}`}
+                      >
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Cari di "{cityQuery.trim()}"</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openMapPicker(cityQuery)}
+                        className={`w-full px-2.5 py-1.5 rounded-xl text-left text-[11px] font-bold flex items-center gap-2 cursor-pointer border border-dashed ${isViolet ? 'border-violet-300 bg-white hover:bg-violet-50 text-violet-700' : 'border-emerald-300 bg-white hover:bg-emerald-50 text-[#0B7A4B]'}`}
+                      >
+                        <MapIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Cari "{cityQuery.trim()}" di Peta</span>
+                      </button>
+                    </div>
                   )}
 
                 {loadingCities ? (
@@ -413,6 +526,16 @@ export function CityDropdown({
           </div>
         </div>
       )}
+
+      <MapLocationPickerModal
+        open={mapOpen}
+        onClose={() => setMapOpen(false)}
+        initialQuery={mapInitialQuery}
+        initialCoords={userCoords}
+        initialLabel={isPinnedLocation ? realtimeArea || '' : ''}
+        accent={accent}
+        onConfirm={(lat, lng, label) => setPinnedLocation(lat, lng, label)}
+      />
     </div>
   );
 }

@@ -359,121 +359,121 @@ export function BlueprintCategoryIcon({
 }) {
   if (slug === 'food') {
     return (
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className="shrink-0">
-        {/* Chopsticks */}
-        <path d="M23 18L31.5 7.5" stroke="#D97706" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M25.5 18.5L34.5 11" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" />
-        {/* Warm noodles / rice dome */}
-        <path d="M10.5 19.5C10.5 14 14.8 11 20 11C25.2 11 29.5 14 29.5 19.5H10.5Z" fill="#FDE047" />
-        <path d="M13 17.5C15 14.5 18 14.2 21 16.5C23.2 14.5 26 14.8 27.5 17.5" stroke="#F59E0B" strokeWidth="1.6" strokeLinecap="round" />
-        {/* Green herbs garnish */}
-        <circle cx="16.5" cy="15" r="1.4" fill="#16A34A" />
-        <circle cx="22.5" cy="14" r="1.2" fill="#16A34A" />
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className="shrink-0">
+        {/* Soft ground shadow */}
+        <ellipse cx="24" cy="41.5" rx="11.5" ry="2.2" fill="#065F3B" fillOpacity="0.16" />
+        {/* Two golden chopsticks angled up-right */}
+        <path d="M27 21L38.5 7.5" stroke="#D97706" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M29.8 21.8L41.5 11.5" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" />
+        {/* Creamy yellow noodles dome */}
+        <path d="M10.5 22.5C10.5 16.5 16.2 13 24 13C31.8 13 37.5 16.5 37.5 22.5H10.5Z" fill="#FEF08A" />
+        <path d="M13 20.5C16.5 17 20.5 16.8 24.5 19.5C27.5 17 31.2 17.2 34.5 20.5" stroke="#F59E0B" strokeWidth="1.9" strokeLinecap="round" />
+        <path d="M15.5 21.8C18.5 19.5 22.5 19.8 26 21.8" stroke="#EAB308" strokeWidth="1.4" strokeLinecap="round" />
+        {/* Half boiled egg */}
+        <ellipse cx="18.5" cy="18.5" rx="4.2" ry="3" transform="rotate(-14 18.5 18.5)" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="0.9" />
+        <circle cx="18.9" cy="18.6" r="1.9" fill="#FACC15" />
+        {/* Green scallion slices */}
+        <circle cx="27.5" cy="17.2" r="1.5" fill="#16A34A" />
+        <circle cx="31.2" cy="19.2" r="1.3" fill="#22C55E" />
+        <circle cx="24" cy="15.4" r="1.2" fill="#16A34A" />
         {/* Deep emerald bowl */}
-        <path d="M7 19.5H33C32.4 27.2 27.2 31.8 20 31.8C12.8 31.8 7.6 27.2 7 19.5Z" fill="#0B7A4B" />
-        <path d="M7 19.5H33V21.5H7V19.5Z" fill="#065F3B" />
-        <rect x="14.5" y="31.2" width="11" height="2.8" rx="1.4" fill="#044B2F" />
-        {/* Highlight curve */}
-        <path d="M11.5 23.2C12.1 26.2 14.2 28.1 17 28.8" stroke="#34D399" strokeWidth="1.6" strokeLinecap="round" opacity="0.7" />
+        <path d="M7.5 22H40.5C39.6 32.5 33 39.2 24 39.2C15 39.2 8.4 32.5 7.5 22Z" fill="#0B7A4B" />
+        <path d="M7.5 22H40.5V24.6H7.5V22Z" fill="#055A38" />
+        <path d="M16.5 38.2H31.5C30.8 40.4 28 41.2 24 41.2C20 41.2 17.2 40.4 16.5 38.2Z" fill="#044B2F" />
+        {/* Glossy curve highlight */}
+        <path d="M12.5 27.5C13.4 31.8 16.2 34.4 20 35.4" stroke="#34D399" strokeWidth="1.9" strokeLinecap="round" opacity="0.72" />
       </svg>
     );
   }
 
   if (slug === 'fun') {
     return (
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className="shrink-0">
-        {/* Controller body */}
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className="shrink-0">
+        <ellipse cx="24" cy="40.5" rx="12" ry="2.1" fill="#D97706" fillOpacity="0.14" />
+        {/* Golden-yellow rounded controller */}
         <path
-          d="M12.5 13H27.5C31.8 13 35.1 17.5 35.8 24.4C36.2 28.4 33.8 31 30.8 30.4C29 30 27.4 28.2 26.2 26.5H13.8C12.6 28.2 11 30 9.2 30.4C6.2 31 3.8 28.4 4.2 24.4C4.9 17.5 8.2 13 12.5 13Z"
-          fill="#F5B700"
-          stroke="#D97706"
-          strokeWidth="1.4"
+          d="M14.5 14H33.5C38.8 14 42.8 19.6 43.6 28.2C44.1 33.4 41 36.8 37 35.8C34.6 35.2 32.8 32.8 31.2 30.8H16.8C15.2 32.8 13.4 35.2 11 35.8C7 36.8 3.9 33.4 4.4 28.2C5.2 19.6 9.2 14 14.5 14Z"
+          fill="#FBBF24"
+          stroke="#F59E0B"
+          strokeWidth="1.2"
           strokeLinejoin="round"
         />
-        {/* D-Pad */}
-        <path d="M13 17.5V23.5M10 20.5H16" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" />
-        {/* Action Buttons */}
-        <circle cx="27" cy="18.2" r="1.7" fill="#FFFFFF" />
-        <circle cx="30" cy="20.7" r="1.7" fill="#0B7A4B" />
-        <circle cx="24" cy="20.7" r="1.7" fill="#EF4444" />
-        <circle cx="27" cy="23.2" r="1.7" fill="#FFFFFF" />
-        {/* Highlight */}
-        <path d="M12 15.2H28" stroke="#FEF08A" strokeWidth="1.2" strokeLinecap="round" opacity="0.8" />
+        <path d="M14 16.5H34" stroke="#FEF08A" strokeWidth="1.8" strokeLinecap="round" opacity="0.85" />
+        {/* Crisp white D-pad */}
+        <path d="M15 20V27.5M11.25 23.75H18.75" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" />
+        {/* Right action buttons */}
+        <circle cx="33" cy="20.8" r="2.1" fill="#FFFFFF" />
+        <circle cx="36.8" cy="23.8" r="2.1" fill="#FFFBEB" />
+        <circle cx="29.2" cy="23.8" r="2.1" fill="#FFFBEB" />
+        <circle cx="33" cy="26.8" r="2.1" fill="#FFFFFF" />
       </svg>
     );
   }
 
   if (slug === 'care') {
     return (
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className="shrink-0">
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className="shrink-0">
+        <ellipse cx="24" cy="41.5" rx="10" ry="2" fill="#EF4444" fillOpacity="0.14" />
         <path
-          d="M20 33.5C20 33.5 6.5 25.2 6.5 15.2C6.5 10.6 10.1 7.2 14.5 7.2C17.2 7.2 19 8.7 20 10.4C21 8.7 22.8 7.2 25.5 7.2C29.9 7.2 33.5 10.6 33.5 15.2C33.5 25.2 20 33.5 20 33.5Z"
-          fill="#EF4444"
+          d="M24 39.5C24 39.5 7 29.2 7 17.5C7 11.8 11.4 7.8 16.8 7.8C20.2 7.8 22.7 9.6 24 11.8C25.3 9.6 27.8 7.8 31.2 7.8C36.6 7.8 41 11.8 41 17.5C41 29.2 24 39.5 24 39.5Z"
+          fill="#F43F5E"
         />
-        <path
-          d="M14.5 10C11.8 10 9.6 12 9.4 14.6"
-          stroke="#FCA5A5"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
-        {/* Medical White Cross */}
-        <path d="M20 15V25M15 20H25" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" />
+        <path d="M16.5 11.4C13.4 11.4 10.8 13.8 10.5 16.8" stroke="#FDA4AF" strokeWidth="2.2" strokeLinecap="round" />
+        {/* Crisp white medical plus */}
+        <path d="M24 17.5V29.5M18 23.5H30" stroke="#FFFFFF" strokeWidth="4.4" strokeLinecap="round" />
       </svg>
     );
   }
 
   if (slug === 'daily') {
     return (
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className="shrink-0">
-        {/* Basket handles */}
-        <path d="M13 17.5L17.2 9.5M27 17.5L22.8 9.5" stroke="#D97706" strokeWidth="2.8" strokeLinecap="round" />
-        {/* Rim */}
-        <rect x="6" y="16.5" width="28" height="4.2" rx="2.1" fill="#F59E0B" />
-        {/* Basket body */}
-        <path d="M8.5 20.5H31.5L29 31.2C28.7 32.5 27.6 33.4 26.2 33.4H13.8C12.4 33.4 11.3 32.5 11 31.2L8.5 20.5Z" fill="#F5B700" />
-        {/* Vertical cutouts */}
-        <path d="M14.5 23.5V30M20 23.5V30M25.5 23.5V30" stroke="#FFFBEB" strokeWidth="2.4" strokeLinecap="round" />
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className="shrink-0">
+        <ellipse cx="24" cy="41.5" rx="11" ry="2" fill="#D97706" fillOpacity="0.14" />
+        <path d="M15 20L20.5 9.5M33 20L27.5 9.5" stroke="#F59E0B" strokeWidth="3.6" strokeLinecap="round" />
+        <rect x="6.5" y="18.8" width="35" height="5.2" rx="2.6" fill="#F59E0B" />
+        <path d="M9.5 24H38.5L35.4 36.8C35 38.4 33.6 39.6 31.8 39.6H16.2C14.4 39.6 13 38.4 12.6 36.8L9.5 24Z" fill="#FBBF24" />
+        <path d="M17.5 27.5V35.2M24 27.5V35.2M30.5 27.5V35.2" stroke="#FFFBEB" strokeWidth="3" strokeLinecap="round" />
       </svg>
     );
   }
 
   if (slug === 'services') {
     return (
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className="shrink-0">
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className="shrink-0">
+        <ellipse cx="23" cy="41.5" rx="11" ry="2" fill="#D97706" fillOpacity="0.12" />
         <path
-          d="M27.8 9.2C25 8.5 22 9.6 20.3 12C19 13.8 18.8 16.1 19.6 18.1L8.8 28.9C7.5 30.2 7.5 32.3 8.8 33.6C10.1 34.9 12.2 34.9 13.5 33.6L24.3 22.8C26.3 23.6 28.6 23.4 30.4 22.1C32.8 20.4 33.9 17.4 33.2 14.6L28.7 19.1L24.4 18L23.3 13.7L27.8 9.2Z"
-          fill="#F59E0B"
-          stroke="#D97706"
+          d="M33.4 10.6C29.8 9.8 26.2 11.1 24 14.2C22.4 16.5 22.1 19.3 23.1 21.8L9.9 35C8.3 36.6 8.3 39.2 9.9 40.8C11.5 42.4 14.1 42.4 15.7 40.8L28.9 27.6C31.4 28.6 34.2 28.3 36.5 26.7C39.5 24.6 40.9 20.9 40 17.3L34.5 22.8L29.2 21.4L27.8 16.1L33.4 10.6Z"
+          fill="#FBBF24"
+          stroke="#F59E0B"
           strokeWidth="1.2"
           strokeLinejoin="round"
         />
-        <circle cx="11.4" cy="31" r="1.4" fill="#FFFBEB" />
+        <circle cx="13.2" cy="37.4" r="1.9" fill="#FFFBEB" />
       </svg>
     );
   }
 
   if (slug === 'travel') {
     return (
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className="shrink-0">
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className="shrink-0">
+        <ellipse cx="24" cy="42" rx="10" ry="1.8" fill="#0B7A4B" fillOpacity="0.12" />
         <path
-          d="M33.2 7.2C34.1 8.1 33.5 10.6 31.4 12.7L26.2 17.9L29.6 32.6C29.8 33.3 29.6 33.9 29.1 34.3L27.1 35.8C26.6 36.2 25.8 35.9 25.5 35.3L20.1 24.1L14.9 29.3L15.7 33.8C15.8 34.3 15.6 34.8 15.2 35.1L13.7 36.2C13.2 36.6 12.5 36.4 12.2 35.8L9.6 30.9L4.7 28.3C4.1 28 3.9 27.3 4.3 26.8L5.4 25.3C5.7 24.9 6.2 24.7 6.7 24.8L11.2 25.6L16.4 20.4L5.2 15C4.6 14.7 4.3 13.9 4.7 13.4L6.2 11.4C6.6 10.9 7.2 10.7 7.9 10.9L22.6 14.3L27.8 9.1C29.9 7 32.3 6.4 33.2 7.2Z"
-          fill="#0B8F63"
+          d="M40.2 8.2C41.3 9.3 40.6 12.4 38 15L31.6 21.4L35.8 39.4C36 40.3 35.8 41 35.1 41.5L32.7 43.3C32.1 43.8 31.1 43.4 30.8 42.7L24.2 29L17.8 35.4L18.8 40.8C18.9 41.4 18.7 42 18.2 42.4L16.4 43.7C15.8 44.2 14.9 43.9 14.5 43.2L11.4 37.2L5.4 34.1C4.7 33.7 4.4 32.8 4.9 32.2L6.2 30.4C6.6 29.9 7.2 29.7 7.8 29.8L13.2 30.8L19.6 24.4L5.9 17.8C5.2 17.5 4.8 16.5 5.3 15.9L7.1 13.5C7.6 12.8 8.3 12.6 9.2 12.8L27.2 17L33.6 10.6C36.2 8 39.1 7.1 40.2 8.2Z"
+          fill="#0B9E68"
         />
-        <path d="M27.8 9.1L16.4 20.4" stroke="#6EE7B7" strokeWidth="1.2" strokeLinecap="round" opacity="0.6" />
+        <path d="M33.6 10.6L19.6 24.4" stroke="#6EE7B7" strokeWidth="1.5" strokeLinecap="round" opacity="0.6" />
       </svg>
     );
   }
 
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className="shrink-0">
-      {/* Graduation cap base */}
-      <path d="M11 20.5V27.2C11 29.8 15 32 20 32C25 32 29 29.8 29 27.2V20.5L20 24.8L11 20.5Z" fill="#065F3B" />
-      {/* Diamond mortarboard */}
-      <path d="M20 9L36 16.5L20 24L4 16.5L20 9Z" fill="#0D9460" stroke="#044B2F" strokeWidth="1" strokeLinejoin="round" />
-      {/* Gold tassel */}
-      <path d="M20 16.5L31.5 19V27" stroke="#F5B700" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="31.5" cy="27.8" r="2.2" fill="#F5B700" />
-      <circle cx="20" cy="16.5" r="2" fill="#FDE047" />
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className="shrink-0">
+      <ellipse cx="24" cy="40.5" rx="11" ry="2" fill="#0B7A4B" fillOpacity="0.14" />
+      <path d="M13 24.5V32.8C13 36 17.9 38.6 24 38.6C30.1 38.6 35 36 35 32.8V24.5L24 29.8L13 24.5Z" fill="#065F3B" />
+      <path d="M24 10.5L43.5 19.6L24 28.7L4.5 19.6L24 10.5Z" fill="#10B06A" stroke="#065F3B" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M24 19.6L38 22.8V32.6" stroke="#FBBF24" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="38" cy="33.8" r="2.8" fill="#F5B700" />
+      <circle cx="24" cy="19.6" r="2.3" fill="#FEF08A" />
     </svg>
   );
 }

@@ -233,4 +233,49 @@ class SecurityHardeningTest extends TestCase
             'password' => 'wrong-password',
         ])->assertStatus(429);
     }
+
+    public function test_account_deletion_anonymizes_pii_revokes_tokens_and_blocks_admin_self_delete(): void
+    {
+        $admin = User::where('email', 'admin@gratoz.id')->firstOrFail();
+        Sanctum::actingAs($admin);
+        $this->deleteJson('/api/v1/auth/me', [
+            'confirmation' => 'HAPUS',
+        ])->assertStatus(422)->assertJsonValidationErrors(['account']);
+
+        $this->app['auth']->forgetGuards();
+
+        $member = User::where('email', 'budi@gmail.com')->firstOrFail();
+        $oldEmail = $member->email;
+        $member->update(['password' => \Illuminate\Support\Facades\Hash::make('MemberPass123!')]);
+        $token = $member->createToken('mobile-session')->plainTextToken;
+
+        // Wrong confirmation rejected
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->deleteJson('/api/v1/auth/me', [
+                'confirmation' => 'BATAL',
+                'password' => 'MemberPass123!',
+            ])->assertStatus(422);
+
+        // Wrong password rejected
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->deleteJson('/api/v1/auth/me', [
+                'confirmation' => 'HAPUS',
+                'password' => 'WrongPass!',
+            ])->assertStatus(422);
+
+        // Valid deletion succeeds and anonymizes PII + revokes tokens
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->deleteJson('/api/v1/auth/me', [
+                'confirmation' => 'HAPUS',
+                'password' => 'MemberPass123!',
+            ])->assertOk();
+
+        $fresh = $member->fresh();
+        $this->assertNull($fresh->email);
+        $this->assertNull($fresh->phone);
+        $this->assertSame('Akun Dihapus', $fresh->name);
+        $this->assertSame('suspended', $fresh->account_status);
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $member->id]);
+        $this->assertNull(User::where('email', $oldEmail)->first());
+    }
 }

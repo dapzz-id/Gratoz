@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { Clock, Sparkles, Store, X } from 'lucide-react';
+import { Clock, Store, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import type { Category } from '../types/gratoz';
@@ -103,7 +103,7 @@ function GoldenPadlockArtwork() {
         </svg>
       </div>
 
-      {/* Decorative golden sparkle dots */}
+      {/* Decorative dots */}
       <span
         aria-hidden="true"
         className="absolute -top-1 right-0 w-2.5 h-2.5 rounded-full bg-[#FFD23F] shadow-[0_0_8px_#FFD23F]"
@@ -111,10 +111,6 @@ function GoldenPadlockArtwork() {
       <span
         aria-hidden="true"
         className="absolute bottom-2 -left-1.5 w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_6px_#6EE7B7]"
-      />
-      <Sparkles
-        aria-hidden="true"
-        className="absolute top-2 -left-2.5 w-4 h-4 text-[#FFD23F] drop-shadow-xs"
       />
     </div>
   );

@@ -7,7 +7,6 @@ import {
   Pencil,
   Plus,
   Search,
-  Sparkles,
   Tag,
   Trash2,
   Utensils,
@@ -529,7 +528,7 @@ export function PartnerMenuSection({ partner, canEdit }: PartnerMenuSectionProps
             <div className="space-y-2">
               <div className="flex items-center justify-between px-1">
                 <h4 className="text-xs font-extrabold text-[#044B2F] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                  <Gift className="w-3.5 h-3.5 text-[#0B7A4B]" />
                   Menu Gratis GRATOZ
                   <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#044B2F] text-[9.5px] font-extrabold">
                     Rp 0

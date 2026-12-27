@@ -43,6 +43,7 @@ import {
   AdminHeroRibbonBg,
   AdminSlidersBoxSvg,
 } from './AdminHeroArtwork';
+import { AdminDesktopHeroPortal } from './AdminHeroSlot';
 
 const STORAGE_KEY = 'gratoz_admin_system_settings';
 
@@ -432,10 +433,177 @@ export function AdminSystemSettingsView() {
   };
 
   return (
+    <>
+      {!isMobileView ? (
+        <div className="space-y-4">
+          {/* Desktop Emerald Wave Hero Banner */}
+          <AdminDesktopHeroPortal>
+          <section
+            className="relative overflow-hidden rounded-[26px] text-white px-7 py-5 min-h-[124px] flex items-center justify-between gap-6 shadow-[0_14px_34px_-16px_rgba(4,75,47,0.52)]"
+            style={{
+              background:
+                'linear-gradient(112deg, #035A38 0%, #087A45 46%, #149A48 78%, #22B84F 100%)',
+            }}
+          >
+            <AdminHeroRibbonBg />
+            <div className="relative z-10 flex items-center gap-5 min-w-0 flex-1">
+              <AdminDualGearsOutlineSvg className="w-16 h-16 shrink-0" />
+              <span className="h-[68px] w-px bg-white/35 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-[31px] font-black leading-[1.08] tracking-tight">
+                  Pengaturan Operasional &amp; Konfigurasi Sistem
+                </h2>
+                <p className="text-[14.5px] text-emerald-50/95 font-medium">
+                  Atur parameter operasional, aturan program, alur layanan, notifikasi, dan konfigurasi umum GRATOZ.
+                </p>
+              </div>
+            </div>
+            <AdminSlidersBoxSvg className="relative z-10 w-[92px] h-[82px] shrink-0 drop-shadow-[0_8px_16px_rgba(2,44,27,0.25)]" />
+          </section>
+          </AdminDesktopHeroPortal>
+
+          {/* 12 Pastel Shortcut Tiles in 1 Horizontal Row */}
+          <div className="grid grid-cols-12 gap-2.5">
+            {shortcutTiles.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <button
+                  key={tile.label}
+                  type="button"
+                  onClick={tile.onClick}
+                  className={`gratoz-press rounded-[20px] border ${tile.bg} ${tile.border} px-1.5 py-3.5 flex flex-col items-center justify-center text-center gap-2 cursor-pointer transition hover:brightness-[0.97] min-h-[106px]`}
+                >
+                  <Icon className={`w-8 h-8 ${tile.iconCls} shrink-0 stroke-[2]`} />
+                  <span className="text-[11px] font-extrabold text-slate-800 leading-[1.18]">
+                    {tile.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 2-Column Grouped Settings Grid + Status/Version Card */}
+          <div className="grid grid-cols-2 gap-4">
+            {groups.map((grp) => {
+              const HeadIcon = grp.icon;
+              return (
+                <section
+                  key={grp.id}
+                  ref={grp.ref}
+                  className="bg-white rounded-[22px] border border-slate-200/85 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.16)] overflow-hidden scroll-mt-14"
+                >
+                  <div className="px-4 py-2.5 bg-gradient-to-r from-[#EBF9F1] via-[#F4FCF7] to-white border-b border-emerald-100/80 flex items-center gap-2.5">
+                    <HeadIcon className="w-5.5 h-5.5 text-[#0A6A42] shrink-0" />
+                    <h3 className="text-[17px] font-black text-slate-900">{grp.title}</h3>
+                  </div>
+
+                  <div className="grid grid-cols-3 divide-x divide-slate-100">
+                    {grp.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setEditor(item.editorKey)}
+                          className="text-left p-4 flex items-center gap-2.5 hover:bg-emerald-50/45 cursor-pointer transition min-w-0"
+                        >
+                          <Icon className="w-7 h-7 text-[#0A6A42] shrink-0 stroke-[1.9]" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[13px] font-black text-slate-900 leading-tight">
+                              {item.label}
+                            </p>
+                            <p className="text-[10.5px] text-slate-600 leading-snug line-clamp-2 mt-1">
+                              {item.desc}
+                            </p>
+                          </div>
+                          <ChevronRight className="w-4.5 h-4.5 text-[#0A6A42] shrink-0" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+
+            {/* Right Card of Row 3: Status Sistem & Versi Aplikasi */}
+            <section
+              ref={secAboutRef}
+              onClick={() => setEditor('about')}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') setEditor('about');
+              }}
+              className="bg-white rounded-[22px] border border-slate-200/85 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.16)] px-6 py-5 flex items-center justify-between gap-4 cursor-pointer hover:border-emerald-300 transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Activity className="w-7 h-7 text-[#0A6A42] shrink-0 stroke-[2.2]" />
+                <span className="text-[17px] font-black text-slate-900 whitespace-nowrap">
+                  Status Sistem
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[13px] font-extrabold whitespace-nowrap ${
+                    health.status === 'Normal'
+                      ? 'bg-[#DCFCE7] text-[#0B7A4B]'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  {health.status}
+                </span>
+              </div>
+
+              <span className="h-10 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+
+              <div className="flex items-center gap-3 shrink-0">
+                <Clock className="w-6.5 h-6.5 text-[#0A6A42] shrink-0" />
+                <span className="text-[17px] font-black text-slate-900 whitespace-nowrap">
+                  Versi Aplikasi
+                </span>
+                <span className="px-3 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[13px] font-extrabold text-slate-700 whitespace-nowrap">
+                  {health.version}
+                </span>
+                <ChevronRight className="w-5 h-5 text-[#0A6A42]" />
+              </div>
+            </section>
+          </div>
+
+          {/* Bottom 3 Full-Width Pill Buttons */}
+          <div className="grid grid-cols-3 gap-5 pt-0.5">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="gratoz-press py-3.5 px-6 rounded-full bg-white hover:bg-emerald-50 border-[1.8px] border-[#0A6A42]/75 text-[#044B2F] text-[15.5px] font-extrabold inline-flex items-center justify-center gap-2.5 cursor-pointer transition shadow-2xs"
+            >
+              <RotateCcw className="w-5 h-5 text-[#0A6A42]" />
+              <span>Reset Pengaturan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIoModalOpen(true)}
+              className="gratoz-press py-3.5 px-6 rounded-full bg-white hover:bg-emerald-50 border-[1.8px] border-[#0A6A42]/75 text-[#044B2F] text-[15.5px] font-extrabold inline-flex items-center justify-center gap-2.5 cursor-pointer transition shadow-2xs"
+            >
+              <Upload className="w-5 h-5 text-[#0A6A42]" />
+              <span>Impor / Ekspor Konfigurasi</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => persistConfig(config)}
+              className="gratoz-press py-3.5 px-6 rounded-full text-white text-[15.5px] font-black inline-flex items-center justify-center gap-2.5 cursor-pointer transition shadow-[0_12px_24px_-8px_rgba(11,122,75,0.62)]"
+              style={{
+                background: 'linear-gradient(180deg, #16A34A 0%, #0B7A4B 60%, #045A38 100%)',
+              }}
+            >
+              <Save className="w-5 h-5" />
+              <span>Simpan Perubahan</span>
+            </button>
+          </div>
+        </div>
+      ) : (
     <div
-      className={`${
-        isMobileView ? 'rounded-2xl' : 'rounded-3xl'
-      } overflow-hidden shadow-md border border-emerald-900/10 bg-white`}
+      className="rounded-2xl overflow-hidden shadow-md border border-emerald-900/10 bg-white"
     >
       {/* Emerald Ribbon Hero Banner */}
       <section
@@ -642,6 +810,8 @@ export function AdminSystemSettingsView() {
           </button>
         </div>
       </div>
+    </div>
+      )}
 
       {/* Setting Editor Modal */}
       {editor &&
@@ -732,6 +902,6 @@ export function AdminSystemSettingsView() {
           </div>,
           (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
         )}
-    </div>
+    </>
   );
 }

@@ -31,6 +31,7 @@ import {
   AdminShieldKeySvg,
   AdminUsersGearOutlineSvg,
 } from './AdminHeroArtwork';
+import { AdminDesktopHeroPortal } from './AdminHeroSlot';
 import { AdminPagination, paginateItems } from './AdminPagination';
 import { downloadCsv } from '../marketing/MarketingTypes';
 
@@ -197,7 +198,7 @@ export function AdminRolesAccessView({
     );
   }, [internalUsers, userSearch]);
 
-  const userPageSize = isMobileView ? 5 : 6;
+  const userPageSize = 5;
   const userPaged = paginateItems(filteredUsers, usersPage, userPageSize);
 
   const totalPermissions =
@@ -380,12 +381,379 @@ export function AdminRolesAccessView({
     </section>
   );
 
+  const renderDesktopUserRow = (u: AdminInternalUserItem) => {
+    const meta = ROLE_META[u.role] || ROLE_META.member;
+    const RIcon = meta.Icon;
+    const isActive = (u.account_status || 'active') === 'active';
+    const isRestricted = u.account_status === 'restricted';
+
+    return (
+      <button
+        key={u.id}
+        type="button"
+        onClick={() => setSelectedUser(u)}
+        className="w-full text-left flex items-center gap-2.5 py-2.5 px-2 hover:bg-emerald-50/45 rounded-xl cursor-pointer transition"
+      >
+        <div className="w-10 h-10 rounded-full overflow-hidden border border-slate-200 bg-[#0B7A4B] text-white font-extrabold text-sm flex items-center justify-center shrink-0">
+          {u.avatar_url ? (
+            <img src={u.avatar_url} alt={u.name} className="w-full h-full object-cover" />
+          ) : (
+            u.name.charAt(0).toUpperCase()
+          )}
+        </div>
+
+        <div className="flex-1 min-w-0 space-y-0.5">
+          <div className="flex items-center justify-between gap-1.5">
+            <p className="text-[12.5px] font-black text-slate-950 truncate">{u.name}</p>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border font-extrabold whitespace-nowrap shrink-0 px-2 py-0.5 text-[10px] ${meta.pillBg} ${meta.pillText}`}
+            >
+              <RIcon className="w-3 h-3" />
+              {meta.short}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-1.5">
+            <p className="text-[11px] text-slate-500 truncate">{u.email || u.phone || '-'}</p>
+            <span
+              className={`text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0 ${
+                isActive ? 'text-[#0B7A4B]' : isRestricted ? 'text-amber-700' : 'text-slate-500'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isActive ? 'bg-[#16A34A]' : isRestricted ? 'bg-amber-500' : 'bg-slate-400'
+                }`}
+              />
+              {isActive ? 'Aktif' : isRestricted ? 'Terbatas' : 'Nonaktif'}
+            </span>
+          </div>
+        </div>
+
+        <ChevronRight className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+      </button>
+    );
+  };
+
   return (
     <div
-      className={`${
-        isMobileView ? 'rounded-2xl' : 'rounded-3xl'
-      } overflow-hidden shadow-md border border-emerald-900/10 bg-white`}
+      className={
+        isMobileView
+          ? 'rounded-2xl overflow-hidden shadow-md border border-emerald-900/10 bg-white'
+          : 'space-y-3.5'
+      }
     >
+      {!isMobileView ? (
+        <>
+          {/* Desktop Full-Rounded Emerald Ribbon Hero */}
+          <AdminDesktopHeroPortal>
+          <section
+            className="relative overflow-hidden rounded-[22px] text-white px-7 py-4.5 min-h-[108px] flex items-center justify-between gap-6 shadow-[0_12px_26px_-14px_rgba(4,75,47,0.48)]"
+            style={{
+              background:
+                'linear-gradient(112deg, #035A38 0%, #087A45 46%, #149A48 78%, #22B84F 100%)',
+            }}
+          >
+            <AdminHeroRibbonBg />
+            <div className="relative z-10 flex items-center gap-5 min-w-0 flex-1">
+              <AdminUsersGearOutlineSvg className="w-[62px] h-[62px] shrink-0" />
+              <span className="h-[56px] w-px bg-white/38 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-[28px] xl:text-[30px] font-black leading-[1.08] tracking-tight">
+                  Manajemen Role, Hak Akses &amp; Pengguna Internal
+                </h2>
+                <p className="text-[14px] text-emerald-50/95 font-medium leading-snug">
+                  Atur peran (role), hak akses, dan pengguna internal GRATOZ sesuai tugas, tanggung jawab, dan tingkat kewenangan.
+                </p>
+              </div>
+            </div>
+            <AdminShieldKeySvg className="relative z-10 w-[76px] h-[84px] shrink-0 drop-shadow-[0_8px_16px_rgba(2,44,27,0.26)]" />
+          </section>
+          </AdminDesktopHeroPortal>
+
+          {/* Desktop Row 1: 5 Horizontal Pastel KPI Cards */}
+          <div className="grid grid-cols-5 gap-3">
+            <div className="rounded-[18px] bg-[#EEFBF3] border border-[#D4F3E0] px-4 py-3.5 flex items-center gap-3.5 shadow-2xs">
+              <Users className="w-10 h-10 text-[#0B9E4E] shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {summary?.internal_users_count ?? internalUsers.length}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Pengguna Internal
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-[18px] bg-[#EEF6FF] border border-[#D7E9FF] px-4 py-3.5 flex items-center gap-3.5 shadow-2xs">
+              <Layers className="w-10 h-10 text-[#0B9E4E] shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {summary?.roles_count ?? rolesMatrix.length}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Role / Peran
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-[18px] bg-[#FFF9EB] border border-[#FCE9BA] px-4 py-3.5 flex items-center gap-3.5 shadow-2xs">
+              <KeyRound className="w-10 h-10 text-amber-500 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {totalPermissions}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Hak Akses (Permission)
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-[18px] bg-[#F0FDF4] border border-[#BBF7D0] px-4 py-3.5 flex items-center gap-3.5 shadow-2xs">
+              <UserPlus className="w-10 h-10 text-[#0B9E4E] shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {summary?.pending_activation_count ?? 0}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Akun Menunggu Aktivasi
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-[18px] bg-[#FFF1F3] border border-[#FCD9DF] px-4 py-3.5 flex items-center gap-3.5 shadow-2xs">
+              <Ban className="w-10 h-10 text-rose-600 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {summary?.disabled_count ?? 0}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Akun Dinonaktifkan
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop Row 2: 3 Sub-Tab Pills */}
+          <div className="grid grid-cols-3 max-w-3xl gap-3">
+            {(
+              [
+                { id: 'roles', label: 'Kelola Role', icon: Layers },
+                { id: 'users', label: 'Kelola Pengguna', icon: Users },
+                { id: 'matrix', label: 'Pengaturan Akses', icon: ShieldCheck },
+              ] as const
+            ).map((t) => {
+              const Icon = t.icon;
+              const active = subTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSubTab(t.id)}
+                  className={`gratoz-press rounded-full py-2.5 px-4 text-[13.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-2xs whitespace-nowrap ${
+                    active
+                      ? 'bg-gradient-to-b from-[#16A34A] to-[#0B6B43] text-white shadow-xs'
+                      : 'bg-white border border-slate-200/90 text-slate-800 hover:bg-emerald-50/70'
+                  }`}
+                >
+                  <Icon className={`w-4.5 h-4.5 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Desktop Row 3: 3-Column Bento Grid on Kelola Role */}
+          {subTab === 'roles' && (
+            <div className="grid grid-cols-[minmax(0,1.22fr)_minmax(0,0.94fr)_minmax(0,1.06fr)] gap-3.5 items-stretch">
+              {/* Left: Daftar Role (Peran) */}
+              <section className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs overflow-hidden flex flex-col">
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                  <h3 className="text-[15.5px] font-black text-slate-950 flex items-center gap-2">
+                    <Layers className="w-5 h-5 text-[#0B7A4B]" />
+                    Daftar Role (Peran)
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setRoleInfoOpen(true)}
+                    className="gratoz-press rounded-full bg-white hover:bg-emerald-50 border border-[#0B6B43]/70 text-[#044B2F] px-3 py-1 text-[11.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                    Tambah Role
+                  </button>
+                </div>
+
+                <div className="divide-y divide-slate-100 flex-1">
+                  {rolesMatrix.map((row) => {
+                    const meta = ROLE_META[row.role] || ROLE_META.member;
+                    const Icon = meta.Icon;
+                    return (
+                      <button
+                        key={row.role}
+                        type="button"
+                        onClick={() => setSelectedRole(row)}
+                        className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-emerald-50/40 cursor-pointer transition"
+                      >
+                        <span className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0">
+                          <Icon className={`w-5 h-5 ${meta.iconCls}`} />
+                        </span>
+                        <div className="flex-1 min-w-0 grid grid-cols-[124px_1fr] items-center gap-2">
+                          <span className="text-[13px] font-black text-slate-950 leading-tight">
+                            {row.label}
+                          </span>
+                          <span className="text-[11px] text-slate-600 leading-snug line-clamp-2">
+                            {row.scope}
+                          </span>
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#EEFBF3] border border-[#D4F3E0] text-[#0B7A4B] text-[11px] font-extrabold whitespace-nowrap shrink-0">
+                          {row.users_count ?? 0} pengguna
+                        </span>
+                        <ChevronRight className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Middle: Daftar Pengguna Internal */}
+              <section
+                ref={usersTopRef}
+                className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs overflow-hidden flex flex-col scroll-mt-20"
+              >
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-[#0B7A4B]" />
+                  <h3 className="text-[15.5px] font-black text-slate-950 truncate">
+                    Daftar Pengguna Internal
+                  </h3>
+                </div>
+                <div className="p-3 flex-1 flex flex-col gap-2">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[#0B7A4B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={userSearch}
+                      onChange={(e) => { setUserSearch(e.target.value); setUsersPage(1); }}
+                      placeholder="Cari nama, email, atau role..."
+                      className="w-full pl-9 pr-3 py-2 rounded-full bg-slate-50 border border-slate-200 focus:bg-white text-xs focus:outline-none focus:border-[#0B7A4B]"
+                    />
+                  </div>
+                  <div className="divide-y divide-slate-100 flex-1">
+                    {userPaged.slice.length === 0 ? (
+                      <p className="text-xs text-slate-500 text-center py-6">
+                        Tidak ada pengguna ditemukan.
+                      </p>
+                    ) : (
+                      userPaged.slice.map(renderDesktopUserRow)
+                    )}
+                  </div>
+                  <AdminPagination
+                    page={usersPage}
+                    totalItems={userPaged.totalItems}
+                    pageSize={userPageSize}
+                    itemLabel="pengguna"
+                    compact
+                    scrollTargetRef={usersTopRef}
+                    onPageChange={setUsersPage}
+                  />
+                </div>
+              </section>
+
+              {/* Right: Matriks Hak Akses */}
+              <div className="flex flex-col [&>section]:flex-1 [&>section]:rounded-[20px]">
+                {renderMatrixCard()}
+              </div>
+            </div>
+          )}
+
+          {subTab === 'users' && (
+            <section
+              ref={usersTopRef}
+              className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs overflow-hidden scroll-mt-20"
+            >
+              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+                <h3 className="text-[16px] font-black text-slate-950 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-[#0B7A4B]" />
+                  Daftar Pengguna Internal ({filteredUsers.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setAddOpen(true)}
+                  className="px-3.5 py-1.5 rounded-full bg-[#0B6B43] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  Tambah Pengguna
+                </button>
+              </div>
+              <div className="p-4 space-y-3">
+                <div className="relative max-w-md">
+                  <Search className="w-4 h-4 text-[#0B7A4B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={userSearch}
+                    onChange={(e) => { setUserSearch(e.target.value); setUsersPage(1); }}
+                    placeholder="Cari nama, email, atau role..."
+                    className="w-full pl-10 pr-4 py-2 rounded-full bg-slate-50 border border-slate-200 focus:bg-white text-xs focus:outline-none focus:border-[#0B7A4B]"
+                  />
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {userPaged.slice.map(renderDesktopUserRow)}
+                </div>
+                <AdminPagination
+                  page={usersPage}
+                  totalItems={userPaged.totalItems}
+                  pageSize={userPageSize}
+                  itemLabel="pengguna"
+                  scrollTargetRef={usersTopRef}
+                  onPageChange={setUsersPage}
+                />
+              </div>
+            </section>
+          )}
+
+          {subTab === 'matrix' && (
+            <div className="[&>section]:rounded-[20px]">{renderMatrixCard()}</div>
+          )}
+
+          {/* Desktop Row 4: 4 Equal Action Pill Buttons */}
+          <div className="grid grid-cols-4 gap-3.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setAddOpen(true)}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-white hover:bg-emerald-50 border-2 border-[#0B6B43]/80 text-[#044B2F] text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <UserPlus className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              <span>Tambah Pengguna</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSubTab('matrix')}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-white hover:bg-emerald-50 border-2 border-[#0B6B43]/80 text-[#044B2F] text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <KeyRound className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              <span>Atur Hak Akses</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenAuditLog}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-white hover:bg-emerald-50 border-2 border-[#0B6B43]/80 text-[#044B2F] text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <FileClock className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              <span>Audit Log Aktivitas</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExport}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-gradient-to-b from-[#16A34A] to-[#0B6B43] hover:from-[#15803D] hover:to-[#065232] text-white text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 shadow-md shadow-emerald-900/20 cursor-pointer transition"
+            >
+              <Download className="w-5 h-5 shrink-0" />
+              <span>Unduh Laporan</span>
+            </button>
+          </div>
+        </>
+      ) : (
+      <>
       {/* Emerald Ribbon Hero Banner */}
       <section
         className={`relative overflow-hidden text-white ${
@@ -720,6 +1088,8 @@ export function AdminRolesAccessView({
           </button>
         </div>
       </div>
+      </>
+      )}
 
       {/* Role Detail Modal */}
       {selectedRole &&

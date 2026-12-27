@@ -1,7 +1,9 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { LiveUpdateWatcher } from './components/LiveUpdateWatcher';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { NativeBridge } from './native/NativeBridge';
 import { AccountPage } from './pages/AccountPage';
 import { AdminPortalPage } from './pages/admin/AdminPortalPage';
 import { AuthPage } from './pages/AuthPage';
@@ -31,8 +33,10 @@ function MainShellLayout() {
 export function App() {
   return (
     <BrowserRouter>
+      <NativeBridge />
       <ToastProvider>
         <AuthProvider>
+          <LiveUpdateWatcher />
           <Routes>
             <Route path="/welcome" element={<Navigate to="/" replace />} />
             <Route element={<MainShellLayout />}>

@@ -193,7 +193,9 @@ class CatalogController extends Controller
 
         $offer = Offer::with([
             'category:id,slug,name,accent_color,status',
-            'partner:id,name,slug,owner_id,business_type,description,phone,rating,review_count,cover_url',
+            'partner' => fn ($q) => $q
+                ->select('id', 'name', 'slug', 'owner_id', 'business_type', 'description', 'phone', 'rating', 'review_count', 'logo_url', 'cover_url')
+                ->with(['menuItems' => fn ($mq) => $mq->where('is_available', true)->whereNotNull('image_url')->limit(4)->select('id', 'partner_id', 'name', 'image_url')]),
             'branches:id,partner_id,name,branch_code,address,city,district,distance_km,latitude,longitude,operating_hours,phone',
             'reviews' => fn ($q) => $q->with('user:id,name')->latest()->limit(5),
         ])

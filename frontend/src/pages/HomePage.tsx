@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BarChart3,
   Bell,
   Building2,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -12,7 +11,6 @@ import {
   Heart,
   Home,
   LocateFixed,
-  Lock,
   LogOut,
   MapPin,
   Megaphone,
@@ -29,9 +27,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import {
   BlueprintCategoryIcon,
-  CategoryIcon,
-  FoodGlyph,
-  FunDualTicketEmblem,
   FunTicketsGlyph,
 } from '../components/CategoryIcon';
 import { ComingSoonModal } from '../components/ComingSoonModal';
@@ -166,24 +161,26 @@ function dbBannerToHeroItem(b: HomeBanner): HeroBannerItem {
 function BannerLinkWrapper({
   url,
   className,
+  style,
   children,
 }: {
   url: string;
   className: string;
-  children: React.ReactNode;
+  style?: CSSProperties;
+  children: ReactNode;
 }) {
   const trimmed = (url || '').trim();
   const isExternal = /^https?:\/\//i.test(trimmed);
   const isSafeRelative = trimmed.startsWith('/') && !trimmed.startsWith('//');
   if (isExternal) {
     return (
-      <a href={trimmed} target="_blank" rel="noopener noreferrer" className={className}>
+      <a href={trimmed} target="_blank" rel="noopener noreferrer" className={className} style={style}>
         {children}
       </a>
     );
   }
   return (
-    <Link to={isSafeRelative ? trimmed : '/categories'} className={className}>
+    <Link to={isSafeRelative ? trimmed : '/categories'} className={className} style={style}>
       {children}
     </Link>
   );
@@ -201,15 +198,103 @@ function UploadedImageBanner({
       ? 'relative overflow-hidden w-full h-[112px] shrink-0 block bg-slate-100'
       : variant === 'mobile'
       ? 'relative overflow-hidden w-full h-[164px] shrink-0 block bg-slate-100'
-      : 'relative overflow-hidden rounded-3xl shadow-lg h-[214px] block bg-slate-100';
+      : 'relative overflow-hidden rounded-3xl shadow-lg h-[272px] block bg-slate-900';
   return (
     <BannerLinkWrapper url={banner.link_url || '/categories'} className={cls}>
+      {variant === 'desktop' && (
+        <img
+          src={banner.image_url || '/images/ayam-geprek.jpg'}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-55"
+        />
+      )}
       <img
         src={banner.image_url || '/images/ayam-geprek.jpg'}
         alt={banner.title}
-        className="w-full h-full object-cover object-center"
+        className={
+          variant === 'desktop'
+            ? 'relative z-10 w-full h-full object-contain object-center'
+            : 'w-full h-full object-cover object-center'
+        }
       />
     </BannerLinkWrapper>
+  );
+}
+
+function DesktopMainHeroBanner() {
+  return (
+    <Link
+      to="/categories"
+      className="relative overflow-hidden rounded-3xl shadow-[0_14px_34px_-14px_rgba(4,75,47,0.45)] h-[312px] w-full flex items-center group block"
+      style={{
+        background:
+          'linear-gradient(95deg, #025E36 0%, #037140 48%, #02703F 100%)',
+      }}
+    >
+      {/* Subtle emerald spotlight halo behind the woman, meal & GRATIS voucher */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(circle at 74% 52%, rgba(52, 211, 153, 0.24) 0%, rgba(3, 113, 64, 0) 44%)',
+        }}
+      />
+
+      {/* Smiling woman holding nasi ayam goreng & GRATIS QR voucher — scaled larger & shifted inward so the center feels balanced and the right arrow never covers the ticket */}
+      <img
+        src="/images/desktop-hero-woman.jpg"
+        alt="Nikmati berbagai manfaat gratis berupa makanan dan voucher QR dari mitra terpercaya GRATOZ"
+        className="absolute -top-[6%] right-0 h-[126%] lg:-top-[10%] lg:right-[6%] lg:h-[136%] xl:right-[9%] w-auto max-w-none select-none pointer-events-none"
+        style={{
+          WebkitMaskImage:
+            'linear-gradient(to right, transparent 0%, transparent 38%, black 46%, black 92%, transparent 100%)',
+          maskImage:
+            'linear-gradient(to right, transparent 0%, transparent 38%, black 46%, black 92%, transparent 100%)',
+        }}
+      />
+
+      {/* Sweeping golden-yellow curved ribbon spanning smoothly from bottom-left copy to far right */}
+      <svg
+        viewBox="0 0 1200 312"
+        fill="none"
+        preserveAspectRatio="none"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        aria-hidden="true"
+      >
+        <path
+          d="M310 312C490 252 675 246 870 268C995 282 1105 248 1200 202V244C1082 288 945 296 815 286C660 274 530 284 445 312H310Z"
+          fill="#F5B700"
+          fillOpacity="0.94"
+        />
+        <path
+          d="M0 268C145 304 285 294 455 312H0V268Z"
+          fill="#02492A"
+          fillOpacity="0.42"
+        />
+      </svg>
+
+      {/* Left copy comfortably padded past the carousel < arrow with bold CTA pill */}
+      <div className="relative z-10 max-w-[560px] pl-16 xl:pl-20 pr-6 space-y-3.5 text-white">
+        <h1 className="text-[40px] lg:text-[44px] xl:text-[46px] font-extrabold leading-[1.06] tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.14)]">
+          Nikmati Berbagai
+          <br />
+          <span className="text-[#FFD23F]">Manfaat Gratis</span>
+          <br />
+          dari Mitra Terpercaya
+        </h1>
+        <p className="text-[14.5px] lg:text-[15.5px] text-emerald-50/95 leading-relaxed max-w-[490px] font-medium">
+          Makan, hiburan, perawatan, kebutuhan harian, layanan, perjalanan, hingga edukasi &amp; event — di satu aplikasi.
+        </p>
+        <div className="pt-0.5">
+          <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FFD23F] group-hover:bg-[#FFDC66] text-[#044B2F] text-[13.5px] font-black shadow-md shadow-emerald-950/20 transition">
+            Jelajahi Penawaran Gratis
+            <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+          </span>
+        </div>
+      </div>
+    </Link>
   );
 }
 
@@ -305,20 +390,6 @@ function StorefrontPartnerEmblem({ className = 'w-11 h-11' }: { className?: stri
       <path d="M47.5 23.5H56.5V26C56.5 28.5 54.5 30 52 30C49.5 30 47.5 28.5 47.5 26V23.5Z" fill="#0D8A54" stroke="#085C3A" strokeWidth="2" />
     </svg>
   );
-}
-
-function getVisiblePageNumbers(current: number, total: number): (number | 'ellipsis')[] {
-  if (total <= 5) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  const pages: (number | 'ellipsis')[] = [1];
-  if (current > 3) pages.push('ellipsis');
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  for (let p = start; p <= end; p++) pages.push(p);
-  if (current < total - 2) pages.push('ellipsis');
-  pages.push(total);
-  return pages;
 }
 
 function MainBlueprintHeroBanner() {
@@ -442,39 +513,60 @@ function BlendedHeroBanner({
   return (
     <div
       className={`relative overflow-hidden text-white flex items-center ${
-        isMobile ? 'w-full shrink-0 px-5 py-5 min-h-[164px]' : 'rounded-3xl p-7 shadow-lg min-h-[214px]'
+        isMobile
+          ? 'w-full shrink-0 px-5 py-5 min-h-[164px]'
+          : 'rounded-3xl pl-14 pr-10 py-6 shadow-lg h-[272px]'
       }`}
       style={{ backgroundColor: banner.baseColor }}
     >
-      {/* Full-bleed photo anchored right, blended seamlessly into gradient overlay */}
+      {/* Right-anchored photo with true alpha feather mask so left edge melts 100% seamlessly */}
       <img
         src={banner.imageUrl}
         alt={banner.imageAlt}
-        className={`absolute inset-y-0 right-0 h-full object-cover object-center ${
-          isMobile ? 'w-[66%]' : 'w-[62%]'
+        className={`absolute inset-y-0 right-0 h-full object-cover ${
+          isMobile
+            ? 'w-[66%] object-center'
+            : 'w-[54%] max-w-[560px] object-[center_35%]'
         }`}
+        style={
+          isMobile
+            ? undefined
+            : {
+                WebkitMaskImage:
+                  'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 20%, #000000 44%, #000000 100%)',
+                maskImage:
+                  'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 20%, #000000 44%, #000000 100%)',
+              }
+        }
       />
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{ background: banner.gradientCss }}
-      />
+      {/* Subtle full-banner gradient tint on mobile only (desktop uses direct alpha mask above) */}
+      {isMobile && (
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{ background: banner.gradientCss }}
+        />
+      )}
 
-      <div className={`relative z-10 ${isMobile ? 'max-w-[64%] space-y-2' : 'max-w-[58%] space-y-3'}`}>
+      <div
+        className={`relative z-10 ${
+          isMobile ? 'max-w-[64%] space-y-2' : 'max-w-[50%] space-y-3'
+        }`}
+      >
         {banner.badgeType === 'fun' && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-[#190854] font-black text-xs tracking-wider shadow-xs">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white text-[#190854] font-black text-xs tracking-wider shadow-xs">
             <FunTicketsGlyph className="w-3.5 h-3.5" cutoutColor="#FFFFFF" />
             {banner.badgeText}
           </span>
         )}
         {banner.badgeType === 'pill' && (
-          <span className="inline-block px-2 py-0.5 rounded-md bg-white/15 backdrop-blur-xs text-[10px] font-extrabold tracking-wide text-emerald-100">
+          <span className="inline-block px-2.5 py-0.5 rounded-md bg-white/15 backdrop-blur-xs text-[10.5px] font-extrabold tracking-wide text-emerald-100">
             {banner.badgeText}
           </span>
         )}
 
         <h2
-          className={`font-extrabold leading-[1.18] tracking-tight ${
-            isMobile ? 'text-[19px]' : 'text-[26px]'
+          className={`font-extrabold leading-[1.15] tracking-tight ${
+            isMobile ? 'text-[19px]' : 'text-[30px]'
           }`}
         >
           {banner.titleLines[0]}
@@ -484,7 +576,7 @@ function BlendedHeroBanner({
 
         <p
           className={`text-white/90 leading-snug ${
-            isMobile ? 'text-[11px] max-w-[205px]' : 'text-xs sm:text-sm max-w-xs'
+            isMobile ? 'text-[11px] max-w-[205px]' : 'text-sm max-w-sm'
           }`}
         >
           {banner.subtitle}
@@ -495,7 +587,7 @@ function BlendedHeroBanner({
             to={banner.to}
             className={`gratoz-press inline-flex items-center justify-center rounded-full bg-white hover:bg-emerald-50 font-extrabold shadow-md ${
               banner.ctaTextColor
-            } ${isMobile ? 'px-4 py-2 text-[11px]' : 'px-5 py-2.5 text-xs'}`}
+            } ${isMobile ? 'px-4 py-2 text-[11px]' : 'px-6 py-2.5 text-xs'}`}
           >
             {banner.ctaLabel}
           </Link>
@@ -662,9 +754,9 @@ export function HomePage() {
   const [homeBanners, setHomeBanners] = useState<HomeBanner[]>([]);
   const [bannersLoaded, setBannersLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [activeFeedTab, setActiveFeedTab] = useState<'all' | 'food' | 'fun'>('all');
-  const [feedPage, setFeedPage] = useState(1);
   const [comingSoonCategory, setComingSoonCategory] = useState<Category | null>(null);
+const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
+  const [desktopBannerPaused, setDesktopBannerPaused] = useState(false);
   const [mobileBannerIndex, setMobileBannerIndex] = useState(0);
   const [bannerPaused, setBannerPaused] = useState(false);
   const [memberDrawerOpen, setMemberDrawerOpen] = useState(false);
@@ -709,8 +801,43 @@ export function HomePage() {
   }, [user]);
 
   useEffect(() => {
-    setFeedPage(1);
-  }, [effectiveCity, activeFeedTab, isRealtimeActive, isMobileView]);
+    let active = true;
+    async function load() {
+      const filterKey = `${isMobileView ? 'm' : 'd'}:${effectiveCity}`;
+      if (lastFeedFilterRef.current !== filterKey) {
+        setLoading(true);
+        lastFeedFilterRef.current = filterKey;
+      }
+      try {
+        const qs = new URLSearchParams();
+        qs.set('city', effectiveCity);
+        if (userCoords) {
+          qs.set('lat', String(userCoords.lat));
+          qs.set('lng', String(userCoords.lng));
+        }
+        if (isRealtimeActive) {
+          qs.set('sort', 'nearest');
+        }
+
+        const [catRes, offerRes] = await Promise.all([
+          apiRequest<{ categories: Category[] }>('/categories'),
+          apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`),
+        ]);
+        if (active) {
+          setCategories(catRes.categories);
+          setOffers(offerRes.offers);
+        }
+      } catch {
+        // silent
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [effectiveCity, userCoords, isRealtimeActive, isMobileView]);
 
   const activeMobileSlides = useMemo<HomeBanner[]>(() => {
     if (!bannersLoaded) {
@@ -804,6 +931,26 @@ export function HomePage() {
     return homeBanners.filter((b) => b.is_active && b.show_on_desktop);
   }, [bannersLoaded, homeBanners]);
 
+  const safeDesktopBannerIdx =
+    activeDesktopSlides.length + 1 > 0
+      ? desktopBannerIndex % (activeDesktopSlides.length + 1)
+      : 0;
+
+  const desktopCarouselTotal = user
+    ? activeMemberMobileSlides.length
+    : activeDesktopSlides.length + 1;
+
+  useEffect(() => {
+    if (isMobileView || desktopBannerPaused || desktopCarouselTotal <= 1) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setDesktopBannerIndex((prev) => (prev + 1) % desktopCarouselTotal);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [isMobileView, desktopBannerPaused, desktopCarouselTotal]);
+
   const safeMobileBannerIdx =
     activeMobileSlides.length > 0 ? mobileBannerIndex % activeMobileSlides.length : 0;
   const safeMemberBannerIdx =
@@ -838,46 +985,6 @@ export function HomePage() {
     };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      const filterKey = `${isMobileView ? 'm' : 'd'}:${effectiveCity}:${isMobileView ? 'all' : activeFeedTab}`;
-      if (lastFeedFilterRef.current !== filterKey) {
-        setLoading(true);
-        lastFeedFilterRef.current = filterKey;
-      }
-      try {
-        const qs = new URLSearchParams();
-        qs.set('city', effectiveCity);
-        if (!isMobileView && activeFeedTab !== 'all') qs.set('category', activeFeedTab);
-        if (userCoords) {
-          qs.set('lat', String(userCoords.lat));
-          qs.set('lng', String(userCoords.lng));
-        }
-        if (isRealtimeActive) {
-          qs.set('sort', 'nearest');
-        }
-
-        const [catRes, offerRes] = await Promise.all([
-          apiRequest<{ categories: Category[] }>('/categories'),
-          apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`),
-        ]);
-        if (active) {
-          setCategories(catRes.categories);
-          setOffers(offerRes.offers);
-        }
-      } catch {
-        // silent
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      active = false;
-    };
-  }, [effectiveCity, activeFeedTab, userCoords, isRealtimeActive, isMobileView]);
-
   const handleToggleFavorite = async (offerId: number) => {
     if (!user) {
       showToast('Masuk terlebih dahulu untuk menyimpan favorit.', 'info');
@@ -895,143 +1002,6 @@ export function HomePage() {
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal memperbarui favorit', 'error');
     }
-  };
-
-  // MOBILE BERANDA LAYOUT (Matches Image 1 & 2 Screen 2!)
-  const pageSize = isMobileView ? 5 : 6;
-  const totalPages = Math.max(1, Math.ceil(offers.length / pageSize));
-  const safePage = Math.min(feedPage, totalPages);
-  const startIdx = (safePage - 1) * pageSize;
-  const paginatedOffers = offers.slice(startIdx, startIdx + pageSize);
-  const visiblePageNumbers = getVisiblePageNumbers(safePage, totalPages);
-
-  const handlePageChange = (nextPage: number) => {
-    const clamped = Math.max(1, Math.min(nextPage, totalPages));
-    if (clamped === safePage) return;
-    setFeedPage(clamped);
-    feedSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const renderFeedPagination = () => {
-    if (loading || offers.length === 0 || totalPages <= 1) return null;
-
-    const rangeStart = startIdx + 1;
-    const rangeEnd = Math.min(startIdx + pageSize, offers.length);
-
-    if (isMobileView) {
-      return (
-        <div className="pt-1 space-y-2">
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-2 shadow-xs flex items-center justify-between gap-1.5">
-            <button
-              type="button"
-              onClick={() => handlePageChange(safePage - 1)}
-              disabled={safePage <= 1}
-              aria-label="Halaman sebelumnya"
-              className="gratoz-press h-8 px-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 transition"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-              {visiblePageNumbers.map((item, idx) =>
-                item === 'ellipsis' ? (
-                  <span key={`m-el-${idx}`} className="px-1 text-xs font-bold text-slate-400">
-                    …
-                  </span>
-                ) : (
-                  <button
-                    key={`m-pg-${item}`}
-                    type="button"
-                    onClick={() => handlePageChange(item)}
-                    className={`gratoz-press w-8 h-8 rounded-xl text-xs font-extrabold cursor-pointer shrink-0 transition ${
-                      item === safePage
-                        ? 'bg-[#0B7A4B] text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {item}
-                  </button>
-                )
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handlePageChange(safePage + 1)}
-              disabled={safePage >= totalPages}
-              className={`gratoz-press h-8 px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1 shrink-0 transition ${
-                safePage >= totalPages
-                  ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                  : 'bg-[#0B7A4B] hover:bg-[#065F3B] text-white shadow-xs cursor-pointer'
-              }`}
-            >
-              <span>Next</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <p className="text-center text-[11px] font-medium text-slate-500">
-            Menampilkan {rangeStart}–{rangeEnd} dari {offers.length} penawaran • Hal {safePage}/{totalPages}
-          </p>
-        </div>
-      );
-    }
-
-    return (
-      <div className="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-xs flex items-center justify-between gap-4">
-        <p className="text-xs font-medium text-slate-500">
-          Menampilkan <span className="font-bold text-slate-800">{rangeStart}–{rangeEnd}</span> dari{' '}
-          <span className="font-bold text-slate-800">{offers.length}</span> penawaran
-        </p>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => handlePageChange(safePage - 1)}
-            disabled={safePage <= 1}
-            className="gratoz-press h-9 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>Sebelumnya</span>
-          </button>
-
-          {visiblePageNumbers.map((item, idx) =>
-            item === 'ellipsis' ? (
-              <span key={`d-el-${idx}`} className="px-1.5 text-xs font-bold text-slate-400">
-                …
-              </span>
-            ) : (
-              <button
-                key={`d-pg-${item}`}
-                type="button"
-                onClick={() => handlePageChange(item)}
-                className={`gratoz-press w-9 h-9 rounded-xl text-xs font-extrabold cursor-pointer transition ${
-                  item === safePage
-                    ? 'bg-[#0B7A4B] text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100 border border-transparent'
-                }`}
-              >
-                {item}
-              </button>
-            )
-          )}
-
-          <button
-            type="button"
-            onClick={() => handlePageChange(safePage + 1)}
-            disabled={safePage >= totalPages}
-            className={`gratoz-press h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition ${
-              safePage >= totalPages
-                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                : 'bg-[#0B7A4B] hover:bg-[#065F3B] text-white shadow-xs cursor-pointer'
-            }`}
-          >
-            <span>Selanjutnya</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-    );
   };
 
   if (isMobileView) {
@@ -1465,9 +1435,9 @@ export function HomePage() {
                       <Link
                         to="/marketing"
                         onClick={() => setMemberDrawerOpen(false)}
-                        className="px-3 py-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200/70 text-[#0B7A4B] font-extrabold flex items-center gap-3"
+                        className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition"
                       >
-                        <Megaphone className="w-4 h-4 shrink-0" />
+                        <Megaphone className="w-4 h-4 text-slate-400 shrink-0" />
                         <span>Marketing &amp; Partnership</span>
                       </Link>
                     )}
@@ -1475,35 +1445,35 @@ export function HomePage() {
                       <Link
                         to="/management"
                         onClick={() => setMemberDrawerOpen(false)}
-                        className="px-3 py-2.5 rounded-xl hover:bg-emerald-50/60 text-[#044B2F] flex items-center gap-3"
+                        className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition"
                       >
-                        <BarChart3 className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                        <BarChart3 className="w-4 h-4 text-slate-400 shrink-0" />
                         <span>Executive Management</span>
                       </Link>
                     )}
                     <Link
                       to="/business"
                       onClick={() => setMemberDrawerOpen(false)}
-                      className="px-3 py-2.5 rounded-xl bg-emerald-50/70 text-[#0B7A4B] flex items-center gap-3"
+                      className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition"
                     >
-                      <Building2 className="w-4 h-4 shrink-0" />
+                      <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
                       GRATOZ Business
                     </Link>
                     <Link
                       to="/business/staff-login"
                       onClick={() => setMemberDrawerOpen(false)}
-                      className="px-3 py-2.5 rounded-xl hover:bg-emerald-50/50 text-[#044B2F] flex items-center gap-3"
+                      className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition"
                     >
-                      <QrCode className="w-4 h-4 text-[#0B7A4B]" />
+                      <QrCode className="w-4 h-4 text-slate-400 shrink-0" />
                       Login Staff Mitra
                     </Link>
                     {user.role === 'admin' && (
                       <Link
                         to="/admin"
                         onClick={() => setMemberDrawerOpen(false)}
-                        className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-800 flex items-center gap-3"
+                        className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition"
                       >
-                        <ShieldCheck className="w-4 h-4 text-[#0B7A4B]" />
+                        <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" />
                         Admin GRATOZ
                       </Link>
                     )}
@@ -2068,140 +2038,806 @@ export function HomePage() {
   }
 
   // DESKTOP WEB LAYOUT
-  return (
-    <div className="max-w-7xl mx-auto px-6 py-6 space-y-8">
-      {/* CU-08 Logged-in Member Summary Strip (Desktop) */}
-      {user && (
-        <section className="rounded-3xl bg-gradient-to-r from-[#044B2F] via-[#065F3B] to-[#0B7A4B] text-white px-6 py-4 shadow-md flex items-center justify-between gap-6">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-[#F5B700] text-slate-950 font-black text-lg flex items-center justify-center shrink-0">
-              {user.name.charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full bg-white/15 text-[#F5B700] text-[10px] font-extrabold uppercase tracking-wider">
-                  {user.member_number || user.role.replace('_', ' ')}
+  const extraDesktopSlides = activeDesktopSlides.filter((b) => b.template_key !== 'main');
+  const totalDesktopSlides = 1 + extraDesktopSlides.length;
+  const activeSlideIdx = safeDesktopBannerIdx % totalDesktopSlides;
+  const desktopFoodOffers = offers.filter((o) => o.category?.slug === 'food');
+  const desktopFunOffers = offers.filter((o) => o.category?.slug === 'fun');
+  const desktopOrderedCats = (() => {
+    const order = ['food', 'fun', 'care', 'daily', 'services', 'travel', 'learn-events'];
+    const map = new Map(categories.map((c) => [c.slug, c]));
+    const primary = order.map((slug) => map.get(slug)).filter(Boolean) as Category[];
+    const extras = categories.filter((c) => !order.includes(c.slug));
+    return [...primary, ...extras];
+  })();
+
+  const isAdminUser = user?.role === 'admin';
+  const isOwnerUser = user?.role === 'partner_owner';
+  const isStaffUser = user?.role === 'partner_staff';
+  const isMarketingUser = user?.role === 'marketing';
+  const isManagementUser = user?.role === 'management';
+  const desktopRoleBadgeLabel = isOwnerUser
+    ? 'Mitra'
+    : isStaffUser
+    ? 'Kasir'
+    : isAdminUser
+    ? 'Admin'
+    : isMarketingUser
+    ? 'Marketing'
+    : isManagementUser
+    ? 'Management'
+    : 'Member';
+  const ctaTargetHref = isAdminUser
+    ? '/admin'
+    : isMarketingUser
+    ? '/marketing'
+    : isManagementUser
+    ? '/management'
+    : user
+    ? '/business'
+    : '/register';
+  const ctaTitle = isAdminUser
+    ? 'Pusat Kontrol Operasional GRATOZ'
+    : isMarketingUser
+    ? 'Dashboard Marketing & Partnership'
+    : isManagementUser
+    ? 'Dashboard Executive Management'
+    : isOwnerUser
+    ? 'Kelola Gerai & Penawaran Anda'
+    : isStaffUser
+    ? 'Validasi Voucher Cabang Anda'
+    : 'Ajak Usaha Anda Bergabung Jadi Mitra GRATOZ';
+  const ctaDesc = isAdminUser
+    ? 'Moderasi penawaran mitra, pantau voucher, tangani tiket bantuan, dan kelola kategori.'
+    : isMarketingUser
+    ? 'Tindak lanjuti prospek mitra, relasi aktif, dan pantau kampanye promosi.'
+    : isManagementUser
+    ? 'Pantau pertumbuhan member, performa FOOD vs FUN, dan keputusan strategis.'
+    : isOwnerUser
+    ? 'Atur kuota promo, kelola menu gratis & berbayar, serta unduh QR profil mitra.'
+    : isStaffUser
+    ? 'Scan QR voucher member, konfirmasi penyerahan manfaat, dan cek riwayat hari ini.'
+    : 'Berikan manfaat gratis, jangkau lebih banyak pelanggan, dan tumbuh bersama.';
+  const ctaButtonLabel = isAdminUser
+    ? 'Dashboard Admin'
+    : isMarketingUser
+    ? 'Dashboard Marketing'
+    : isManagementUser
+    ? 'Portal Management'
+    : isOwnerUser
+    ? 'Dashboard Mitra'
+    : isStaffUser
+    ? 'Portal Staff Mitra'
+    : 'Daftar Mitra';
+
+  // DEDICATED LOGGED-IN DESKTOP MEMBER HOME (Matches Desktop Member Reference Mockup)
+  if (user) {
+    const gratozPoints = (memberSummary?.usedVouchers ?? 0) * 50;
+    const memberDesktopCats = [...categories].sort((a, b) => {
+      const ia = MEMBER_CAT_ORDER.indexOf(a.slug);
+      const ib = MEMBER_CAT_ORDER.indexOf(b.slug);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    const memberSlides = activeMemberMobileSlides;
+    const totalMemberSlides = Math.max(1, memberSlides.length);
+    const activeMemberSlideIdx = desktopBannerIndex % totalMemberSlides;
+
+    return (
+      <div className="max-w-7xl mx-auto px-6 py-5 space-y-6 w-full">
+        {/* Top Greeting Hero + Floating 4-Column White Stats Bar */}
+        <div className="relative">
+          <section
+            className="relative rounded-[28px] overflow-hidden min-h-[178px] px-10 pt-5 pb-12 text-white shadow-sm flex items-center"
+            style={{
+              background:
+                'linear-gradient(115deg, #025233 0%, #066F45 50%, #035436 100%)',
+            }}
+          >
+            {/* Layered emerald S-wave & sweeping bright golden-yellow wave at right */}
+            <svg
+              viewBox="0 0 1200 180"
+              fill="none"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              aria-hidden="true"
+            >
+              <path
+                d="M0 78C145 12 315 24 495 58C680 94 865 62 1060 22C1125 9 1168 12 1200 22V180H0V78Z"
+                fill="#0D965A"
+                fillOpacity="0.42"
+              />
+              <path
+                d="M0 105C180 58 370 112 585 84C760 61 955 18 1200 42V180H0V105Z"
+                fill="#044D30"
+                fillOpacity="0.55"
+              />
+              <path
+                d="M845 180C945 152 1065 112 1200 58V180H845Z"
+                fill="#F5B700"
+              />
+              <path
+                d="M935 180C1025 156 1115 126 1200 84V180H935Z"
+                fill="#FFD23F"
+              />
+            </svg>
+
+            {/* Left corner white rounded hamburger button opening member drawer */}
+            <button
+              type="button"
+              onClick={() => setMemberDrawerOpen((v) => !v)}
+              aria-label="Buka menu cepat"
+              className="absolute top-3.5 left-3.5 z-20 w-10 h-10 rounded-full bg-white hover:bg-emerald-50 text-[#044B2F] shadow-md flex items-center justify-center cursor-pointer transition"
+            >
+              {memberDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5 stroke-[2.4]" />}
+            </button>
+
+            {/* Greeting Typography */}
+            <div className="relative z-10 pl-8 pr-[260px] space-y-1 max-w-3xl">
+              <p className="text-[13.5px] font-medium text-emerald-100/95">
+                Pengen Gratis, buka Gratoz
+              </p>
+              <p className="text-[22px] font-bold text-white leading-tight">
+                Selamat Datang,
+              </p>
+              <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                <h1 className="text-[36px] font-extrabold tracking-tight text-white leading-none">
+                  {user.name}
+                </h1>
+                <span className="px-4 py-1 rounded-full bg-[#FFD23F] text-[#044B2F] text-[13px] font-extrabold shadow-xs">
+                  {desktopRoleBadgeLabel}
                 </span>
-                <span className="text-xs text-emerald-100">Kota {user.city}</span>
               </div>
-              <h2 className="text-base font-extrabold truncate mt-0.5">
-                Selamat datang kembali, {user.name}!
-              </h2>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+            {/* Golden spark rays next to food plate */}
+            <svg
+              width="34"
+              height="44"
+              viewBox="0 0 34 44"
+              fill="none"
+              className="absolute right-[268px] top-6 z-10 text-[#FFD23F] pointer-events-none"
+              aria-hidden="true"
+            >
+              <path d="M12 4L24 14" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
+              <path d="M4 22L22 22" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
+              <path d="M10 39L24 30" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
+            </svg>
+
+            {/* Right circular dish cutout */}
+            <div
+              className="gratoz-dish-float absolute right-14 top-1/2 -translate-y-[52%] z-10 w-[184px] h-[184px] pointer-events-none select-none"
+              style={{ filter: 'drop-shadow(0 16px 26px rgba(2, 46, 28, 0.42))' }}
+            >
+              <div
+                aria-hidden="true"
+                className="gratoz-dish-ring-spin absolute -inset-[6px] rounded-full border-[2px] border-dashed border-[#FFD23F]/70"
+              />
+              <img
+                src="/images/member-greeting-dish.png"
+                alt="Menu spesial GRATOZ"
+                className="gratoz-dish-spin relative w-full h-full object-contain rounded-full"
+              />
+            </div>
+          </section>
+
+          {/* Floating 4-Column White Quick Stats Card */}
+          <div className="-mt-8 mx-10 relative z-20 bg-white rounded-2xl border border-slate-200/80 shadow-[0_12px_30px_-14px_rgba(15,23,42,0.2)] px-6 py-4 flex items-center">
+            <div className="grid grid-cols-4 flex-1 divide-x divide-slate-200">
+              <Link
+                to="/vouchers"
+                className="px-4 flex items-center justify-center gap-3 hover:opacity-85 transition min-w-0"
+              >
+                <Ticket className="w-8 h-8 text-[#044B2F] shrink-0 stroke-[1.9]" />
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-medium text-slate-500 leading-tight truncate">
+                    Voucher Saya
+                  </p>
+                  <p className="text-[19px] font-extrabold text-[#044B2F] leading-tight whitespace-nowrap">
+                    {memberSummary?.activeVouchers ?? 0} Aktif
+                  </p>
+                </div>
+              </Link>
+
+              <Link
+                to="/vouchers"
+                className="px-4 flex items-center justify-center gap-3 hover:opacity-85 transition min-w-0"
+              >
+                <QrCode className="w-8 h-8 text-[#044B2F] shrink-0 stroke-[1.9]" />
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-medium text-slate-500 leading-tight truncate">
+                    Riwayat Klaim
+                  </p>
+                  <p className="text-[19px] font-extrabold text-slate-900 leading-tight whitespace-nowrap">
+                    {memberSummary?.totalClaims ?? 0} Kali
+                  </p>
+                </div>
+              </Link>
+
+              <Link
+                to="/favorites"
+                className="px-4 flex items-center justify-center gap-3 hover:opacity-85 transition min-w-0"
+              >
+                <Heart className="w-8 h-8 text-[#044B2F] shrink-0 stroke-[1.9]" />
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-medium text-slate-500 leading-tight truncate">
+                    Favorit
+                  </p>
+                  <p className="text-[19px] font-extrabold text-slate-900 leading-tight whitespace-nowrap">
+                    {memberSummary?.favoritesCount ?? 0}
+                  </p>
+                </div>
+              </Link>
+
+              <Link
+                to="/account"
+                className="px-4 flex items-center justify-center gap-3 hover:opacity-85 transition min-w-0"
+              >
+                <span className="w-8 h-8 rounded-full bg-[#FFF4C4] border-[2px] border-[#F5B700] flex items-center justify-center shrink-0">
+                  <Star className="w-4.5 h-4.5 fill-[#F5B700] text-[#F5B700]" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-medium text-slate-500 leading-tight truncate">
+                    Poin Gratoz
+                  </p>
+                  <p className="text-[19px] font-extrabold text-[#044B2F] leading-tight whitespace-nowrap">
+                    {gratozPoints} Poin
+                  </p>
+                </div>
+              </Link>
+            </div>
+
             <Link
               to="/vouchers"
-              className="px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/15 flex items-center gap-2.5 transition"
+              aria-label="Lihat semua voucher"
+              className="pl-3 text-slate-700 hover:text-[#044B2F] shrink-0 transition"
             >
-              <Ticket className="w-4 h-4 text-[#F5B700]" />
-              <div>
-                <p className="text-sm font-extrabold leading-none">{memberSummary?.activeVouchers ?? 0}</p>
-                <p className="text-[10px] text-emerald-100 mt-0.5">Voucher Aktif</p>
-              </div>
-            </Link>
-            <Link
-              to="/vouchers"
-              className="px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/15 flex items-center gap-2.5 transition"
-            >
-              <CheckCircle2 className="w-4 h-4 text-emerald-200" />
-              <div>
-                <p className="text-sm font-extrabold leading-none">{memberSummary?.usedVouchers ?? 0}</p>
-                <p className="text-[10px] text-emerald-100 mt-0.5">Sudah Ditukar</p>
-              </div>
-            </Link>
-            <Link
-              to="/favorites"
-              className="px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/15 flex items-center gap-2.5 transition"
-            >
-              <Heart className="w-4 h-4 text-rose-300" />
-              <div>
-                <p className="text-sm font-extrabold leading-none">{memberSummary?.favoritesCount ?? 0}</p>
-                <p className="text-[10px] text-emerald-100 mt-0.5">Favorit</p>
-              </div>
+              <ChevronRight className="w-5 h-5 stroke-[2.4]" />
             </Link>
           </div>
-        </section>
-      )}
-
-      {/* Hero Banners (Desktop: Dynamic from Admin Banner Manager) */}
-      {activeDesktopSlides.length > 0 && (
-        <section className={`grid gap-5 ${activeDesktopSlides.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
-          {activeDesktopSlides.map((slide) =>
-            slide.display_mode === 'image' && slide.image_url ? (
-              <UploadedImageBanner key={slide.id} banner={slide} variant="desktop" />
-            ) : (
-              <BlendedHeroBanner key={slide.id} banner={dbBannerToHeroItem(slide)} variant="desktop" />
-            )
-          )}
-        </section>
-      )}
-
-      {/* 7 Categories Grid */}
-      <section className="space-y-3.5">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-900">Kategori</h2>
-            <p className="text-xs text-slate-500">
-              Satu akun GRATOZ berlaku untuk gabungan berbagai gerai FOOD dan jasa hiburan FUN.
-            </p>
-          </div>
-          <Link to="/categories" className="text-xs font-bold text-[#0B7A4B] hover:underline shrink-0">
-            Lihat Semua →
-          </Link>
         </div>
 
-        <div className="grid grid-cols-7 gap-3">
-          {categories.map((cat) => {
-            const isActive = cat.status === 'active';
-            const isFun = cat.slug === 'fun';
+        {/* Desktop Member Drawer Portal (triggered by hero hamburger button) */}
+        {typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              aria-hidden={!memberDrawerOpen}
+              className={`fixed inset-0 z-50 transition-opacity duration-300 ${
+                memberDrawerOpen
+                  ? 'opacity-100 pointer-events-auto'
+                  : 'opacity-0 pointer-events-none'
+              }`}
+            >
+              <button
+                type="button"
+                aria-label="Tutup menu"
+                onClick={() => setMemberDrawerOpen(false)}
+                className="absolute inset-0 w-full h-full bg-slate-950/45 backdrop-blur-[2px] cursor-pointer"
+              />
+              <aside
+                className={`relative z-10 h-full w-[300px] max-w-[85vw] bg-white shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  memberDrawerOpen ? 'translate-x-0' : '-translate-x-full'
+                }`}
+              >
+                <div
+                  className="p-5 text-white space-y-3 shrink-0"
+                  style={{
+                    background: 'linear-gradient(135deg, #0D9460 0%, #066B44 55%, #044B2F 100%)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/15">
+                    <GratozLogo dark mini />
+                    <button
+                      type="button"
+                      onClick={() => setMemberDrawerOpen(false)}
+                      aria-label="Tutup sidebar"
+                      className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-full bg-white/20 ring-2 ring-[#FFD23F] flex items-center justify-center font-extrabold text-lg overflow-hidden shrink-0">
+                      {user.avatar_url ? (
+                        <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
+                      ) : (
+                        user.name.charAt(0).toUpperCase()
+                      )}
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="font-extrabold text-sm leading-tight truncate">{user.name}</p>
+                        <span className="px-2 py-0.5 rounded-full bg-[#FFD23F] text-[#044B2F] text-[9px] font-extrabold">
+                          {desktopRoleBadgeLabel}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-emerald-100 truncate">
+                        {user.member_number || user.email || user.phone}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <nav className="flex-1 overflow-y-auto p-3 space-y-1 text-xs font-bold">
+                  <Link to="/" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl bg-emerald-50 text-[#044B2F] flex items-center gap-3">
+                    <Home className="w-4 h-4 text-[#0B7A4B]" />
+                    Beranda
+                  </Link>
+                  <Link to="/categories" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3">
+                    <Grid2x2 className="w-4 h-4 text-slate-400" />
+                    Jelajahi Kategori
+                  </Link>
+                  <Link to="/vouchers" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3">
+                    <Ticket className="w-4 h-4 text-slate-400" />
+                    Voucher Saya ({memberSummary?.activeVouchers ?? 0})
+                  </Link>
+                  <Link to="/favorites" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3">
+                    <Heart className="w-4 h-4 text-slate-400" />
+                    Favorit Saya ({memberSummary?.favoritesCount ?? 0})
+                  </Link>
+                  <Link to="/account" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3">
+                    <UserIcon className="w-4 h-4 text-slate-400" />
+                    Akun &amp; Bantuan
+                  </Link>
+                  <div className="my-2 border-t border-slate-100" />
+                  <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Portal Mitra &amp; Operasional
+                  </p>
+                  {(user.role === 'marketing' || user.role === 'admin') && (
+                    <Link to="/marketing" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
+                      <Megaphone className="w-4 h-4 text-slate-400 shrink-0" />
+                      Marketing &amp; Partnership
+                    </Link>
+                  )}
+                  {(user.role === 'management' || user.role === 'admin') && (
+                    <Link to="/management" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
+                      <BarChart3 className="w-4 h-4 text-slate-400 shrink-0" />
+                      Executive Management
+                    </Link>
+                  )}
+                  <Link to="/business" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
+                    <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
+                    GRATOZ Business
+                  </Link>
+                  {user.role === 'admin' && (
+                    <Link to="/admin" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
+                      <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" />
+                      Admin GRATOZ
+                    </Link>
+                  )}
+                </nav>
+                <div className="p-3 border-t border-slate-100 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setMemberDrawerOpen(false);
+                      await logout();
+                      navigate('/');
+                    }}
+                    className="w-full py-2.5 px-3 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    Keluar Akun
+                  </button>
+                </div>
+              </aside>
+            </div>,
+            document.body
+          )}
 
-            if (isActive) {
-              if (isFun) {
+        {/* Middle Wide Promo Banner Carousel (Dynamic from Admin GRATOZ → Banner Beranda!) */}
+        <section
+          className="space-y-2.5"
+          onMouseEnter={() => setDesktopBannerPaused(true)}
+          onMouseLeave={() => setDesktopBannerPaused(false)}
+        >
+          <div className="relative group/mhero">
+            <div className="overflow-hidden rounded-[22px] shadow-sm">
+              <div
+                className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ transform: `translateX(-${activeMemberSlideIdx * 100}%)` }}
+              >
+                {memberSlides.map((slide) => {
+                  if (slide.display_mode === 'image' && slide.image_url) {
+                    return (
+                      <div key={slide.id} className="w-full h-[272px] shrink-0 overflow-hidden bg-slate-900 relative">
+                        <BannerLinkWrapper
+                          url={slide.link_url || '/category/food'}
+                          className="relative block w-full h-full"
+                        >
+                          <img
+                            src={slide.image_url}
+                            alt=""
+                            aria-hidden="true"
+                            className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-55"
+                          />
+                          <img
+                            src={slide.image_url}
+                            alt={slide.title}
+                            className="relative z-10 w-full h-full object-contain object-center"
+                          />
+                        </BannerLinkWrapper>
+                      </div>
+                    );
+                  }
+                  if (slide.template_key === 'member_main' || slide.template_key === 'main') {
+                    const rawImgUrl = slide.image_url || '/images/member-promo-food.jpg';
+                    const isDefaultFoodHero = rawImgUrl === '/images/member-promo-food.jpg';
+                    const imgUrl = isDefaultFoodHero
+                      ? '/images/desktop-member-promo-wide.jpg'
+                      : rawImgUrl;
+                    const title = slide.title || 'Nikmati Berbagai Penawaran Gratis';
+                    const hl = slide.highlight_text || 'Gratis';
+                    const mainTitle = hl && title.includes(hl) ? title.replace(hl, '').trim() : title;
+                    return (
+                      <BannerLinkWrapper
+                        key={slide.id}
+                        url={slide.link_url || '/category/food'}
+                        className="relative w-full h-[272px] shrink-0 overflow-hidden flex items-center pl-14 pr-8 text-white"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, #06482C 0%, #05452A 50%, #06482C 100%)',
+                        }}
+                      >
+                        {/* Wide balanced food feast anchored right so the center never looks empty */}
+                        <img
+                          src={imgUrl}
+                          alt={title}
+                          className={
+                            isDefaultFoodHero
+                              ? 'absolute inset-y-0 right-0 h-full w-[70%] xl:w-[71%] object-cover object-[right_68%] pointer-events-none select-none'
+                              : 'absolute inset-y-0 right-0 h-full w-auto max-w-[68%] object-contain object-right pointer-events-none select-none'
+                          }
+                          style={{
+                            WebkitMaskImage:
+                              'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.72) 8%, #000000 18%, #000000 100%)',
+                            maskImage:
+                              'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.72) 8%, #000000 18%, #000000 100%)',
+                          }}
+                        />
+                        <svg
+                          width="30"
+                          height="40"
+                          viewBox="0 0 32 42"
+                          fill="none"
+                          className="absolute left-[390px] xl:left-[420px] top-10 z-10 hidden lg:block text-[#FFD23F] pointer-events-none"
+                          aria-hidden="true"
+                        >
+                          <path d="M12 4L22 14" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" />
+                          <path d="M4 21L19 21" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" />
+                          <path d="M10 37L21 29" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" />
+                        </svg>
+                        <div className="relative z-10 max-w-[340px] lg:max-w-[360px] xl:max-w-[385px] space-y-2.5">
+                          <p className="text-[34px] xl:text-[36px] font-extrabold leading-[1.08] tracking-tight text-white">
+                            {mainTitle}
+                          </p>
+                          <span className="inline-block px-6 py-1.5 rounded-2xl bg-[#FFD23F] text-[#044B2F] text-[34px] xl:text-[36px] font-black leading-none -rotate-2 shadow-sm">
+                            {hl}
+                          </span>
+                        </div>
+                      </BannerLinkWrapper>
+                    );
+                  }
+                  return (
+                    <div key={slide.id} className="w-full shrink-0 [&>*]:!rounded-none [&>*]:!shadow-none">
+                      <BlendedHeroBanner banner={dbBannerToHeroItem(slide)} variant="desktop" />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {totalMemberSlides > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Banner sebelumnya"
+                  onClick={() =>
+                    setDesktopBannerIndex((prev) => (prev - 1 + totalMemberSlides) % totalMemberSlides)
+                  }
+                  className="opacity-0 group-hover/mhero:opacity-100 focus:opacity-100 transition-opacity absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/85 hover:bg-white text-[#044B2F] shadow-md flex items-center justify-center cursor-pointer z-20"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Banner berikutnya"
+                  onClick={() =>
+                    setDesktopBannerIndex((prev) => (prev + 1) % totalMemberSlides)
+                  }
+                  className="opacity-0 group-hover/mhero:opacity-100 focus:opacity-100 transition-opacity absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/85 hover:bg-white text-[#044B2F] shadow-md flex items-center justify-center cursor-pointer z-20"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {totalMemberSlides > 1 && (
+            <div className="flex justify-center gap-2">
+              {memberSlides.map((slide, idx) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  aria-label={`Banner promo ${idx + 1}`}
+                  onClick={() => setDesktopBannerIndex(idx)}
+                  className={`h-2 w-2 rounded-full transition-all cursor-pointer ${
+                    idx === activeMemberSlideIdx ? 'bg-[#065F3B] scale-110' : 'bg-slate-300 hover:bg-slate-400'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Jelajahi Kategori (7 cards 1 row — FOOD & FUN both read live DB status!) */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[21px] font-extrabold text-slate-900 tracking-tight">
+              Jelajahi Kategori
+            </h2>
+            <Link
+              to="/categories"
+              className="text-[13px] font-extrabold text-[#044B2F] hover:text-[#0B7A4B] inline-flex items-center gap-0.5 underline underline-offset-2 shrink-0"
+            >
+              <span>Lihat Semua</span>
+              <ChevronRight className="w-4 h-4 stroke-[2.4]" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-7 gap-3">
+            {memberDesktopCats.map((cat) => {
+              const isActive = cat.status === 'active';
+              const lbl = MEMBER_CAT_LABEL[cat.slug] || cat.name;
+
+              if (isActive) {
                 return (
                   <Link
                     key={cat.id}
                     to={`/category/${cat.slug}`}
-                    className="gratoz-press rounded-2xl p-4 border border-slate-200/80 bg-gradient-to-br from-[#F8FAFC] via-white to-[#F2F4F8] transition-all flex flex-col justify-between gap-3 shadow-xs hover:shadow-md hover:-translate-y-0.5"
+                    className="gratoz-press rounded-2xl px-2 py-3.5 flex flex-col items-center justify-center gap-2 transition hover:-translate-y-0.5 shadow-2xs hover:shadow-md bg-gradient-to-b from-[#F4FCF7] to-[#E9F8EF] border-[1.5px] border-[#0B7A4B]/45"
                   >
-                    <div className="flex items-center justify-between">
-                      <FunDualTicketEmblem className="w-11 h-11 shrink-0" />
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#15804D] text-white">
-                        Aktif
-                      </span>
+                    <div className="h-11 flex items-center justify-center">
+                      <BlueprintCategoryIcon slug={cat.slug} size={42} />
                     </div>
-                    <div>
-                      <h3 className="font-extrabold text-slate-900 text-sm">{cat.name}</h3>
-                      <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
-                        {cat.active_offers_count ?? 0} penawaran
-                      </p>
-                    </div>
+                    <span className="text-[12.5px] font-extrabold text-slate-900 leading-tight text-center uppercase">
+                      {lbl}
+                    </span>
+                    <span className="px-4 py-0.5 rounded-full text-[11px] font-extrabold text-white shadow-2xs bg-[#19B768]">
+                      Aktif
+                    </span>
                   </Link>
                 );
               }
 
               return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setComingSoonCategory(cat)}
+                  className="gratoz-press rounded-2xl px-2 py-3.5 bg-[#EFF2F3] hover:bg-white border border-slate-200/75 hover:border-slate-300 flex flex-col items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <div className="h-11 flex items-center justify-center grayscale opacity-55">
+                    <BlueprintCategoryIcon slug={cat.slug} size={42} />
+                  </div>
+                  <span className="text-[11.5px] font-extrabold text-slate-800 leading-tight text-center uppercase line-clamp-1">
+                    {lbl}
+                  </span>
+                  <span className="px-3 py-0.5 rounded-full text-[10.5px] font-bold bg-[#E1E5E8] text-slate-600 whitespace-nowrap">
+                    Segera Hadir
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Penawaran Terdekat (2-Column Horizontal Cards matching Reference Mockup!) */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[21px] font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
+              <span>Penawaran Terdekat</span>
+              {isRealtimeActive && (
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#0B7A4B] text-[11px] font-bold">
+                  GPS: {locationLabel}
+                </span>
+              )}
+            </h2>
+            <Link
+              to="/category/food"
+              className="text-[13px] font-extrabold text-[#044B2F] hover:text-[#0B7A4B] inline-flex items-center gap-0.5 underline underline-offset-2 shrink-0"
+            >
+              <span>Lihat Semua</span>
+              <ChevronRight className="w-4 h-4 stroke-[2.4]" />
+            </Link>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-2 gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-[152px] rounded-3xl bg-white border border-slate-100 animate-pulse" />
+              ))}
+            </div>
+          ) : offers.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
+              <p className="font-bold text-slate-800 text-sm">
+                Belum ada penawaran di &ldquo;{city}&rdquo;
+              </p>
+              <div className="flex justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={enableRealtimeLocation}
+                  className="px-4 py-2 rounded-full bg-[#0B7A4B] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <LocateFixed className="w-3.5 h-3.5" />
+                  Terdekat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCity('Semua Kota')}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  Semua Tempat
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4">
+              {offers.slice(0, 6).map((offer) => (
+                <OfferCard
+                  key={offer.id}
+                  offer={offer}
+                  layout="desktop_member_row"
+                  onToggleFavorite={handleToggleFavorite}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Compact Portal / Mitra CTA Banner (Preserves Dashboard Admin / Mitra / Marketing / Management access!) */}
+        <section className="rounded-3xl bg-gradient-to-r from-[#FFF9E3] via-[#FFF4CE] to-[#FFF9E3] border border-[#F3DFA0] px-7 py-5 flex items-center justify-between gap-6">
+          <div className="flex items-center gap-4 min-w-0">
+            <StorefrontPartnerEmblem className="w-14 h-14 shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-[17px] font-extrabold text-slate-900 leading-tight">
+                {ctaTitle}
+              </h3>
+              <p className="text-xs text-slate-700 mt-0.5 leading-snug">{ctaDesc}</p>
+            </div>
+          </div>
+          <Link
+            to={ctaTargetHref}
+            className="gratoz-press px-6 py-2.5 rounded-full bg-gradient-to-b from-[#0E8352] to-[#065F3B] hover:from-[#0B7A4B] hover:to-[#044B2F] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm shrink-0 transition"
+          >
+            <span>{ctaButtonLabel}</span>
+            <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+          </Link>
+        </section>
+
+        <ComingSoonModal
+          category={comingSoonCategory}
+          onClose={() => setComingSoonCategory(null)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-6 py-6 space-y-7 w-full">
+      {/* Desktop Hero Carousel matching Reference Artwork */}
+      <section
+        className="space-y-3"
+        onMouseEnter={() => setDesktopBannerPaused(true)}
+        onMouseLeave={() => setDesktopBannerPaused(false)}
+      >
+        <div className="relative group/hero">
+          <div className="overflow-hidden rounded-3xl">
+            <div
+              className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{ transform: `translateX(-${activeSlideIdx * 100}%)` }}
+            >
+              <div className="w-full shrink-0">
+                <DesktopMainHeroBanner />
+              </div>
+              {extraDesktopSlides.map((slide) => (
+                <div key={slide.id} className="w-full shrink-0">
+                  {slide.display_mode === 'image' && slide.image_url ? (
+                    <div className="h-[278px] rounded-3xl overflow-hidden">
+                      <UploadedImageBanner banner={slide} variant="desktop" />
+                    </div>
+                  ) : (
+                    <div className="[&>*]:!h-[278px]">
+                      <BlendedHeroBanner banner={dbBannerToHeroItem(slide)} variant="desktop" />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {totalDesktopSlides > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="Banner sebelumnya"
+                onClick={() =>
+                  setDesktopBannerIndex((prev) => (prev - 1 + totalDesktopSlides) % totalDesktopSlides)
+                }
+                className="opacity-0 group-hover/hero:opacity-100 focus:opacity-100 transition-opacity absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#044B2F] shadow-md flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Banner berikutnya"
+                onClick={() =>
+                  setDesktopBannerIndex((prev) => (prev + 1) % totalDesktopSlides)
+                }
+                className="opacity-0 group-hover/hero:opacity-100 focus:opacity-100 transition-opacity absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#044B2F] shadow-md flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* Dot Indicators */}
+        {totalDesktopSlides > 1 && (
+          <div className="flex items-center justify-center gap-2">
+            {Array.from({ length: totalDesktopSlides }).map((_, idx) => {
+              const active = idx === activeSlideIdx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`Tampilkan banner ${idx + 1}`}
+                  onClick={() => setDesktopBannerIndex(idx)}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    active ? 'w-5 bg-[#065F3B]' : 'w-2 bg-slate-300 hover:bg-slate-400'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Pilih Kategori Manfaat (7 cards row — Food & FUN both Active!) */}
+      <section className="space-y-3.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[22px] font-extrabold text-slate-900 tracking-tight">
+            Pilih Kategori Manfaat
+          </h2>
+          <Link
+            to="/categories"
+            className="text-[13px] font-bold text-[#0B7A4B] hover:text-[#044B2F] inline-flex items-center gap-0.5 shrink-0"
+          >
+            <span>Lihat Semua</span>
+            <ChevronRight className="w-4 h-4 stroke-[2.4]" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-7 gap-3">
+          {desktopOrderedCats.map((cat) => {
+            const isActive = cat.status === 'active';
+            const label = SHORT_CATEGORY_LABEL[cat.slug] || cat.name;
+
+            if (isActive) {
+              return (
                 <Link
                   key={cat.id}
                   to={`/category/${cat.slug}`}
-                  className="gratoz-press relative overflow-hidden rounded-2xl p-4 bg-gradient-to-br from-[#2B9A60] via-[#1B8652] to-[#116F41] text-white transition-all flex flex-col justify-between gap-3 shadow-sm hover:shadow-md hover:-translate-y-0.5"
+                  className="gratoz-press rounded-2xl px-2.5 py-4 flex flex-col items-center justify-center gap-2 transition-all hover:-translate-y-0.5 shadow-2xs hover:shadow-md bg-gradient-to-b from-[#F4FCF7] to-[#E9F8EF] border-[1.5px] border-[#0B7A4B]/45"
                 >
-                  <span className="pointer-events-none absolute -top-2 -left-2 w-7 h-7 rounded-full border-4 border-white/20" />
-                  <div className="relative z-10 flex items-center justify-between">
-                    <span className="w-10 h-10 rounded-full bg-white text-[#15804D] flex items-center justify-center shadow-xs shrink-0">
-                      <FoodGlyph className="w-5 h-5" />
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white text-[#15804D]">
-                      Aktif
-                    </span>
+                  <div className="h-11 flex items-center justify-center">
+                    <BlueprintCategoryIcon slug={cat.slug} size={44} />
                   </div>
-                  <div className="relative z-10">
-                    <h3 className="font-extrabold text-white text-sm">{cat.name}</h3>
-                    <p className="text-[11px] text-emerald-100 line-clamp-1 mt-0.5">
-                      {cat.active_offers_count ?? 0} penawaran
-                    </p>
-                  </div>
+                  <span className="text-[14px] font-extrabold text-slate-900 leading-tight text-center">
+                    {label}
+                  </span>
+                  <span className="px-3.5 py-0.5 rounded-full text-[11px] font-extrabold text-white shadow-2xs bg-[#19B768]">
+                    Aktif
+                  </span>
                 </Link>
               );
             }
@@ -2211,285 +2847,167 @@ export function HomePage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setComingSoonCategory(cat)}
-                className="gratoz-press rounded-2xl p-4 border border-slate-200/70 bg-[#F6F8FA] hover:bg-white text-left flex flex-col justify-between gap-3 transition cursor-pointer"
+                className="gratoz-press rounded-2xl px-2.5 py-4 bg-[#F6F8F9] hover:bg-white border border-slate-200/85 hover:border-slate-300 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <div className="flex items-center justify-between w-full">
-                  <CategoryIcon slug={cat.slug} size={40} />
-                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                <div className="h-11 flex items-center justify-center">
+                  <BlueprintCategoryIcon slug={cat.slug} size={44} />
                 </div>
-                <div>
-                  <h3 className="font-extrabold text-slate-800 text-xs">{cat.name}</h3>
-                  <p className="text-[10px] text-slate-500 font-medium mt-0.5">Segera hadir</p>
-                </div>
+                <span className="text-[14px] font-extrabold text-slate-900 leading-tight text-center">
+                  {label}
+                </span>
+                <span className="px-3 py-0.5 rounded-full text-[11px] font-bold bg-[#E9EDF1] text-slate-600 whitespace-nowrap">
+                  Segera Hadir
+                </span>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Live Offers Feed */}
-      <section ref={feedSectionRef} className="space-y-4 scroll-mt-20">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
-              {isRealtimeActive
-                ? `Penawaran Terdekat • ${locationLabel}`
-                : city === 'Semua Kota'
-                ? 'Semua Tempat & Kota'
-                : `Penawaran Gratis & Pilihan di ${city}`}
+      {/* Penawaran FOOD Terpopuler (3 cards) + Partner Recruitment Cream Card */}
+      <section className="grid grid-cols-12 gap-5 items-stretch">
+        <div className="col-span-9 flex flex-col space-y-3.5 min-w-0">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[22px] font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
+              <span>Penawaran FOOD Terpopuler</span>
               {isRealtimeActive && (
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#0B7A4B] text-[11px] font-bold">
-                  GPS Real-Time
+                  GPS: {locationLabel}
                 </span>
               )}
             </h2>
-            <p className="text-xs text-slate-500">
-              {isRealtimeActive
-                ? 'Diurutkan otomatis dari jarak terdekat ke lokasi GPS Anda saat ini.'
-                : 'Semua penawaran berlabel GRATIS dijamin tidak mewajibkan pembelian menu lain.'}
-            </p>
+            <Link
+              to="/category/food"
+              className="text-[13px] font-bold text-[#0B7A4B] hover:text-[#044B2F] inline-flex items-center gap-0.5 shrink-0"
+            >
+              <span>Lihat Semua</span>
+              <ChevronRight className="w-4 h-4 stroke-[2.4]" />
+            </Link>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
+          {loading ? (
+            <div className="grid grid-cols-3 gap-4 flex-1">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-[256px] rounded-2xl bg-white border border-slate-100 animate-pulse" />
+              ))}
+            </div>
+          ) : desktopFoodOffers.length === 0 ? (
+            <div className="flex-1 bg-white rounded-2xl border border-slate-200 p-8 text-center flex flex-col items-center justify-center space-y-3">
+              <p className="font-bold text-slate-800 text-sm">
+                Belum ada penawaran FOOD di "{city}"
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={enableRealtimeLocation}
+                  className="px-4 py-2 rounded-full bg-[#0B7A4B] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <LocateFixed className="w-3.5 h-3.5" />
+                  Terdekat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCity('Semua Kota')}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  Semua Tempat
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-4 flex-1">
+              {desktopFoodOffers.slice(0, 3).map((offer) => (
+                <OfferCard
+                  key={offer.id}
+                  offer={offer}
+                  layout="desktop_home"
+                  onToggleFavorite={handleToggleFavorite}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Right Cream Recruitment / Portal CTA Card */}
+        <aside className="col-span-3 rounded-3xl bg-gradient-to-b from-[#FFF9E3] to-[#FFF2C6] border border-[#F3DFA0] p-6 flex flex-col items-center justify-between text-center gap-4 shadow-xs">
+          <div className="flex flex-col items-center gap-3 mt-1">
+            <StorefrontPartnerEmblem className="w-16 h-16 drop-shadow-2xs" />
+            <h3 className="text-[19px] font-extrabold text-slate-900 leading-snug">
+              {ctaTitle}
+            </h3>
+            <p className="text-[12.5px] text-slate-700 leading-relaxed">
+              {ctaDesc}
+            </p>
+          </div>
+          <Link
+            to={ctaTargetHref}
+            className="gratoz-press w-full py-3 px-4 rounded-full bg-gradient-to-b from-[#0E8352] to-[#065F3B] hover:from-[#0B7A4B] hover:to-[#044B2F] text-white text-[13.5px] font-extrabold inline-flex items-center justify-center gap-1 shadow-md transition"
+          >
+            <span>{ctaButtonLabel}</span>
+            <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+          </Link>
+        </aside>
+      </section>
+
+      {/* Penawaran FUN Terpopuler (FUN is already Active in GRATOZ!) */}
+      <section className="space-y-3.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[22px] font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
+            <span>Penawaran FUN Terpopuler</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[11px] font-extrabold">
+              Aktif
+            </span>
+          </h2>
+          <Link
+            to="/category/fun"
+            className="text-[13px] font-bold text-violet-700 hover:text-violet-900 inline-flex items-center gap-0.5 shrink-0"
+          >
+            <span>Lihat Semua</span>
+            <ChevronRight className="w-4 h-4 stroke-[2.4]" />
+          </Link>
+        </div>
+
+        {loading ? (
+          <div className="grid grid-cols-4 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-[256px] rounded-2xl bg-white border border-violet-100 animate-pulse" />
+            ))}
+          </div>
+        ) : desktopFunOffers.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-violet-200/70 p-8 text-center space-y-2.5">
+            <p className="font-bold text-slate-800 text-sm">
+              Belum ada penawaran FUN di "{city}"
+            </p>
+            <div className="flex justify-center gap-2">
               <button
                 type="button"
                 onClick={enableRealtimeLocation}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer ${
-                  isRealtimeActive
-                    ? 'bg-emerald-50 text-[#0B7A4B]'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
+                className="px-4 py-2 rounded-full bg-violet-600 text-white text-xs font-bold cursor-pointer"
               >
-                <LocateFixed className="w-3.5 h-3.5" />
                 Terdekat
               </button>
               <button
                 type="button"
                 onClick={() => setCity('Semua Kota')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer ${
-                  !isRealtimeActive && city === 'Semua Kota'
-                    ? 'bg-emerald-50 text-[#0B7A4B]'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                <Compass className="w-3.5 h-3.5" />
-                Semua Tempat
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
-              {[
-                { id: 'all', label: 'Semua' },
-                { id: 'food', label: 'FOOD' },
-                { id: 'fun', label: 'FUN' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveFeedTab(tab.id as 'all' | 'food' | 'fun')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    activeFeedTab === tab.id
-                      ? tab.id === 'fun'
-                        ? 'bg-violet-600 text-white'
-                        : 'bg-[#0B7A4B] text-white'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {loading ? (
-          <div key={activeFeedTab} className="gratoz-page-enter grid grid-cols-3 gap-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-72 rounded-2xl bg-white border border-slate-100 animate-pulse" />
-            ))}
-          </div>
-        ) : offers.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-3">
-            <p className="font-bold text-slate-800">Belum ada penawaran di kota "{city}"</p>
-            <p className="text-xs text-slate-500">
-              Coba pilih "Semua Tempat" atau aktifkan lokasi terdekat untuk melihat seluruh gerai mitra.
-            </p>
-            <div className="flex justify-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={enableRealtimeLocation}
-                className="px-4 py-2 rounded-xl bg-[#0B7A4B] text-white text-xs font-bold cursor-pointer"
-              >
-                Lokasi Terdekat
-              </button>
-              <button
-                type="button"
-                onClick={() => setCity('Semua Kota')}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-full border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
               >
                 Semua Tempat
               </button>
             </div>
           </div>
         ) : (
-          <div key={`${activeFeedTab}-p${safePage}`} className="gratoz-page-enter grid grid-cols-3 gap-4">
-            {paginatedOffers.map((offer) => (
+          <div className="grid grid-cols-4 gap-4">
+            {desktopFunOffers.slice(0, 4).map((offer) => (
               <OfferCard
                 key={offer.id}
                 offer={offer}
-                layout="grid"
+                layout="desktop_home"
                 onToggleFavorite={handleToggleFavorite}
               />
             ))}
           </div>
         )}
-
-        {renderFeedPagination()}
-      </section>
-
-      {/* Desktop Highlight Sections */}
-      <section className="grid grid-cols-3 gap-4 pt-2">
-        <div className="col-span-2 bg-white rounded-3xl border border-slate-200/80 p-7 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-extrabold text-slate-900">Cara Kerja Ekosistem GRATOZ</h3>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0B7A4B] bg-emerald-50 px-2.5 py-1 rounded-full">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Privacy by Design
-            </span>
-          </div>
-          <div key={activeFeedTab} className="gratoz-page-enter grid grid-cols-3 gap-4">
-            <div className="p-4 rounded-2xl bg-slate-50 space-y-1.5">
-              <div className="w-8 h-8 rounded-xl bg-[#0B7A4B] text-white flex items-center justify-center font-extrabold text-sm">
-                1
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm">Daftar Ringan Tanpa KTP</h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Cukup email atau nomor HP + OTP. Satu akun berlaku untuk FOOD & FUN di seluruh mitra.
-              </p>
-            </div>
-            <div className="p-4 rounded-2xl bg-slate-50 space-y-1.5">
-              <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center font-extrabold text-sm">
-                2
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm">Klaim atau Pilih Slot</h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                FOOD langsung terbit voucher. FUN mendukung reservasi jam & pencegahan bentrok jadwal.
-              </p>
-            </div>
-            <div className="p-4 rounded-2xl bg-slate-50 space-y-1.5">
-              <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-sm">
-                <QrCode className="w-4 h-4" />
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm">Verifikasi QR Dinamis</h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Tunjukkan QR/kode ke kasir mitra. Pembelian tambahan di lokasi murni bersifat sukarela.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-gradient-to-br from-[#044B2F] via-[#065F3B] to-[#0B7A4B] text-white rounded-3xl p-7 flex flex-col justify-between gap-5 shadow-md">
-          {(() => {
-            const isAdmin = user?.role === 'admin';
-            const isOwner = user?.role === 'partner_owner';
-            const isStaff = user?.role === 'partner_staff';
-            const isMarketing = user?.role === 'marketing';
-            const isManagement = user?.role === 'management';
-            const targetHref = isAdmin
-              ? '/admin'
-              : isMarketing
-              ? '/marketing'
-              : isManagement
-              ? '/management'
-              : user
-              ? '/business'
-              : '/register';
-            return (
-              <>
-                <div className="space-y-2.5">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F5B700] uppercase tracking-wider">
-                    {isAdmin ? <ShieldCheck className="w-3.5 h-3.5" /> : <Building2 className="w-3.5 h-3.5" />}
-                    {isAdmin
-                      ? 'Portal Admin Operasional'
-                      : isMarketing
-                      ? 'Portal Marketing & Partnership'
-                      : isManagement
-                      ? 'Portal Executive Management'
-                      : isOwner
-                      ? 'Portal GRATOZ Business'
-                      : isStaff
-                      ? 'Portal Staff Mitra'
-                      : 'Bergabung Jadi Mitra GRATOZ'}
-                  </span>
-                  <h3 className="text-xl font-extrabold leading-snug">
-                    {isAdmin
-                      ? 'Pusat Kontrol Operasional & Tata Kelola GRATOZ'
-                      : isMarketing
-                      ? 'Kelola Prospek Mitra, Relasi Aktif & Kampanye'
-                      : isManagement
-                      ? 'Pantau KPI Eksekutif & Keputusan Strategis'
-                      : isOwner
-                      ? 'Kelola Penawaran, Menu & Performa Mitra Anda'
-                      : isStaff
-                      ? 'Validasi Voucher & Pantau Layanan Cabang Anda'
-                      : 'Ubah Kapasitas Kosong & Anggaran Promosi Jadi Pelanggan Nyata'}
-                  </h3>
-                  <p className="text-xs text-emerald-100 leading-relaxed">
-                    {isAdmin
-                      ? 'Verifikasi penawaran mitra, pantau voucher & transaksi, tangani tiket bantuan, dan tinjau jejak audit secara real-time.'
-                      : isMarketing
-                      ? 'Akses cepat kembali ke Dashboard Marketing & Partnership untuk menindaklanjuti prospek dan memantau efektivitas kampanye.'
-                      : isManagement
-                      ? 'Pantau pertumbuhan member, perbandingan FOOD vs FUN, serta kebijakan ekspansi kota.'
-                      : isOwner
-                      ? 'Atur kuota penawaran, kelola menu gratis (Rp 0) & berbayar, unduh QR profil mitra, dan pantau cabang secara real-time.'
-                      : isStaff
-                      ? 'Lakukan scan QR voucher member, konfirmasi penyerahan manfaat, dan cek riwayat verifikasi hari ini.'
-                      : 'Kelola kuota pelanggan baru/lama, verifikasi QR di cabang, dan pantau transaksi tambahan sukarela.'}
-                  </p>
-                  <ul className="space-y-1 text-xs text-emerald-50 pt-1">
-                    {isAdmin ? (
-                      <>
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#F5B700]" /> Moderasi penawaran, mitra &amp; aktivasi kategori
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <Ticket className="w-3.5 h-3.5 text-[#F5B700]" /> Monitoring voucher, tiket &amp; jejak audit
-                        </li>
-                      </>
-                    ) : (
-                      <>
-                        <li className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#F5B700]" /> Atur kuota baru vs lama (mis. 70/30)
-                        </li>
-                        <li className="flex items-center gap-1.5">
-                          <Ticket className="w-3.5 h-3.5 text-[#F5B700]" /> Kontrol akses kasir per cabang
-                        </li>
-                      </>
-                    )}
-                  </ul>
-                </div>
-                <Link
-                  to={targetHref}
-                  className="gratoz-press w-full py-3 px-4 rounded-xl bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-xs font-extrabold text-center shadow-md transition"
-                >
-                  {isAdmin
-                    ? 'Buka Dashboard Admin →'
-                    : isMarketing
-                    ? 'Buka Dashboard Marketing →'
-                    : isManagement
-                    ? 'Buka Portal Management →'
-                    : isOwner
-                    ? 'Buka Dashboard Mitra →'
-                    : isStaff
-                    ? 'Buka Portal Staff Mitra →'
-                    : 'Daftar / Masuk GRATOZ Business →'}
-                </Link>
-              </>
-            );
-          })()}
-        </div>
       </section>
 
       <ComingSoonModal

@@ -3,13 +3,18 @@ import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowLeftRight,
+  ArrowRightCircle,
   BarChart3,
+  Bell,
+  Bookmark,
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
   Clock,
   Database,
   Download,
+  Eye,
+  EyeOff,
   FileSearch,
   FileText,
   Gift,
@@ -22,6 +27,7 @@ import {
   Megaphone,
   MessageSquareHeart,
   MessageSquareWarning,
+  MoreVertical,
   PlusCircle,
   Settings,
   ShieldCheck,
@@ -29,6 +35,7 @@ import {
   Store,
   Ticket,
   TrendingUp,
+  User,
   UserPlus,
   Users,
   X,
@@ -47,6 +54,7 @@ import {
   AdminVoucherTrendChart,
 } from '../../components/admin/AdminHeroArtwork';
 import { AdminPagination, paginateItems } from '../../components/admin/AdminPagination';
+import { AdminHeroSlotContext } from '../../components/admin/AdminHeroSlot';
 import {
   AdminMembersView,
   type AdminMemberItem,
@@ -126,7 +134,7 @@ const CATEGORY_TILE_STYLE: Record<
 };
 
 export function AdminPortalPage() {
-  const { user, loginWithPassword, isMobileView, mobilePreviewMode } = useAuth();
+  const { user, loginWithPassword, isMobileView, mobilePreviewMode, unreadNotifications } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -138,6 +146,7 @@ export function AdminPortalPage() {
   const [laporanSub, setLaporanSub] = useState<LaporanSubTab>('summary');
   const [trendMetric, setTrendMetric] = useState<'used' | 'claimed'>('used');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [desktopHeroSlot, setDesktopHeroSlot] = useState<HTMLDivElement | null>(null);
 
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -159,6 +168,7 @@ export function AdminPortalPage() {
   const [txPage, setTxPage] = useState(1);
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPass, setAdminPass] = useState('');
+  const [adminShowPass, setAdminShowPass] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
 
   const loadAll = useCallback(async () => {
@@ -340,77 +350,208 @@ export function AdminPortalPage() {
     }
 
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-[#F5F7F6] flex items-center justify-center p-6">
-        <div className="max-w-4xl w-full bg-white rounded-[32px] border border-slate-200 shadow-xl overflow-hidden grid grid-cols-5">
-          <div className="col-span-2 relative text-white p-8 flex flex-col justify-between bg-slate-950 overflow-hidden min-h-[480px]">
-            <img
-              src="/images/kopi-susu.jpg"
-              alt="Admin Operasional GRATOZ"
-              className="absolute inset-0 w-full h-full object-cover opacity-70"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-slate-950/90 via-slate-950/60 to-slate-950/95" />
-            <div className="relative z-10 space-y-4">
-              <div>
-                <GratozLogo dark />
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-300 mt-1.5">
-                  Admin Operasional
-                </p>
+      <div className="relative flex-1 min-h-[calc(100vh-73px)] w-full overflow-hidden flex items-center"
+        style={{
+          background:
+            'radial-gradient(ellipse 65% 58% at 18% 18%, #E6F9EE 0%, rgba(230,249,238,0) 65%), radial-gradient(ellipse 52% 48% at 88% 15%, #FEF9C3 0%, rgba(254,249,195,0) 62%), linear-gradient(150deg, #F6FCF8 0%, #EEF6F2 55%, #E7F3EC 100%)',
+        }}
+      >
+        {/* Subtle decorative emerald grid lines */}
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full opacity-[0.045] pointer-events-none"
+        >
+          <defs>
+            <pattern id="admLoginGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+              <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#044B2F" strokeWidth="1" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#admLoginGrid)" />
+        </svg>
+
+        {/* Soft glowing emerald orbs */}
+        <div
+          aria-hidden="true"
+          className="absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-[#16A34A]/12 blur-3xl pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute bottom-12 left-[22%] w-[320px] h-[320px] rounded-full bg-[#FACC15]/14 blur-3xl pointer-events-none"
+        />
+
+        {/* Sweeping Bottom Green + Lime + Golden-Yellow Wave */}
+        <div className="absolute inset-x-0 bottom-0 h-[104px] pointer-events-none z-10 overflow-hidden">
+          <svg
+            viewBox="0 0 1440 120"
+            fill="none"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full"
+            aria-hidden="true"
+          >
+            <path d="M0 36C125 14 235 46 390 120H0V36Z" fill="#FFD23F" />
+            <path d="M0 64C150 38 300 72 520 96C800 126 1120 34 1440 6V120H0V64Z" fill="#0B8A4B" />
+            <path d="M620 120C890 88 1170 46 1440 18V120H620Z" fill="#4ADE80" fillOpacity="0.35" />
+            <path d="M840 120C1060 94 1260 64 1440 42V120H840Z" fill="#045A38" fillOpacity="0.65" />
+          </svg>
+          <ShieldCheck className="w-12 h-12 text-white/30 absolute right-10 bottom-3.5" />
+        </div>
+
+        {/* Main 2-Column Content */}
+        <div className="relative z-20 max-w-7xl mx-auto w-full px-8 py-12 pb-24 grid grid-cols-12 gap-10 items-center">
+          {/* Left Command Center Showcase */}
+          <div className="col-span-6 lg:col-span-7 space-y-6">
+            <Link
+              to="/"
+              className="gratoz-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 hover:bg-white border border-slate-200/80 text-[#044B2F] text-xs font-extrabold shadow-2xs backdrop-blur-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Kembali ke Katalog Publik</span>
+            </Link>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="inline-flex flex-col items-center leading-none">
+                  <span className="font-black text-[46px] xl:text-[52px] tracking-tight text-[#045834]">
+                    GRATOZ
+                  </span>
+                  <svg width="160" height="16" viewBox="0 0 110 14" fill="none" className="-mt-2" aria-hidden="true">
+                    <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.6" strokeLinecap="round" />
+                  </svg>
+                </div>
+                <span className="px-4 py-1.5 rounded-2xl bg-[#FFD23F] text-[#053C26] text-[20px] font-black shadow-xs -mt-2">
+                  Operations
+                </span>
               </div>
-              <h1 className="text-xl font-extrabold leading-snug">
+
+              <div>
+                <span className="inline-flex items-center gap-2 px-4.5 py-1.5 rounded-full bg-[#0B6B43] text-white text-[13.5px] font-extrabold shadow-sm">
+                  <ShieldCheck className="w-4.5 h-4.5" />
+                  <span>Admin Operasional</span>
+                </span>
+              </div>
+
+              <h1 className="text-[36px] xl:text-[44px] font-black text-[#033A24] tracking-tight leading-[1.08] max-w-xl pt-1">
                 Tata Kelola &amp; Moderasi Ekosistem GRATOZ
               </h1>
-              <p className="text-xs text-slate-200 leading-relaxed">
-                Meninjau kepatuhan manfaat gratis, mengelola mitra, menyelesaikan tiket bantuan, dan memantau jejak audit.
+              <p className="text-[15.5px] font-medium text-slate-700 leading-relaxed max-w-lg">
+                Pusat kontrol operasional terpadu untuk menjaga kualitas program gratis, validasi mitra, penanganan keluhan, serta keamanan sistem.
               </p>
             </div>
-            <p className="relative z-10 text-[11px] text-emerald-200/90">
-              Akses terbatas hanya untuk akun Admin GRATOZ.
-            </p>
+
+            {/* 3 Frosted Feature Cards */}
+            <div className="grid grid-cols-3 gap-3.5 max-w-xl pt-1">
+              {[
+                {
+                  icon: ClipboardCheck,
+                  title: 'Moderasi Program',
+                  desc: 'Validasi penawaran & prinsip gratis.',
+                },
+                {
+                  icon: Store,
+                  title: 'Aktivasi Mitra',
+                  desc: 'Verifikasi dokumen & cabang usaha.',
+                },
+                {
+                  icon: FileSearch,
+                  title: 'Audit & Keamanan',
+                  desc: 'Pantau seluruh log aktivitas sistem.',
+                },
+              ].map((feat) => {
+                const FIcon = feat.icon;
+                return (
+                  <div
+                    key={feat.title}
+                    className="rounded-2xl bg-white/85 backdrop-blur-xs border border-emerald-100 shadow-[0_8px_22px_-14px_rgba(4,75,47,0.22)] p-4 space-y-2"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-[#EEFBF3] border border-[#D4F3E0] text-[#0A6A42] flex items-center justify-center">
+                      <FIcon className="w-5 h-5" />
+                    </span>
+                    <p className="text-[13px] font-black text-slate-900 leading-tight">{feat.title}</p>
+                    <p className="text-[11px] text-slate-600 leading-snug">{feat.desc}</p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <form onSubmit={handleAdminLogin} className="col-span-3 p-8 lg:p-10 flex flex-col justify-center space-y-4">
-            <div>
-              <h2 className="text-xl font-extrabold text-slate-900">Masuk Admin GRATOZ</h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Masukkan kredensial Admin Operasional Anda.
-              </p>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Email Admin</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  required
-                  value={adminEmail}
-                  onChange={(e) => setAdminEmail(e.target.value)}
-                  placeholder="Email akun admin"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white text-sm focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-[#0B7A4B]/15 transition"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Kata Sandi</label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="password"
-                  required
-                  value={adminPass}
-                  onChange={(e) => setAdminPass(e.target.value)}
-                  placeholder="Masukkan kata sandi"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white text-sm focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-[#0B7A4B]/15 transition"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={loggingIn}
-              className="gratoz-press w-full py-3.5 rounded-full bg-[#008E4B] hover:bg-[#00743D] text-white font-bold text-sm shadow-lg shadow-emerald-950/20 cursor-pointer transition"
+          {/* Right Floating White Login Card */}
+          <div className="col-span-6 lg:col-span-5 flex items-center justify-end">
+            <form
+              onSubmit={handleAdminLogin}
+              className="gratoz-pop w-full max-w-[465px] bg-white rounded-[32px] border border-white/95 shadow-[0_24px_60px_-18px_rgba(4,75,47,0.28)] p-9 space-y-5"
             >
-              {loggingIn ? 'Memverifikasi...' : 'Masuk Admin GRATOZ'}
-            </button>
-          </form>
+              <div className="flex flex-col items-center text-center space-y-2">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#0B7A4B] to-[#044B2F] text-white flex items-center justify-center shadow-lg shadow-emerald-900/25">
+                  <ShieldCheck className="w-9 h-9" />
+                </div>
+                <h2 className="text-[28px] font-black text-[#044B2F] tracking-tight leading-tight pt-1">
+                  Masuk Admin GRATOZ
+                </h2>
+                <p className="text-[13.5px] text-slate-600 font-medium">
+                  Masukkan kredensial Admin Operasional Anda.
+                </p>
+              </div>
+
+              <div className="space-y-3.5">
+                <div className="space-y-1">
+                  <label className="block text-xs font-extrabold text-slate-700 pl-2">Email Admin</label>
+                  <div className="relative">
+                    <Mail className="w-5 h-5 text-[#0A6A42] absolute left-4.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      required
+                      value={adminEmail}
+                      onChange={(e) => setAdminEmail(e.target.value)}
+                      placeholder="Email akun admin"
+                      className="w-full pl-12 pr-5 py-3.5 rounded-full bg-white border-[1.5px] border-[#0A6A42]/45 text-[14.5px] font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-extrabold text-slate-700 pl-2">Kata Sandi</label>
+                  <div className="relative">
+                    <Lock className="w-5 h-5 text-[#0A6A42] absolute left-4.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={adminShowPass ? 'text' : 'password'}
+                      required
+                      value={adminPass}
+                      onChange={(e) => setAdminPass(e.target.value)}
+                      placeholder="Masukkan kata sandi"
+                      className="w-full pl-12 pr-12 py-3.5 rounded-full bg-white border-[1.5px] border-[#0A6A42]/45 text-[14.5px] font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setAdminShowPass((v) => !v)}
+                      aria-label={adminShowPass ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      {adminShowPass ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loggingIn}
+                className="gratoz-press w-full py-3.5 rounded-full text-white font-black text-[16px] inline-flex items-center justify-center gap-2.5 shadow-[0_12px_24px_-8px_rgba(11,122,75,0.62)] cursor-pointer transition disabled:opacity-60"
+                style={{
+                  background: 'linear-gradient(180deg, #16A34A 0%, #0B7A4B 60%, #045A38 100%)',
+                }}
+              >
+                <ArrowRightCircle className="w-5 h-5" />
+                <span>{loggingIn ? 'Memverifikasi...' : 'Masuk Admin GRATOZ'}</span>
+              </button>
+
+              <div className="rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] px-4 py-3 flex items-start gap-2.5 text-[11.5px] text-slate-700 leading-snug">
+                <Lock className="w-4 h-4 text-[#0A6A42] shrink-0 mt-0.5" />
+                <span>
+                  Akses terbatas khusus akun <strong>Admin Operasional GRATOZ</strong>. Seluruh aktivitas terekam pada Jejak Audit.
+                </span>
+              </div>
+            </form>
+          </div>
         </div>
       </div>
     );
@@ -721,13 +862,160 @@ export function AdminPortalPage() {
         </header>
       )}
 
+      {/* Desktop Sub-Header: ← GRATOZ [Operations] | (icon) Admin Operasional   ⋮ */}
+      {!isMobileView && (
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 h-14 shrink-0">
+          <div className="max-w-7xl mx-auto px-6 h-full flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => (tab === 'dashboard' ? navigate('/') : setTab('dashboard'))}
+                aria-label="Kembali"
+                className="w-9 h-9 -ml-1 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
+              >
+                <ArrowLeft className="w-5 h-5 stroke-[2.3]" />
+              </button>
+              <AdminOperationsBrand compact />
+              <span className="h-5 w-px bg-slate-300 shrink-0" aria-hidden="true" />
+              <div className="flex items-center gap-2 min-w-0">
+                <AdminGearCircleBadge size={30} />
+                <span className="text-[18px] font-extrabold text-slate-900 tracking-tight truncate">
+                  Admin Operasional
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                to="/marketing"
+                className="hidden lg:inline-flex px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#044B2F] text-[11px] font-extrabold transition"
+              >
+                Marketing →
+              </Link>
+              <Link
+                to="/management"
+                className="hidden lg:inline-flex px-3 py-1.5 rounded-full bg-[#FFD23F]/85 hover:bg-[#FFD23F] text-slate-950 text-[11px] font-extrabold transition"
+              >
+                Management →
+              </Link>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen((v) => !v)}
+                aria-label="Menu lainnya Admin"
+                className="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
+              >
+                <MoreVertical className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
+
       {/* Main Content Wrapper */}
-      <div className={`max-w-6xl mx-auto w-full flex-1 ${isMobileView ? 'pb-4' : 'px-6 py-5 space-y-4'}`}>
+      <AdminHeroSlotContext.Provider value={!isMobileView ? desktopHeroSlot : null}>
+      <div className={`mx-auto w-full flex-1 ${isMobileView ? 'max-w-6xl pb-4' : 'max-w-7xl px-6 py-4 space-y-3.5'}`}>
         {/* Emerald Ribbon Hero + Overlapping Rounded White 7-Tab Navigation Card */}
-        {tab === 'mitra' ? (
-          !isMobileView && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-2">
-              <div className="grid grid-cols-7 gap-2">
+        {isMobileView ? (
+          tab === 'mitra' ? null : (
+            <div className="rounded-none">
+              <section
+                className="relative overflow-hidden text-white px-3.5 pt-3.5 pb-7"
+                style={{
+                  background:
+                    'linear-gradient(122deg, #034A2D 0%, #05643A 46%, #0D8C4E 80%, #19A84F 100%)',
+                }}
+              >
+                <AdminHeroRibbonBg />
+
+                <div className="relative z-10 flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="w-10 h-10 shrink-0 flex items-center justify-center">
+                      <AdminMonitorGearSvg className="w-10 h-10" />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <h1 className="text-[14.5px] font-extrabold leading-tight tracking-tight text-white drop-shadow-2xs">
+                        Dashboard Admin Operasional
+                      </h1>
+                      <p className="text-[9.5px] leading-[1.3] text-emerald-50/92 max-w-md">
+                        Pusat kontrol operasional GRATOZ: verifikasi, program, mitra, voucher, transaksi, dan layanan.
+                      </p>
+                    </div>
+                  </div>
+                  <AdminChecklistBarsSvg className="w-[78px] h-[56px] -mr-1 shrink-0" />
+                </div>
+              </section>
+
+              <div className="relative z-10 -mt-5 bg-white border-b border-slate-200/75 rounded-t-[20px] px-2 pt-2 pb-2 shadow-[0_-6px_18px_-12px_rgba(3,46,28,0.28)]">
+                <div className="flex items-stretch gap-1 overflow-x-auto no-scrollbar">
+                  {primaryTabs.map((t) => {
+                    const Icon = t.icon;
+                    const active = tab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTab(t.id)}
+                        className={`gratoz-press flex flex-col items-center justify-center gap-1 rounded-xl transition cursor-pointer min-w-[54px] flex-1 py-2 px-1 ${
+                          active
+                            ? 'bg-gradient-to-b from-[#0D8E52] to-[#044B2F] text-white shadow-sm shadow-emerald-900/20'
+                            : 'bg-white text-slate-700 hover:bg-emerald-50/70'
+                        }`}
+                      >
+                        <Icon className={`w-4 h-4 ${active ? 'text-white' : 'text-[#044B2F]'}`} />
+                        <span className="text-[9px] font-bold leading-none whitespace-nowrap">
+                          {t.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )
+        ) : (() => {
+          const hasChildHero =
+            tab === 'mitra' ||
+            tab === 'voucher' ||
+            (tab === 'verifikasi' && (verifikasiSub === 'offers' || verifikasiSub === 'tickets')) ||
+            (tab === 'program' && (programSub === 'offers' || programSub === 'categories')) ||
+            (tab === 'transaksi' && transaksiSub === 'members') ||
+            (tab === 'laporan' && (laporanSub === 'roles' || laporanSub === 'audit' || laporanSub === 'settings'));
+
+          return (
+            <div className="space-y-3">
+              {/* Single consistent desktop Hero Banner slot (child hero portals here when active) */}
+              <div
+                ref={setDesktopHeroSlot}
+                className="min-h-[118px] [&>section]:min-h-[118px] [&>section]:rounded-[22px]"
+              >
+                {!hasChildHero && (
+                  <section
+                    className="relative overflow-hidden rounded-[22px] text-white px-8 py-4.5 min-h-[108px] flex items-center justify-between gap-6 shadow-[0_12px_26px_-14px_rgba(4,75,47,0.5)]"
+                    style={{
+                      background:
+                        'linear-gradient(114deg, #035A36 0%, #077E49 46%, #11A057 80%, #1CB65A 100%)',
+                    }}
+                  >
+                    <AdminHeroRibbonBg />
+                    <div className="relative z-10 flex items-center gap-5 min-w-0 flex-1">
+                      <AdminMonitorGearSvg className="w-[62px] h-[62px] shrink-0" />
+                      <span className="h-[58px] w-px bg-white/38 shrink-0" aria-hidden="true" />
+                      <div className="min-w-0 space-y-1">
+                        <h1 className="text-[30px] font-black leading-tight tracking-tight text-white">
+                          Dashboard Admin Operasional
+                        </h1>
+                        <p className="text-[14px] text-emerald-50/95 font-medium leading-snug">
+                          Pusat kontrol operasional GRATOZ: verifikasi, program, mitra, voucher, transaksi, dan layanan.
+                        </p>
+                      </div>
+                    </div>
+                    <AdminChecklistBarsSvg className="relative z-10 w-[132px] h-[90px] shrink-0 mr-1" />
+                  </section>
+                )}
+              </div>
+
+              {/* Desktop 7 Pill Navigation Tabs — ALWAYS directly BELOW the hero banner */}
+              <div className="grid grid-cols-7 gap-2.5">
                 {primaryTabs.map((t) => {
                   const Icon = t.icon;
                   const active = tab === t.id;
@@ -736,14 +1024,14 @@ export function AdminPortalPage() {
                       key={t.id}
                       type="button"
                       onClick={() => setTab(t.id)}
-                      className={`gratoz-press flex flex-col items-center justify-center gap-1 rounded-xl py-2.5 px-2 transition cursor-pointer ${
+                      className={`gratoz-press flex items-center justify-center gap-2 rounded-full py-2.5 px-3 transition cursor-pointer shadow-2xs ${
                         active
-                          ? 'bg-gradient-to-b from-[#0D8E52] to-[#044B2F] text-white shadow-sm shadow-emerald-900/20'
-                          : 'bg-white text-slate-700 hover:bg-emerald-50/70'
+                          ? 'bg-[#0B6B43] text-white shadow-sm'
+                          : 'bg-white border border-slate-200/85 text-slate-800 hover:bg-emerald-50/70'
                       }`}
                     >
-                      <Icon className={`w-4.5 h-4.5 ${active ? 'text-white' : 'text-[#044B2F]'}`} />
-                      <span className="text-[11px] font-bold leading-none whitespace-nowrap">
+                      <Icon className={`w-4.5 h-4.5 shrink-0 ${active ? 'text-white' : 'text-[#044B2F]'}`} />
+                      <span className="text-[13px] font-extrabold leading-none whitespace-nowrap">
                         {t.label}
                       </span>
                     </button>
@@ -751,128 +1039,8 @@ export function AdminPortalPage() {
                 })}
               </div>
             </div>
-          )
-        ) : (
-        <div
-          className={`${
-            isMobileView ? 'rounded-none' : 'rounded-3xl overflow-hidden shadow-md border border-emerald-900/10'
-          }`}
-        >
-          <section
-            className={`relative overflow-hidden text-white ${
-              isMobileView ? 'px-3.5 pt-3.5 pb-7' : 'px-7 pt-6 pb-10'
-            }`}
-            style={{
-              background:
-                'linear-gradient(122deg, #034A2D 0%, #05643A 46%, #0D8C4E 80%, #19A84F 100%)',
-            }}
-          >
-            <AdminHeroRibbonBg />
-
-            <div className="relative z-10 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
-                <div
-                  className={`${
-                    isMobileView ? 'w-10 h-10' : 'w-14 h-14'
-                  } shrink-0 flex items-center justify-center`}
-                >
-                  <AdminMonitorGearSvg className={isMobileView ? 'w-10 h-10' : 'w-14 h-14'} />
-                </div>
-                <div className="min-w-0 space-y-0.5 sm:space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h1
-                      className={`${
-                        isMobileView ? 'text-[14.5px]' : 'text-[23px]'
-                      } font-extrabold leading-tight tracking-tight text-white drop-shadow-2xs`}
-                    >
-                      Dashboard Admin Operasional
-                    </h1>
-                    {!isMobileView && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#FFD23F] text-slate-950 text-[10px] font-extrabold">
-                        Operations
-                      </span>
-                    )}
-                  </div>
-                  <p
-                    className={`${
-                      isMobileView ? 'text-[9.5px] leading-[1.3]' : 'text-xs leading-relaxed'
-                    } text-emerald-50/92 max-w-md`}
-                  >
-                    Pusat kontrol operasional GRATOZ: verifikasi, program, mitra, voucher, transaksi, dan layanan.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 shrink-0">
-                {!isMobileView && (
-                  <div className="hidden lg:flex flex-col gap-1.5 mr-1">
-                    <Link
-                      to="/marketing"
-                      className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-xs text-white text-[11px] font-bold whitespace-nowrap transition"
-                    >
-                      Portal Marketing →
-                    </Link>
-                    <Link
-                      to="/management"
-                      className="px-3 py-1.5 rounded-xl bg-[#FFD23F] hover:bg-[#F5B700] text-slate-950 text-[11px] font-extrabold whitespace-nowrap transition"
-                    >
-                      Executive Management →
-                    </Link>
-                  </div>
-                )}
-                <AdminChecklistBarsSvg
-                  className={
-                    isMobileView
-                      ? 'w-[78px] h-[56px] -mr-1 shrink-0'
-                      : 'w-[122px] h-[86px] shrink-0'
-                  }
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Overlapping White Rounded Top Sheet: 7 Primary Tabs */}
-          <div
-            className={`relative z-10 -mt-5 bg-white border-b border-slate-200/75 ${
-              isMobileView
-                ? 'rounded-t-[20px] px-2 pt-2 pb-2'
-                : 'rounded-t-[26px] px-4 pt-3 pb-3'
-            } shadow-[0_-6px_18px_-12px_rgba(3,46,28,0.28)]`}
-          >
-            <div
-              className={`${
-                isMobileView
-                  ? 'flex items-stretch gap-1 overflow-x-auto no-scrollbar'
-                  : 'grid grid-cols-7 gap-2'
-              }`}
-            >
-              {primaryTabs.map((t) => {
-                const Icon = t.icon;
-                const active = tab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTab(t.id)}
-                    className={`gratoz-press flex flex-col items-center justify-center gap-1 rounded-xl transition cursor-pointer ${
-                      isMobileView ? 'min-w-[54px] flex-1 py-2 px-1' : 'py-2.5 px-2'
-                    } ${
-                      active
-                        ? 'bg-gradient-to-b from-[#0D8E52] to-[#044B2F] text-white shadow-sm shadow-emerald-900/20'
-                        : 'bg-white text-slate-700 hover:bg-emerald-50/70'
-                    }`}
-                  >
-                    <Icon className={`${isMobileView ? 'w-4 h-4' : 'w-4.5 h-4.5'} ${active ? 'text-white' : 'text-[#044B2F]'}`} />
-                    <span className={`${isMobileView ? 'text-[9px]' : 'text-[11px]'} font-bold leading-none whitespace-nowrap`}>
-                      {t.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-        )}
+          );
+        })()}
 
         {/* Content Body */}
         <div
@@ -887,93 +1055,198 @@ export function AdminPortalPage() {
         >
           {/* =================== DASHBOARD TAB (Matches Uploaded Reference Image) =================== */}
           {tab === 'dashboard' && (
-            <div key="adm-dashboard" className="gratoz-page-enter space-y-3">
+            isMobileView ? (
+            <div key="adm-dashboard-mobile" className="gratoz-page-enter space-y-3">
               {/* Row 1: 5 Pastel KPI Tiles */}
-              <div
-                className={
-                  isMobileView
-                    ? 'flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5'
-                    : 'grid grid-cols-5 gap-3'
-                }
-              >
-                <div
-                  className={`rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] text-center flex flex-col items-center justify-center ${
-                    isMobileView ? 'min-w-[70px] flex-1 px-1 py-2.5' : 'px-3 py-4'
-                  }`}
-                >
-                  <KpiStoreSvg className={isMobileView ? 'w-6 h-6 mb-1' : 'w-7.5 h-7.5 mb-1.5'} />
-                  <p className={`${isMobileView ? 'text-[14px]' : 'text-2xl'} font-extrabold text-slate-900 leading-none tracking-tight`}>
-                    {activePartners.toLocaleString('id-ID')}
-                  </p>
-                  <p className={`${isMobileView ? 'text-[8.5px]' : 'text-[11px]'} font-semibold text-slate-700 mt-1.5 leading-tight`}>
-                    Mitra Aktif
-                  </p>
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <div className="rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] text-center flex flex-col items-center justify-center min-w-[70px] flex-1 px-1 py-2.5">
+                  <KpiStoreSvg className="w-6 h-6 mb-1" />
+                  <p className="text-[14px] font-extrabold text-slate-900 leading-none tracking-tight">{activePartners.toLocaleString('id-ID')}</p>
+                  <p className="text-[8.5px] font-semibold text-slate-700 mt-1.5 leading-tight">Mitra Aktif</p>
                 </div>
-
-                <div
-                  className={`rounded-2xl bg-[#EEF6FF] border border-[#D7E9FF] text-center flex flex-col items-center justify-center ${
-                    isMobileView ? 'min-w-[70px] flex-1 px-1 py-2.5' : 'px-3 py-4'
-                  }`}
-                >
-                  <KpiUsersSvg className={isMobileView ? 'w-6 h-6 mb-1' : 'w-7.5 h-7.5 mb-1.5'} />
-                  <p className={`${isMobileView ? 'text-[14px]' : 'text-2xl'} font-extrabold text-slate-900 leading-none tracking-tight`}>
-                    {totalMembers.toLocaleString('id-ID')}
-                  </p>
-                  <p className={`${isMobileView ? 'text-[8.5px]' : 'text-[11px]'} font-semibold text-slate-700 mt-1.5 leading-tight`}>
-                    Member
-                  </p>
+                <div className="rounded-2xl bg-[#EEF6FF] border border-[#D7E9FF] text-center flex flex-col items-center justify-center min-w-[70px] flex-1 px-1 py-2.5">
+                  <KpiUsersSvg className="w-6 h-6 mb-1" />
+                  <p className="text-[14px] font-extrabold text-slate-900 leading-none tracking-tight">{totalMembers.toLocaleString('id-ID')}</p>
+                  <p className="text-[8.5px] font-semibold text-slate-700 mt-1.5 leading-tight">Member</p>
                 </div>
-
-                <div
-                  className={`rounded-2xl bg-[#FFF9EB] border border-[#FCE9BA] text-center flex flex-col items-center justify-center ${
-                    isMobileView ? 'min-w-[70px] flex-1 px-1 py-2.5' : 'px-3 py-4'
-                  }`}
-                >
-                  <KpiVoucherPercentSvg className={isMobileView ? 'w-6 h-6 mb-1' : 'w-7.5 h-7.5 mb-1.5'} />
-                  <p className={`${isMobileView ? 'text-[14px]' : 'text-2xl'} font-extrabold text-slate-900 leading-none tracking-tight`}>
-                    {totalClaims.toLocaleString('id-ID')}
-                  </p>
-                  <p className={`${isMobileView ? 'text-[8.5px]' : 'text-[11px]'} font-semibold text-slate-700 mt-1.5 leading-tight`}>
-                    Voucher Terbit
-                  </p>
+                <div className="rounded-2xl bg-[#FFF9EB] border border-[#FCE9BA] text-center flex flex-col items-center justify-center min-w-[70px] flex-1 px-1 py-2.5">
+                  <KpiVoucherPercentSvg className="w-6 h-6 mb-1" />
+                  <p className="text-[14px] font-extrabold text-slate-900 leading-none tracking-tight">{totalClaims.toLocaleString('id-ID')}</p>
+                  <p className="text-[8.5px] font-semibold text-slate-700 mt-1.5 leading-tight">Voucher Terbit</p>
                 </div>
-
-                <div
-                  className={`rounded-2xl bg-[#FFF1F3] border border-[#FCD9DF] text-center flex flex-col items-center justify-center ${
-                    isMobileView ? 'min-w-[70px] flex-1 px-1 py-2.5' : 'px-3 py-4'
-                  }`}
-                >
-                  <AdminKpiVoucherCheckSvg className={isMobileView ? 'w-6 h-6 mb-1' : 'w-7.5 h-7.5 mb-1.5'} />
-                  <p className={`${isMobileView ? 'text-[14px]' : 'text-2xl'} font-extrabold text-slate-900 leading-none tracking-tight`}>
-                    {redeemedCount.toLocaleString('id-ID')}
-                  </p>
-                  <p className={`${isMobileView ? 'text-[8.5px]' : 'text-[11px]'} font-semibold text-slate-700 mt-1.5 leading-tight`}>
-                    Voucher Digunakan
-                  </p>
+                <div className="rounded-2xl bg-[#FFF1F3] border border-[#FCD9DF] text-center flex flex-col items-center justify-center min-w-[70px] flex-1 px-1 py-2.5">
+                  <AdminKpiVoucherCheckSvg className="w-6 h-6 mb-1" />
+                  <p className="text-[14px] font-extrabold text-slate-900 leading-none tracking-tight">{redeemedCount.toLocaleString('id-ID')}</p>
+                  <p className="text-[8.5px] font-semibold text-slate-700 mt-1.5 leading-tight">Voucher Digunakan</p>
                 </div>
-
-                <div
-                  className={`rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] text-center flex flex-col items-center justify-center ${
-                    isMobileView ? 'min-w-[72px] flex-1 px-1 py-2.5' : 'px-3 py-4'
-                  }`}
-                >
-                  <AdminKpiGrowthGreenSvg className={isMobileView ? 'w-6 h-6 mb-1' : 'w-7.5 h-7.5 mb-1.5'} />
-                  <p className={`${isMobileView ? 'text-[14px]' : 'text-2xl'} font-extrabold text-slate-900 leading-none tracking-tight`}>
-                    {memberGrowthPct >= 0 ? `+${memberGrowthPct}%` : `${memberGrowthPct}%`}
-                  </p>
-                  <p className={`${isMobileView ? 'text-[8.5px]' : 'text-[11px]'} font-semibold text-slate-700 mt-1.5 leading-tight`}>
-                    Pertumbuhan Member
-                  </p>
+                <div className="rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] text-center flex flex-col items-center justify-center min-w-[72px] flex-1 px-1 py-2.5">
+                  <AdminKpiGrowthGreenSvg className="w-6 h-6 mb-1" />
+                  <p className="text-[14px] font-extrabold text-slate-900 leading-none tracking-tight">{memberGrowthPct >= 0 ? `+${memberGrowthPct}%` : `${memberGrowthPct}%`}</p>
+                  <p className="text-[8.5px] font-semibold text-slate-700 mt-1.5 leading-tight">Pertumbuhan Member</p>
                 </div>
               </div>
 
-              {/* Row 2: Aktivitas Hari Ini & Status Operasional */}
-              <div className={`grid gap-3 ${isMobileView ? 'grid-cols-1' : 'grid-cols-2'}`}>
-                {/* Aktivitas Hari Ini */}
+              <div className="grid gap-3 grid-cols-1">
                 <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2">
-                  <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-[#0B7A4B]" />
-                    Aktivitas Hari Ini
+                  <h2 className="text-xs font-extrabold text-slate-900 flex items-center gap-2"><Clock className="w-4 h-4 text-[#0B7A4B]" />Aktivitas Hari Ini</h2>
+                  <div className="divide-y divide-slate-100">
+                    {todayActivityRows.map((row) => {
+                      const Icon = row.icon;
+                      return (
+                        <button key={row.label} type="button" onClick={row.onClick} className="w-full py-2 flex items-center gap-2.5 text-left hover:bg-emerald-50/45 rounded-xl px-1.5 cursor-pointer transition">
+                          <Icon className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                          <span className="min-w-[30px] h-6 px-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-900 inline-flex items-center justify-center shrink-0">{row.count}</span>
+                          <span className="flex-1 min-w-0 text-xs font-semibold text-slate-700 truncate">{row.label}</span>
+                          <ChevronRight className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+                <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2">
+                  <h2 className="text-xs font-extrabold text-slate-900 flex items-center gap-2"><Layers className="w-4 h-4 text-[#0B7A4B]" />Status Operasional</h2>
+                  <div className="divide-y divide-slate-100">
+                    {operationalRows.map((item) => {
+                      const Icon = statusIconMap[item.key] || CheckCircle2;
+                      return (
+                        <div key={item.key} className="py-2 flex items-center gap-2.5 px-1.5">
+                          <Icon className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                          <span className="flex-1 min-w-0 text-xs font-semibold text-slate-700 truncate">{item.label}</span>
+                          <span className="px-3 py-0.5 rounded-full bg-[#E6F7ED] border border-[#C6EDD6] text-[#0B7A4B] text-[10.5px] font-extrabold shrink-0">{item.status}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+                <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5 min-w-0"><TrendingUp className="w-4 h-4 text-[#0B7A4B] shrink-0" /><span className="truncate">Tren Penggunaan Voucher (30 Hari)</span></h2>
+                    <div className="inline-flex bg-slate-100 p-0.5 rounded-lg text-[9.5px] font-bold shrink-0">
+                      <button type="button" onClick={() => setTrendMetric('used')} className={`px-2 py-0.5 rounded-md cursor-pointer transition ${trendMetric === 'used' ? 'bg-white text-[#044B2F] shadow-2xs' : 'text-slate-500'}`}>Pakai</button>
+                      <button type="button" onClick={() => setTrendMetric('claimed')} className={`px-2 py-0.5 rounded-md cursor-pointer transition ${trendMetric === 'claimed' ? 'bg-white text-[#044B2F] shadow-2xs' : 'text-slate-500'}`}>Terbit</button>
+                    </div>
+                  </div>
+                  <AdminVoucherTrendChart data={overview?.daily_voucher_trend || []} metric={trendMetric} />
+                </section>
+                <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5"><ClipboardCheck className="w-4 h-4 text-[#0B7A4B]" />Tugas &amp; Persetujuan</h2>
+                    <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-rose-500 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center shadow-2xs">{totalPendingTasks}</span>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {taskApprovalRows.map((row) => (
+                      <button key={row.label} type="button" onClick={row.onClick} className="w-full py-2.5 flex items-center gap-2 text-left hover:bg-amber-50/45 rounded-xl px-1.5 cursor-pointer transition">
+                        <span className="flex-1 min-w-0 text-xs font-semibold text-slate-700 truncate">{row.label}</span>
+                        <span className={`min-w-[24px] h-6 px-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center shrink-0 ${row.count > 0 ? 'bg-[#FEF3C7] text-amber-900 border border-[#FDE68A]' : 'bg-slate-100 text-slate-500'}`}>{row.count}</span>
+                        <ChevronRight className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              </div>
+
+              <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5"><Layers className="w-4 h-4 text-[#0B7A4B]" />Ringkasan Kategori Mitra Aktif</h2>
+                  <button type="button" onClick={() => { setProgramSub('categories'); setTab('program'); }} className="text-[11px] font-bold text-[#0B7A4B] inline-flex items-center gap-0.5 hover:underline cursor-pointer shrink-0">Lihat Semua <ChevronRight className="w-3.5 h-3.5" /></button>
+                </div>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  {categoryTiles.map((cat) => {
+                    const style = CATEGORY_TILE_STYLE[cat.slug] || { label: cat.name, bg: 'bg-slate-50', border: 'border-slate-200' };
+                    return (
+                      <button key={cat.slug} type="button" onClick={() => { setProgramSub('categories'); setTab('program'); }} className={`gratoz-press rounded-2xl border ${style.bg} ${style.border} px-1.5 py-2.5 flex flex-col items-center justify-center text-center gap-1 cursor-pointer transition hover:brightness-[0.98] min-w-[66px] shrink-0`}>
+                        <AdminCategoryTileIcon slug={cat.slug} className="w-5 h-5" />
+                        <span className="text-[8.5px] font-extrabold text-slate-700 leading-[1.15] tracking-tight min-h-[19px] flex items-center justify-center">{style.label}</span>
+                        <span className="text-sm font-extrabold text-slate-900 leading-none">{cat.partners_count.toLocaleString('id-ID')}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="grid grid-cols-5 gap-1.5">
+                {quickActions.map((act) => {
+                  const Icon = act.icon;
+                  return (
+                    <button key={act.label} type="button" onClick={act.onClick} className="gratoz-press bg-white hover:bg-emerald-50/55 rounded-2xl border border-slate-200/85 shadow-2xs flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer transition py-2.5 px-1">
+                      <Icon className="w-5 h-5 text-[#0B7A4B]" />
+                      <span className="text-[8.5px] font-extrabold text-slate-800 leading-[1.15]">{act.label}</span>
+                    </button>
+                  );
+                })}
+              </section>
+            </div>
+            ) : (
+            <div key="adm-dashboard-desktop" className="gratoz-page-enter space-y-3.5">
+              {/* Row 1: 5 Horizontal Pastel KPI Tiles */}
+              <div className="grid grid-cols-5 gap-3">
+                <div className="rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] px-4 py-3.5 flex items-center gap-3 shadow-2xs">
+                  <KpiStoreSvg className="w-10 h-10 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[26px] font-black text-slate-900 leading-none tabular-nums">
+                      {activePartners.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[12px] font-semibold text-slate-700 mt-1 truncate">
+                      Mitra Aktif
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#EEF6FF] border border-[#D7E9FF] px-4 py-3.5 flex items-center gap-3 shadow-2xs">
+                  <KpiUsersSvg className="w-10 h-10 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[26px] font-black text-slate-900 leading-none tabular-nums">
+                      {totalMembers.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[12px] font-semibold text-slate-700 mt-1 truncate">
+                      Member
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#FFF9EB] border border-[#FCE9BA] px-4 py-3.5 flex items-center gap-3 shadow-2xs">
+                  <KpiVoucherPercentSvg className="w-10 h-10 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[26px] font-black text-slate-900 leading-none tabular-nums">
+                      {totalClaims.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[12px] font-semibold text-slate-700 mt-1 truncate">
+                      Voucher Terbit
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#FFF1F3] border border-[#FCD9DF] px-4 py-3.5 flex items-center gap-3 shadow-2xs">
+                  <AdminKpiVoucherCheckSvg className="w-10 h-10 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[26px] font-black text-slate-900 leading-none tabular-nums">
+                      {redeemedCount.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[12px] font-semibold text-slate-700 mt-1 truncate">
+                      Voucher Digunakan
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] px-4 py-3.5 flex items-center gap-3 shadow-2xs">
+                  <AdminKpiGrowthGreenSvg className="w-10 h-10 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[26px] font-black text-slate-900 leading-none tabular-nums">
+                      {memberGrowthPct >= 0 ? `+${memberGrowthPct}%` : `${memberGrowthPct}%`}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-700 mt-1 leading-tight truncate">
+                      Pertumbuhan Member
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Row 2: 4-Column Analytics Grid */}
+              <div className="grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.22fr)_minmax(0,0.88fr)_minmax(0,0.95fr)] gap-3 items-stretch">
+                <section className="bg-white rounded-2xl border border-slate-200/85 shadow-2xs p-3.5 space-y-2">
+                  <h2 className="text-[14.5px] font-black text-slate-900 flex items-center gap-1.5">
+                    <Clock className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Aktivitas Hari Ini</span>
                   </h2>
                   <div className="divide-y divide-slate-100">
                     {todayActivityRows.map((row) => {
@@ -983,60 +1256,29 @@ export function AdminPortalPage() {
                           key={row.label}
                           type="button"
                           onClick={row.onClick}
-                          className="w-full py-2 flex items-center gap-2.5 text-left hover:bg-emerald-50/45 rounded-xl px-1.5 cursor-pointer transition"
+                          className="w-full py-2 flex items-center gap-2 text-left hover:bg-emerald-50/45 rounded-xl px-1 cursor-pointer transition"
                         >
                           <Icon className="w-4 h-4 text-[#0B7A4B] shrink-0" />
-                          <span className="min-w-[30px] h-6 px-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-900 inline-flex items-center justify-center shrink-0">
+                          <span className="min-w-[28px] h-6 px-1.5 rounded-lg bg-emerald-50/60 border border-emerald-100 text-[12px] font-black text-slate-900 inline-flex items-center justify-center shrink-0 tabular-nums">
                             {row.count}
                           </span>
-                          <span className="flex-1 min-w-0 text-xs font-semibold text-slate-700 truncate">
+                          <span className="flex-1 min-w-0 text-[11.5px] font-semibold text-slate-700 truncate">
                             {row.label}
                           </span>
-                          <ChevronRight className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                          <ChevronRight className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
                         </button>
                       );
                     })}
                   </div>
                 </section>
 
-                {/* Status Operasional */}
-                <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2">
-                  <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-[#0B7A4B]" />
-                    Status Operasional
-                  </h2>
-                  <div className="divide-y divide-slate-100">
-                    {operationalRows.map((item) => {
-                      const Icon = statusIconMap[item.key] || CheckCircle2;
-                      return (
-                        <div
-                          key={item.key}
-                          className="py-2 flex items-center gap-2.5 px-1.5"
-                        >
-                          <Icon className="w-4 h-4 text-[#0B7A4B] shrink-0" />
-                          <span className="flex-1 min-w-0 text-xs font-semibold text-slate-700 truncate">
-                            {item.label}
-                          </span>
-                          <span className="px-3 py-0.5 rounded-full bg-[#E6F7ED] border border-[#C6EDD6] text-[#0B7A4B] text-[10.5px] font-extrabold shrink-0">
-                            {item.status}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              </div>
-
-              {/* Row 3: Tren Penggunaan Voucher (30 Hari) & Tugas & Persetujuan */}
-              <div className={`grid gap-3 ${isMobileView ? 'grid-cols-1' : 'grid-cols-2'}`}>
-                {/* Tren Penggunaan Voucher (30 Hari) */}
-                <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2.5">
+                <section className="bg-white rounded-2xl border border-slate-200/85 shadow-2xs p-3.5 space-y-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5 min-w-0">
-                      <TrendingUp className="w-4 h-4 text-[#0B7A4B] shrink-0" />
-                      <span className="truncate">Tren Penggunaan Voucher (30 Hari)</span>
+                    <h2 className="text-[14px] font-black text-slate-900 flex items-center gap-1.5 min-w-0">
+                      <TrendingUp className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                      <span className="truncate">Tren Voucher (30 Hari)</span>
                     </h2>
-                    <div className="inline-flex bg-slate-100 p-0.5 rounded-lg text-[9.5px] font-bold shrink-0">
+                    <div className="inline-flex bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold shrink-0">
                       <button
                         type="button"
                         onClick={() => setTrendMetric('used')}
@@ -1063,14 +1305,36 @@ export function AdminPortalPage() {
                   />
                 </section>
 
-                {/* Tugas & Persetujuan */}
-                <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2">
+                <section className="bg-white rounded-2xl border border-slate-200/85 shadow-2xs p-3.5 space-y-2">
+                  <h2 className="text-[14.5px] font-black text-slate-900 flex items-center gap-1.5">
+                    <Layers className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Status Operasional</span>
+                  </h2>
+                  <div className="divide-y divide-slate-100">
+                    {operationalRows.map((item) => {
+                      const Icon = statusIconMap[item.key] || CheckCircle2;
+                      return (
+                        <div key={item.key} className="py-2 flex items-center gap-2 px-0.5">
+                          <Icon className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                          <span className="flex-1 min-w-0 text-[11.5px] font-semibold text-slate-700 truncate">
+                            {item.label}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7ED] border border-[#C6EDD6] text-[#0B7A4B] text-[10px] font-extrabold shrink-0">
+                            {item.status}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <section className="bg-white rounded-2xl border border-slate-200/85 shadow-2xs p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                      <ClipboardCheck className="w-4 h-4 text-[#0B7A4B]" />
-                      Tugas &amp; Persetujuan
+                    <h2 className="text-[14.5px] font-black text-slate-900 flex items-center gap-1.5 min-w-0">
+                      <ClipboardCheck className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                      <span className="truncate">Tugas &amp; Persetujuan</span>
                     </h2>
-                    <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-rose-500 text-white text-[10.5px] font-extrabold inline-flex items-center justify-center shadow-2xs">
+                    <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-extrabold inline-flex items-center justify-center shadow-2xs shrink-0">
                       {totalPendingTasks}
                     </span>
                   </div>
@@ -1080,13 +1344,13 @@ export function AdminPortalPage() {
                         key={row.label}
                         type="button"
                         onClick={row.onClick}
-                        className="w-full py-2.5 flex items-center gap-2 text-left hover:bg-amber-50/45 rounded-xl px-1.5 cursor-pointer transition"
+                        className="w-full py-2 flex items-center gap-2 text-left hover:bg-amber-50/45 rounded-xl px-1 cursor-pointer transition"
                       >
-                        <span className="flex-1 min-w-0 text-xs font-semibold text-slate-700 truncate">
+                        <span className="flex-1 min-w-0 text-[11.5px] font-semibold text-slate-700 truncate">
                           {row.label}
                         </span>
                         <span
-                          className={`min-w-[24px] h-6 px-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center shrink-0 ${
+                          className={`min-w-[24px] h-5.5 px-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center shrink-0 tabular-nums ${
                             row.count > 0
                               ? 'bg-[#FEF3C7] text-amber-900 border border-[#FDE68A]'
                               : 'bg-slate-100 text-slate-500'
@@ -1094,102 +1358,137 @@ export function AdminPortalPage() {
                         >
                           {row.count}
                         </span>
-                        <ChevronRight className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                        <ChevronRight className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
                       </button>
                     ))}
                   </div>
                 </section>
               </div>
 
-              {/* Row 4: Ringkasan Kategori Mitra Aktif */}
-              <section className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                    <Layers className="w-4 h-4 text-[#0B7A4B]" />
-                    Ringkasan Kategori Mitra Aktif
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProgramSub('categories');
-                      setTab('program');
-                    }}
-                    className="text-[11px] font-bold text-[#0B7A4B] inline-flex items-center gap-0.5 hover:underline cursor-pointer shrink-0"
-                  >
-                    Lihat Semua <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+              {/* Row 3: Ringkasan Kategori (Left) + 5 Quick Actions Card (Right) */}
+              <div className="grid grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)] gap-3 items-stretch">
+                <section className="bg-white rounded-2xl border border-slate-200/85 shadow-2xs p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[14.5px] font-black text-slate-900 flex items-center gap-1.5">
+                      <Layers className="w-4.5 h-4.5 text-[#0B7A4B]" />
+                      Ringkasan Kategori Mitra Aktif
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProgramSub('categories');
+                        setTab('program');
+                      }}
+                      className="text-[12px] font-extrabold text-[#0B7A4B] inline-flex items-center gap-0.5 hover:underline cursor-pointer shrink-0"
+                    >
+                      Lihat Semua <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
 
-                <div
-                  className={
-                    isMobileView
-                      ? 'flex gap-2 overflow-x-auto no-scrollbar pb-0.5'
-                      : 'grid grid-cols-7 gap-2.5'
-                  }
-                >
-                  {categoryTiles.map((cat) => {
-                    const style = CATEGORY_TILE_STYLE[cat.slug] || {
-                      label: cat.name,
-                      bg: 'bg-slate-50',
-                      border: 'border-slate-200',
-                    };
+                  <div className="grid grid-cols-7 gap-2">
+                    {categoryTiles.map((cat) => {
+                      const style = CATEGORY_TILE_STYLE[cat.slug] || {
+                        label: cat.name,
+                        bg: 'bg-slate-50',
+                        border: 'border-slate-200',
+                      };
+                      return (
+                        <button
+                          key={cat.slug}
+                          type="button"
+                          onClick={() => {
+                            setProgramSub('categories');
+                            setTab('program');
+                          }}
+                          className={`gratoz-press rounded-2xl border ${style.bg} ${style.border} px-1.5 py-2.5 flex flex-col items-center justify-center text-center gap-1 cursor-pointer transition hover:brightness-[0.98]`}
+                        >
+                          <AdminCategoryTileIcon slug={cat.slug} className="w-6 h-6" />
+                          <span className="text-[9px] font-extrabold text-slate-700 leading-[1.12] tracking-tight min-h-[20px] flex items-center justify-center">
+                            {style.label}
+                          </span>
+                          <span className="text-[16px] font-black text-slate-900 leading-none tabular-nums">
+                            {cat.partners_count.toLocaleString('id-ID')}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <section className="bg-white rounded-2xl border border-slate-200/85 shadow-2xs p-3.5 grid grid-cols-5 gap-2 items-stretch">
+                  {quickActions.map((act) => {
+                    const Icon = act.icon;
                     return (
                       <button
-                        key={cat.slug}
+                        key={act.label}
                         type="button"
-                        onClick={() => {
-                          setProgramSub('categories');
-                          setTab('program');
-                        }}
-                        className={`gratoz-press rounded-2xl border ${style.bg} ${style.border} px-1.5 py-2.5 flex flex-col items-center justify-center text-center gap-1 cursor-pointer transition hover:brightness-[0.98] ${
-                          isMobileView ? 'min-w-[66px] shrink-0' : ''
-                        }`}
+                        onClick={act.onClick}
+                        className="gratoz-press rounded-2xl bg-[#F4FBF7] hover:bg-[#E6F5EE] border border-emerald-100/90 py-3 px-1.5 flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition"
                       >
-                        <AdminCategoryTileIcon slug={cat.slug} className="w-5 h-5" />
-                        <span className="text-[8.5px] font-extrabold text-slate-700 leading-[1.15] tracking-tight min-h-[19px] flex items-center justify-center">
-                          {style.label}
-                        </span>
-                        <span className="text-sm font-extrabold text-slate-900 leading-none">
-                          {cat.partners_count.toLocaleString('id-ID')}
+                        <Icon className="w-7 h-7 text-[#0B7A4B] stroke-[1.9]" />
+                        <span className="text-[11px] font-extrabold text-slate-800 leading-tight">
+                          {act.label}
                         </span>
                       </button>
                     );
                   })}
-                </div>
-              </section>
+                </section>
+              </div>
 
-              {/* Row 5: Bottom 5 Quick Actions */}
-              <section
-                className={
-                  isMobileView
-                    ? 'grid grid-cols-5 gap-1.5'
-                    : 'grid grid-cols-5 gap-3'
-                }
+              {/* Desktop Bottom Dark-Emerald Navigation Dock */}
+              <nav
+                aria-label="Navigasi Cepat Admin"
+                className="rounded-full bg-[#0B6B43] px-3 py-1.5 grid grid-cols-5 gap-2 shadow-md text-white"
               >
-                {quickActions.map((act) => {
-                  const Icon = act.icon;
-                  return (
-                    <button
-                      key={act.label}
-                      type="button"
-                      onClick={act.onClick}
-                      className={`gratoz-press bg-white hover:bg-emerald-50/55 rounded-2xl border border-slate-200/85 shadow-2xs flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer transition ${
-                        isMobileView ? 'py-2.5 px-1' : 'py-3.5 px-2'
-                      }`}
-                    >
-                      <Icon className={`${isMobileView ? 'w-5 h-5' : 'w-6 h-6'} text-[#0B7A4B]`} />
-                      <span
-                        className={`${
-                          isMobileView ? 'text-[8.5px]' : 'text-xs'
-                        } font-extrabold text-slate-800 leading-[1.15]`}
-                      >
-                        {act.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </section>
+                <button
+                  type="button"
+                  onClick={() => setTab('dashboard')}
+                  className="gratoz-press rounded-full bg-[#16A34A] py-2 px-4 flex flex-col items-center justify-center gap-0.5 text-[11.5px] font-extrabold cursor-pointer transition shadow-xs"
+                >
+                  <Home className="w-5 h-5" />
+                  <span>Beranda</span>
+                </button>
+                <Link
+                  to="/notifications"
+                  className="rounded-full hover:bg-white/10 py-2 px-4 flex flex-col items-center justify-center gap-0.5 text-[11.5px] font-bold transition relative"
+                >
+                  <span className="relative">
+                    <Bell className="w-5 h-5" />
+                    {unreadNotifications > 0 && (
+                      <span className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[#0B6B43] absolute -top-0.5 -right-1" />
+                    )}
+                  </span>
+                  <span>Notifikasi{unreadNotifications > 0 ? ` (${unreadNotifications})` : ''}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setTab('verifikasi')}
+                  className="rounded-full hover:bg-white/10 py-2 px-4 flex flex-col items-center justify-center gap-0.5 text-[11.5px] font-bold cursor-pointer transition"
+                >
+                  <PlusCircle className="w-5 h-5" />
+                  <span>Tugas Saya</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProgramSub('categories');
+                    setTab('program');
+                  }}
+                  className="rounded-full hover:bg-white/10 py-2 px-4 flex flex-col items-center justify-center gap-0.5 text-[11.5px] font-bold cursor-pointer transition"
+                >
+                  <Bookmark className="w-5 h-5" />
+                  <span>Panduan</span>
+                </button>
+                <Link
+                  to="/account"
+                  className="rounded-full hover:bg-white/10 py-2 px-4 flex flex-col items-center justify-center gap-0.5 text-[11.5px] font-bold transition"
+                >
+                  <User className="w-5 h-5" />
+                  <span>Profil</span>
+                </Link>
+              </nav>
             </div>
+            )
           )}
 
           {/* =================== VERIFIKASI TAB =================== */}
@@ -1717,6 +2016,7 @@ export function AdminPortalPage() {
           )}
         </div>
       </div>
+      </AdminHeroSlotContext.Provider>
 
       {/* Left Slide-in Navigation Drawer (opened from top-left 2-line sidebar button) */}
       {typeof document !== 'undefined' &&

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
+use App\Models\Favorite;
 use App\Models\OtpCode;
 use App\Models\Partner;
 use App\Models\PartnerBranch;
@@ -346,6 +347,82 @@ class AuthController extends Controller
         ]);
     }
 
+    public function deleteAccount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (in_array($user->role, ['admin', 'management', 'marketing'], true)) {
+            throw ValidationException::withMessages([
+                'account' => ['Akun operasional internal tidak dapat dihapus mandiri. Hubungi Super Admin GRATOZ.'],
+            ]);
+        }
+
+        if ($user->role === 'partner_owner' && Partner::where('owner_id', $user->id)->where('status', 'active')->exists()) {
+            throw ValidationException::withMessages([
+                'account' => ['Akun pemilik mitra masih memiliki gerai aktif. Hubungi tim GRATOZ untuk menonaktifkan mitra sebelum menghapus akun.'],
+            ]);
+        }
+
+        $validated = $request->validate([
+            'confirmation' => ['required', 'string'],
+            'password' => ['nullable', 'string'],
+        ]);
+
+        if (strtoupper(trim($validated['confirmation'])) !== 'HAPUS') {
+            throw ValidationException::withMessages([
+                'confirmation' => ['Ketik HAPUS untuk mengonfirmasi penghapusan akun secara permanen.'],
+            ]);
+        }
+
+        if (! empty($user->password)) {
+            if (empty($validated['password']) || ! Hash::check($validated['password'], $user->password)) {
+                throw ValidationException::withMessages([
+                    'password' => ['Kata sandi tidak sesuai. Penghapusan akun dibatalkan.'],
+                ]);
+            }
+        }
+
+        $oldAvatarUrl = $user->avatar_url;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
+            $user->tokens()->delete();
+            Favorite::where('user_id', $user->id)->delete();
+            AppNotification::where('user_id', $user->id)->delete();
+            PartnerStaff::where('user_id', $user->id)->update(['is_active' => false]);
+
+            $oldStatus = $user->account_status ?? 'active';
+            $user->forceFill([
+                'name' => 'Akun Dihapus',
+                'email' => null,
+                'phone' => null,
+                'password' => null,
+                'city' => 'Dihapus',
+                'avatar_url' => null,
+                'risk_note' => null,
+                'is_verified' => false,
+                'account_status' => 'suspended',
+                'privacy_consent_at' => null,
+                'remember_token' => null,
+            ])->save();
+
+            AuditLogger::log(
+                $user->id,
+                'user',
+                $user->id,
+                'account_deleted',
+                $oldStatus,
+                'suspended',
+                'Pengguna menghapus akun dan data pribadi secara mandiri'
+            );
+        });
+
+        SafeUpload::deleteIfLocal($oldAvatarUrl, 'avatars');
+
+        return response()->json([
+            'message' => 'Akun dan data pribadi Anda telah dihapus secara permanen.',
+        ]);
+    }
+
     private function formatUser(User $user): array
     {
         if ($user->role === 'member' && ! $user->member_number) {
@@ -370,6 +447,7 @@ class AuthController extends Controller
             'city' => $user->city,
             'avatar_url' => $user->avatar_url,
             'is_verified' => $user->is_verified,
+            'has_password' => ! empty($user->password),
             'account_status' => $user->account_status ?? 'active',
             'privacy_consent_at' => $user->privacy_consent_at,
             'owned_partners' => $user->ownedPartners,

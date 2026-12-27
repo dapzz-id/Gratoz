@@ -224,12 +224,490 @@ export function ManagementEconomyView({
   const simGmv = simBenefit + simUpsell;
 
   return (
+    <>
+      {!isMobileView ? (
+        <div className="space-y-4">
+          {/* Desktop Emerald Wave Hero Banner */}
+          <section
+            className="relative overflow-hidden rounded-[22px] text-white px-7 py-4.5 min-h-[112px] flex items-center justify-between gap-6 shadow-[0_12px_28px_-14px_rgba(4,75,47,0.52)]"
+            style={{
+              background:
+                'linear-gradient(112deg, #035A38 0%, #087A45 46%, #149A48 78%, #22B84F 100%)',
+            }}
+          >
+            <svg
+              viewBox="0 0 1200 140"
+              fill="none"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              aria-hidden="true"
+            >
+              <path d="M0 0H295C210 52 115 92 0 132V0Z" fill="#023F27" fillOpacity="0.28" />
+              <path d="M680 140C855 88 1020 58 1200 10V140H680Z" fill="#4ADE80" fillOpacity="0.34" />
+            </svg>
+
+            <div className="relative z-10 flex items-center gap-5 min-w-0 flex-1">
+              <EconomyCoinsArrowSvg className="w-16 h-16 shrink-0" />
+              <span className="h-[60px] w-px bg-white/35 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-[30px] font-black leading-[1.08] tracking-tight">
+                  Analisis Ekonomi Platform dan Kinerja Keuangan
+                </h2>
+                <p className="text-[14.5px] text-emerald-50/95 font-medium">
+                  Memantau nilai manfaat gratis, transaksi sukarela, efisiensi, dan keberlanjutan ekonomi GRATOZ secara menyeluruh.
+                </p>
+              </div>
+            </div>
+
+            <GrowthSproutBarsSvg className="relative z-10 w-[112px] h-[84px] shrink-0 drop-shadow-[0_8px_16px_rgba(2,44,27,0.26)]" />
+          </section>
+
+          {/* 6 Period Filter Pills */}
+          <div className="grid grid-cols-6 gap-2.5">
+            {(
+              [
+                { key: 'all', label: 'Semua' },
+                { key: 'month', label: 'Bulan Ini' },
+                { key: '3m', label: '3 Bulan' },
+                { key: '6m', label: '6 Bulan' },
+                { key: '12m', label: '12 Bulan' },
+                { key: 'custom', label: 'Periode Custom' },
+              ] as const
+            ).map((pill) => {
+              const active = range === pill.key;
+              return (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setRange(pill.key)}
+                  className={`gratoz-press py-2.5 px-3 rounded-full text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition shadow-2xs ${
+                    active
+                      ? 'bg-[#0B6B43] text-white shadow-sm'
+                      : 'bg-white border border-slate-200/90 text-slate-800 hover:bg-emerald-50/70'
+                  }`}
+                >
+                  {(pill.key === 'month' || pill.key === 'custom') && (
+                    <Calendar className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0A6A42]'}`} />
+                  )}
+                  <span>{pill.label}</span>
+                  {pill.key === 'custom' && <ChevronDown className="w-4 h-4 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+
+          {range === 'custom' && (
+            <div className="grid grid-cols-2 gap-3 bg-white rounded-2xl border border-slate-200 p-3 text-xs shadow-2xs">
+              <label className="space-y-1 font-bold text-slate-600">
+                <span>Dari Tanggal</span>
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800"
+                />
+              </label>
+              <label className="space-y-1 font-bold text-slate-600">
+                <span>Sampai Tanggal</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800"
+                />
+              </label>
+            </div>
+          )}
+
+          {/* Row 1: 5 Horizontal Pastel KPI Cards */}
+          <div className="grid grid-cols-5 gap-3">
+            {[
+              {
+                label: 'Nilai Manfaat',
+                val: formatCompactRp(kpi?.benefit_value ?? 0),
+                sub: `${kpi?.used_count ?? 0} Tebus`,
+                bg: 'bg-[#EEFBF3]',
+                border: 'border-[#D4F3E0]',
+                Icon: Coins,
+                iconCls: 'text-[#0B9E4E]',
+                subCls: 'text-[#0B7A4B]',
+              },
+              {
+                label: 'Upsell Sukarela',
+                val: formatCompactRp(kpi?.upsell_value ?? 0),
+                sub: 'Sukarela',
+                bg: 'bg-[#EEF6FF]',
+                border: 'border-[#D7E9FF]',
+                Icon: Wallet,
+                iconCls: 'text-teal-600',
+                subCls: 'text-teal-700',
+              },
+              {
+                label: 'Rata2 / Tebus',
+                val: formatCompactRp(kpi?.avg_per_redemption ?? 0),
+                sub: 'Nilai Rata2',
+                bg: 'bg-[#FFF9EB]',
+                border: 'border-[#FCE9BA]',
+                Icon: TrendingUp,
+                iconCls: 'text-amber-500',
+                subCls: 'text-amber-700',
+              },
+              {
+                label: 'Porsi Upsell',
+                val: `${kpi?.upsell_share_pct ?? 0}%`,
+                sub: 'dr GMV',
+                bg: 'bg-[#F5F3FF]',
+                border: 'border-[#DDD6FE]',
+                Icon: Percent,
+                iconCls: 'text-violet-600',
+                subCls: 'text-violet-700',
+              },
+              {
+                label: 'GMV Ekonomi',
+                val: formatCompactRp(kpi?.gmv_total ?? 0),
+                sub: `${kpi?.redemption_rate ?? 0}% Tebus`,
+                bg: 'bg-[#FFF1F3]',
+                border: 'border-[#FCD9DF]',
+                Icon: RefreshCw,
+                iconCls: 'text-rose-500',
+                subCls: 'text-[#0B7A4B]',
+              },
+            ].map((card) => {
+              const Icon = card.Icon;
+              return (
+                <div
+                  key={card.label}
+                  className={`rounded-[20px] border ${card.bg} ${card.border} px-4 py-3.5 flex items-center gap-3.5 shadow-2xs`}
+                >
+                  <Icon className={`w-10 h-10 shrink-0 stroke-[1.9] ${card.iconCls}`} />
+                  <div className="min-w-0 flex-1 text-center">
+                    <p className="text-[22px] font-black text-slate-950 leading-none truncate tabular-nums">
+                      {card.val}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-700 mt-1 leading-tight truncate">
+                      {card.label}
+                    </p>
+                    <span className={`inline-block mt-1 text-[11px] font-extrabold ${card.subCls}`}>
+                      {card.sub}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {loading && !econ ? (
+            <div className="h-64 rounded-[22px] bg-slate-100 animate-pulse" />
+          ) : (
+            <>
+              {/* Row 2: 4-Column Analytics Row */}
+              <div className="grid grid-cols-12 gap-3.5 items-stretch">
+                {/* Card 1: Tren Manfaat & Upsell */}
+                <section className="col-span-3 bg-white rounded-[22px] border border-slate-200/85 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.16)] p-4 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <h3 className="text-[15px] font-black text-slate-900 flex items-center gap-1.5 truncate">
+                      <BarChart3 className="w-4.5 h-4.5 text-[#0A6A42] shrink-0" />
+                      <span className="truncate">Tren Manfaat &amp; Upsell</span>
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] font-extrabold">
+                    <span className="px-2 py-0.5 rounded-md bg-[#16A34A] text-white">
+                      {formatCompactRp(kpi?.benefit_value ?? 0)}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-violet-600 text-white">
+                      {formatCompactRp(kpi?.upsell_value ?? 0)}
+                    </span>
+                  </div>
+                  <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-[126px]" aria-label="Tren nilai manfaat dan upsell">
+                    <defs>
+                      <linearGradient id="ecoBenFillD" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#16A34A" stopOpacity="0.28" />
+                        <stop offset="100%" stopColor="#16A34A" stopOpacity="0.02" />
+                      </linearGradient>
+                      <linearGradient id="ecoUpsFillD" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#9333EA" stopOpacity="0.24" />
+                        <stop offset="100%" stopColor="#9333EA" stopOpacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    {[0.25, 0.5, 0.75, 1].map((g) => (
+                      <line key={g} x1={padX} x2={w - padX} y1={padTop + (1 - g) * usableH} y2={padTop + (1 - g) * usableH} stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3,3" />
+                    ))}
+                    <path d={bArea} fill="url(#ecoBenFillD)" />
+                    <path d={bLine} fill="none" stroke="#16A34A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d={uArea} fill="url(#ecoUpsFillD)" />
+                    <path d={uLine} fill="none" stroke="#9333EA" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                    {benefitPts.map((p, i) => (
+                      <circle key={`dbp-${i}`} cx={p.x} cy={p.y} r="3" fill="#FFFFFF" stroke="#16A34A" strokeWidth="2" />
+                    ))}
+                    {upsellPts.map((p, i) => (
+                      <circle key={`dup-${i}`} cx={p.x} cy={p.y} r="2.6" fill="#FFFFFF" stroke="#9333EA" strokeWidth="1.9" />
+                    ))}
+                  </svg>
+                  <div className="flex items-center justify-center gap-4 text-[10.5px] font-bold text-slate-600">
+                    <span className="inline-flex items-center gap-1.5"><span className="w-3 h-1 rounded-full bg-[#16A34A]" />Nilai Manfaat</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-3 h-1 rounded-full bg-violet-600" />Upsell</span>
+                  </div>
+                </section>
+
+                {/* Card 2: Komposisi Nilai Ekonomi */}
+                <section className="col-span-3 bg-white rounded-[22px] border border-slate-200/85 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.16)] p-4 flex flex-col justify-between gap-2">
+                  <h3 className="text-[15px] font-black text-slate-900 flex items-center gap-1.5 truncate">
+                    <PieChart className="w-4.5 h-4.5 text-[#0A6A42] shrink-0" />
+                    <span className="truncate">Komposisi Nilai Ekonomi</span>
+                  </h3>
+                  <div className="flex items-center gap-3 my-auto">
+                    <div className="relative w-[124px] h-[124px] shrink-0">
+                      <svg viewBox="0 0 72 72" className="w-full h-full -rotate-90">
+                        <circle cx="36" cy="36" r={dR} fill="none" stroke="#F1F5F9" strokeWidth="11" />
+                        {(() => {
+                          let localOff = 0;
+                          return compSlices.map((s) => {
+                            if (s.value <= 0) return null;
+                            const dash = (s.value / Math.max(1, kpi?.gmv_total ?? 1)) * dCirc;
+                            const off = localOff;
+                            localOff += dash;
+                            return (
+                              <circle key={s.key} cx="36" cy="36" r={dR} fill="none" stroke={s.color} strokeWidth="11" strokeDasharray={`${dash} ${dCirc}`} strokeDashoffset={-off} />
+                            );
+                          });
+                        })()}
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+                        <span className="text-[13px] font-black text-slate-950 leading-none truncate max-w-full">
+                          {formatCompactRp(kpi?.gmv_total ?? 0).replace('Rp ', '')}
+                        </span>
+                        <span className="text-[8.5px] font-semibold text-slate-500 mt-0.5">GMV</span>
+                      </div>
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-2 text-[11px]">
+                      {compSlices.map((s) => (
+                        <div key={s.key} className="flex items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-slate-700 truncate font-semibold">
+                            <span className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ backgroundColor: s.color }} />
+                            <span className="truncate">{s.label}</span>
+                          </span>
+                          <span className="font-black text-slate-900 shrink-0 tabular-nums">{s.pct}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+
+                {/* Card 3: Kinerja Ekonomi Platform */}
+                <section className="col-span-3 bg-white rounded-[22px] border border-slate-200/85 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.16)] p-4 flex flex-col justify-between gap-2">
+                  <h3 className="text-[15px] font-black text-slate-900 flex items-center gap-1.5 truncate">
+                    <Target className="w-4.5 h-4.5 text-[#0A6A42] shrink-0" />
+                    <span className="truncate">Kinerja Ekonomi Platform</span>
+                  </h3>
+                  <div className="space-y-2.5 text-[12px] my-auto">
+                    {[
+                      { icon: TrendingUp, label: 'GMV Ekonomi', value: formatCompactRp(kpi?.gmv_total ?? 0) },
+                      { icon: Users, label: 'Rata2 / Member', value: formatCompactRp(kpi?.avg_per_member ?? 0) },
+                      { icon: Store, label: 'Rata2 / Mitra', value: formatCompactRp(kpi?.avg_per_partner ?? 0) },
+                      { icon: Coins, label: 'Rata2 / Tebus', value: formatCompactRp(kpi?.avg_per_redemption ?? 0) },
+                      { icon: Wallet, label: 'Upsell Sukarela', value: formatCompactRp(kpi?.upsell_value ?? 0) },
+                    ].map((row) => {
+                      const RIcon = row.icon;
+                      return (
+                        <div key={row.label} className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 text-slate-700 font-semibold truncate">
+                            <RIcon className="w-4 h-4 text-[#0A6A42] shrink-0" />
+                            <span className="truncate">{row.label}</span>
+                          </span>
+                          <span className="font-black text-slate-950 shrink-0 tabular-nums">{row.value}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* Card 4: Rasio & Kesehatan Bisnis */}
+                <section className="col-span-3 bg-white rounded-[22px] border border-slate-200/85 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.16)] p-4 flex flex-col justify-between gap-2">
+                  <h3 className="text-[15px] font-black text-slate-900 flex items-center gap-1.5 truncate">
+                    <HeartPulse className="w-4.5 h-4.5 text-[#0A6A42] shrink-0" />
+                    <span className="truncate">Rasio &amp; Kesehatan Bisnis</span>
+                  </h3>
+                  <div className="space-y-2.5 text-[11.5px] my-auto">
+                    {[
+                      { label: 'Redemption Rate', pct: kpi?.redemption_rate ?? 0 },
+                      { label: 'Porsi Upsell', pct: kpi?.upsell_share_pct ?? 0 },
+                      { label: 'Kepatuhan Klaim', pct: kpi?.compliance_rate ?? 0 },
+                      { label: 'Retensi Member', pct: kpi?.member_retention_pct ?? 0 },
+                      { label: 'Mitra Aktif', pct: kpi?.active_partner_pct ?? 0 },
+                    ].map((bar) => (
+                      <div key={bar.label} className="flex items-center gap-2">
+                        <span className="w-[106px] shrink-0 text-slate-700 font-semibold truncate">{bar.label}</span>
+                        <span className="w-10 text-right font-black text-slate-950 shrink-0 tabular-nums">{bar.pct}%</span>
+                        <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#0B7A4B] via-[#16A34A] to-[#84CC16]"
+                            style={{ width: `${Math.min(100, Math.max(0, bar.pct))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </div>
+
+              {/* Row 3: Table (7 cols) | Insight Utama (2 cols) | Rekomendasi Strategis (3 cols) */}
+              <div className="grid grid-cols-12 gap-3.5 items-stretch">
+                <section className="col-span-7 bg-white rounded-[22px] border border-slate-200/85 shadow-[0_8px_24px_-16px_rgba(4,75,47,0.16)] overflow-hidden flex flex-col">
+                  <div className="px-4 py-2.5 border-b border-emerald-100/80 bg-gradient-to-r from-[#EEFBF3] via-[#F6FCF8] to-white flex items-center gap-2">
+                    <Layers className="w-5 h-5 text-[#0A6A42]" />
+                    <h3 className="text-[16px] font-black text-slate-900">
+                      Kinerja Ekonomi per Kategori
+                    </h3>
+                  </div>
+                  <div className="overflow-x-auto flex-1">
+                    <table className="w-full text-left text-[12px]">
+                      <thead className="bg-slate-50/75 border-b border-slate-100 text-slate-600 font-bold">
+                        <tr>
+                          <th className="py-2.5 pl-4 pr-2">Kategori</th>
+                          <th className="py-2.5 px-2 text-center">Status</th>
+                          <th className="py-2.5 px-2 text-right">Manfaat</th>
+                          <th className="py-2.5 px-2 text-right">% Kontribusi</th>
+                          <th className="py-2.5 px-2 text-right">Upsell</th>
+                          <th className="py-2.5 px-2 text-right">Total Ekonomi</th>
+                          <th className="py-2.5 pl-2 pr-4 text-right">Tebus</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {(econ?.categories || []).map((c) => {
+                          const meta = getCatMeta(c.slug);
+                          const Icon = meta.Icon;
+                          const isActive = c.status === 'active';
+                          return (
+                            <tr key={c.id} className="hover:bg-emerald-50/35">
+                              <td className="py-2.5 pl-4 pr-2">
+                                <span className="inline-flex items-center gap-2 font-extrabold text-slate-900 whitespace-nowrap">
+                                  <Icon className={`w-4 h-4 ${meta.color} shrink-0`} />
+                                  {c.name}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-2 text-center">
+                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                  isActive ? 'bg-[#DCFCE7] text-[#044B2F]' : 'bg-[#FFF9EB] text-amber-800 border border-[#FCE9BA]'
+                                }`}>
+                                  {isActive ? 'Aktif' : 'Persiapan'}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-2 text-right font-semibold text-slate-800 whitespace-nowrap tabular-nums">{formatCompactRp(c.benefit_value)}</td>
+                              <td className="py-2.5 px-2 text-right text-slate-600 tabular-nums">{c.share_pct}%</td>
+                              <td className="py-2.5 px-2 text-right font-semibold text-violet-700 whitespace-nowrap tabular-nums">{formatCompactRp(c.upsell_value)}</td>
+                              <td className="py-2.5 px-2 text-right font-black text-slate-950 whitespace-nowrap tabular-nums">{formatCompactRp(c.total_value)}</td>
+                              <td className="py-2.5 pl-2 pr-4 text-right font-black text-[#0B7A4B] tabular-nums">{c.redemption_rate}%</td>
+                            </tr>
+                          );
+                        })}
+                        <tr className="bg-[#EEFBF3] font-black text-slate-950">
+                          <td className="py-2.5 pl-4 pr-2" colSpan={2}>Total</td>
+                          <td className="py-2.5 px-2 text-right whitespace-nowrap tabular-nums">{formatCompactRp(kpi?.benefit_value ?? 0)}</td>
+                          <td className="py-2.5 px-2 text-right tabular-nums">100%</td>
+                          <td className="py-2.5 px-2 text-right text-violet-700 whitespace-nowrap tabular-nums">{formatCompactRp(kpi?.upsell_value ?? 0)}</td>
+                          <td className="py-2.5 px-2 text-right whitespace-nowrap tabular-nums">{formatCompactRp(kpi?.gmv_total ?? 0)}</td>
+                          <td className="py-2.5 pl-2 pr-4 text-right text-[#0B7A4B] tabular-nums">{kpi?.redemption_rate ?? 0}%</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section className="col-span-2 rounded-[22px] bg-[#F4FCF7] border border-[#D4F3E0] p-4 space-y-3">
+                  <h3 className="text-[15.5px] font-black text-slate-900 flex items-center gap-1.5">
+                    <Lightbulb className="w-5 h-5 text-[#0A6A42] shrink-0" />
+                    <span>Insight Utama</span>
+                  </h3>
+                  <ul className="space-y-3 text-[11.5px] text-slate-800 leading-snug">
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                      <span>Total GMV ekonomi mencapai <strong>{formatCompactRp(kpi?.gmv_total ?? 0)}</strong>.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                      <span>Kategori <strong>{topCat?.name || 'FOOD'}</strong> menyumbang {topCat?.share_pct ?? 0}% nilai ekonomi.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                      <span>Rasio upsell sukarela berada di <strong>{kpi?.upsell_share_pct ?? 0}%</strong> dari total nilai.</span>
+                    </li>
+                  </ul>
+                </section>
+
+                <section className="col-span-3 rounded-[22px] bg-[#FFFBEB] border border-[#FDE68A] p-4 space-y-3">
+                  <h3 className="text-[15.5px] font-black text-slate-900 flex items-center gap-1.5">
+                    <Target className="w-5 h-5 text-amber-500 shrink-0" />
+                    <span>Rekomendasi Strategis</span>
+                  </h3>
+                  <ol className="space-y-3 text-[11.5px] text-slate-800 leading-snug">
+                    <li className="flex items-start gap-2">
+                      <span className="w-5 h-5 rounded-full bg-[#16A34A] text-white text-[10.5px] font-black flex items-center justify-center shrink-0 mt-0.5">1</span>
+                      <span>Pertahankan prinsip nol wajib belanja agar tingkat kepercayaan member tinggi.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-5 h-5 rounded-full bg-[#16A34A] text-white text-[10.5px] font-black flex items-center justify-center shrink-0 mt-0.5">2</span>
+                      <span>Siapkan katalog &amp; kemitraan kategori berikutnya menjelang aktivasi.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-5 h-5 rounded-full bg-[#16A34A] text-white text-[10.5px] font-black flex items-center justify-center shrink-0 mt-0.5">3</span>
+                      <span>Jaga tingkat kepatuhan klaim ≥ 90% untuk efisiensi kuota mitra.</span>
+                    </li>
+                  </ol>
+                </section>
+              </div>
+            </>
+          )}
+
+          {/* Bottom 5 Full-Width Pill Buttons */}
+          <div className="grid grid-cols-5 gap-4 pt-0.5">
+            <button
+              type="button"
+              onClick={onBack}
+              className="gratoz-press py-3 px-4 rounded-full bg-white border-[1.8px] border-[#0A6A42]/75 hover:bg-emerald-50 text-[#044B2F] text-[14px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-2xs"
+            >
+              <BarChart3 className="w-4.5 h-4.5 text-[#0A6A42] shrink-0" />
+              <span>Detail Nilai</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRange('all')}
+              className="gratoz-press py-3 px-4 rounded-full bg-white border-[1.8px] border-[#0A6A42]/75 hover:bg-emerald-50 text-[#044B2F] text-[14px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-2xs"
+            >
+              <Wallet className="w-4.5 h-4.5 text-[#0A6A42] shrink-0" />
+              <span>Semua Periode</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSimOpen(true)}
+              className="gratoz-press py-3 px-4 rounded-full bg-white border-[1.8px] border-[#0A6A42]/75 hover:bg-emerald-50 text-[#044B2F] text-[14px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-2xs"
+            >
+              <Calculator className="w-4.5 h-4.5 text-[#0A6A42] shrink-0" />
+              <span>Simulasi Proyeksi</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="gratoz-press py-3 px-4 rounded-full bg-white border-[1.8px] border-[#0A6A42]/75 hover:bg-emerald-50 text-[#044B2F] text-[14px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-2xs"
+            >
+              <Download className="w-4.5 h-4.5 text-[#0A6A42] shrink-0" />
+              <span>Unduh Laporan</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenDecisions}
+              className="gratoz-press py-3 px-4 rounded-full text-white text-[14px] font-black inline-flex items-center justify-center gap-2 shadow-[0_12px_24px_-8px_rgba(11,122,75,0.62)] cursor-pointer transition"
+              style={{
+                background: 'linear-gradient(180deg, #16A34A 0%, #0B7A4B 60%, #045A38 100%)',
+              }}
+            >
+              <TrendingUp className="w-4.5 h-4.5 shrink-0" />
+              <span>Rencana Keuangan</span>
+            </button>
+          </div>
+        </div>
+      ) : (
     <div
-      className={
-        isMobileView
-          ? 'bg-white min-h-full'
-          : 'rounded-3xl overflow-hidden shadow-md border border-emerald-900/10 bg-white'
-      }
+      className="bg-white min-h-full"
     >
       {/* Seamless Diagonal Emerald Hero */}
       <section
@@ -724,6 +1202,8 @@ export function ManagementEconomyView({
           </button>
         </div>
       </div>
+    </div>
+      )}
 
       {/* Interactive Projection Simulator Modal */}
       {simOpen &&
@@ -774,6 +1254,6 @@ export function ManagementEconomyView({
           </div>,
           (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
         )}
-    </div>
+    </>
   );
 }

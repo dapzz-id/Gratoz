@@ -514,7 +514,417 @@ export function MgmtStrategicReportView({
   const ringCirc = 2 * Math.PI * ringR;
 
   return (
-    <div className={isMobileView ? 'space-y-2' : 'space-y-3'}>
+    <div className={isMobileView ? 'space-y-2' : 'space-y-3.5'}>
+      {!isMobileView ? (
+        <>
+          {/* Desktop Row 1: 4 Equal Pill Buttons */}
+          <div className="grid grid-cols-4 gap-3">
+            {(
+              [
+                { id: 'ringkasan', label: 'Ringkasan', Icon: BarChart3 },
+                { id: 'tren', label: 'Tren & Proyeksi', Icon: null },
+                { id: 'swot', label: 'Analisis SWOT', Icon: null },
+                { id: 'rekomendasi', label: 'Rekomendasi', Icon: ChevronDown },
+              ] as const
+            ).map((pill) => {
+              const active = activePill === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => handlePillClick(pill.id)}
+                  className={`gratoz-press rounded-full py-2.5 px-4 text-[13.5px] font-extrabold whitespace-nowrap inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-2xs ${
+                    active
+                      ? 'bg-gradient-to-b from-[#16A34A] to-[#0B6B43] text-white shadow-xs'
+                      : 'bg-white border border-slate-200/90 text-slate-800 hover:bg-emerald-50/70'
+                  }`}
+                >
+                  {pill.id === 'ringkasan' && <BarChart3 className="w-4.5 h-4.5 shrink-0" />}
+                  <span>{pill.label}</span>
+                  {pill.id === 'rekomendasi' && <ChevronDown className="w-4 h-4 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Desktop Row 2: 5 Horizontal Pastel KPI Cards */}
+          <div className="grid grid-cols-5 gap-3">
+            {kpiCards.map((c) => {
+              const Icon = c.Icon;
+              return (
+                <div
+                  key={c.key}
+                  className={`rounded-[18px] border ${c.bg} ${c.border} px-4 py-3.5 flex items-center gap-3.5 shadow-2xs min-w-0`}
+                >
+                  <Icon className={`w-10 h-10 ${c.iconCls} shrink-0 stroke-[1.9]`} />
+                  <div className="min-w-0">
+                    <p className="text-[22px] xl:text-[24px] font-black text-slate-950 leading-none truncate tabular-nums">
+                      {c.value}
+                    </p>
+                    <p className="text-[11.5px] font-semibold text-slate-800 mt-1 truncate">
+                      {c.label}
+                    </p>
+                    <span className={`text-[10.5px] font-extrabold ${c.delta.cls}`}>
+                      {c.delta.text}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Row 3+4: 3-Column Bento Grid */}
+          <div className="grid grid-cols-[minmax(0,1.06fr)_minmax(0,0.98fr)_minmax(0,1.14fr)] gap-3.5 items-stretch">
+            {/* Left Column: Tren Kinerja Utama + Laporan Strategis */}
+            <div className="flex flex-col gap-3.5 min-w-0">
+              <section
+                ref={trendRef}
+                className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs p-4 space-y-2 scroll-mt-20 min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[15.5px] font-black text-slate-950 flex items-center gap-2 truncate">
+                    <BarChart3 className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Tren Kinerja Utama</span>
+                  </h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A]" />
+                    Member
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" />
+                    Mitra
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
+                    {revUsesBenefit ? 'Manfaat' : 'Pendapatan'}
+                  </span>
+                </div>
+                <svg viewBox={`0 0 ${tW} ${tH}`} className="w-full h-auto overflow-visible">
+                  {[0, 0.5, 1].map((frac) => {
+                    const y = tPadT + tPlotH - frac * tPlotH;
+                    return (
+                      <g key={frac}>
+                        <line x1={tPadL} x2={tW - tPadR} y1={y} y2={y} stroke="#E2E8F0" strokeWidth="0.8" strokeDasharray={frac === 0 ? '' : '2,2'} />
+                        <text x={tPadL - 4} y={y + 2.5} textAnchor="end" fill="#64748B" fontSize="6.2" fontWeight="600">
+                          {frac === 0 ? '0' : frac === 0.5 ? '50%' : '100%'}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {monthlySeries.length > 0 && (
+                    <>
+                      <path d={toPath(memPts)} fill="none" stroke="#16A34A" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d={toPath(patPts)} fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d={toPath(revPts)} fill="none" stroke="#F59E0B" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+                      {memPts.map((p, i) => (
+                        <circle key={`m${i}`} cx={p.x} cy={p.y} r="2.7" fill="#FFFFFF" stroke="#16A34A" strokeWidth="1.7" />
+                      ))}
+                      {patPts.map((p, i) => (
+                        <circle key={`p${i}`} cx={p.x} cy={p.y} r="2.5" fill="#FFFFFF" stroke="#2563EB" strokeWidth="1.7" />
+                      ))}
+                      {revPts.map((p, i) => (
+                        <circle key={`r${i}`} cx={p.x} cy={p.y} r="2.4" fill="#FFFFFF" stroke="#F59E0B" strokeWidth="1.6" />
+                      ))}
+                      {lastM && (
+                        <>
+                          <g transform={`translate(${memPts[memPts.length - 1].x - 16}, ${Math.max(0, memPts[memPts.length - 1].y - 13)})`}>
+                            <rect width="40" height="10.5" rx="3" fill="#16A34A" />
+                            <text x="20" y="7.4" textAnchor="middle" fill="#FFFFFF" fontSize="5.8" fontWeight="800">
+                              {fmtCompactNum(lastM.members)}
+                            </text>
+                          </g>
+                          <g transform={`translate(${patPts[patPts.length - 1].x + 3}, ${patPts[patPts.length - 1].y - 5})`}>
+                            <rect width="26" height="10.5" rx="3" fill="#2563EB" />
+                            <text x="13" y="7.4" textAnchor="middle" fill="#FFFFFF" fontSize="5.8" fontWeight="800">
+                              {fmtCompactNum(lastM.partners)}
+                            </text>
+                          </g>
+                          <g transform={`translate(${revPts[revPts.length - 1].x + 3}, ${revPts[revPts.length - 1].y - 5})`}>
+                            <rect width="28" height="10.5" rx="3" fill="#F59E0B" />
+                            <text x="14" y="7.4" textAnchor="middle" fill="#FFFFFF" fontSize="5.2" fontWeight="800">
+                              {fmtCompactRp(revUsesBenefit ? lastM.benefit_value : lastM.revenue).replace('Rp ', '')}
+                            </text>
+                          </g>
+                        </>
+                      )}
+                      {monthlySeries.map((m, i) => (
+                        <text
+                          key={m.month_year}
+                          x={monthlySeries.length === 1 ? tPadL + tPlotW / 2 : tPadL + i * tStepX}
+                          y={tH - 3}
+                          textAnchor="middle"
+                          fill="#475569"
+                          fontSize="6.4"
+                          fontWeight="600"
+                        >
+                          {m.label}
+                        </text>
+                      ))}
+                    </>
+                  )}
+                </svg>
+              </section>
+
+              <section className="flex-1 bg-white rounded-[20px] border border-slate-200/85 shadow-2xs p-4 space-y-2 min-w-0">
+                <h2 className="text-[15.5px] font-black text-slate-950 flex items-center gap-2">
+                  <FileText className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                  Laporan Strategis
+                </h2>
+                <div className="divide-y divide-slate-100">
+                  {reportLinks.map((rl) => {
+                    const Icon = rl.Icon;
+                    return (
+                      <button
+                        key={rl.key}
+                        type="button"
+                        onClick={rl.onClick}
+                        className="w-full py-2.5 px-1.5 flex items-center gap-3 text-left hover:bg-emerald-50/45 rounded-xl transition cursor-pointer"
+                      >
+                        <span className={`w-9 h-9 rounded-xl ${rl.bg} flex items-center justify-center shrink-0`}>
+                          <Icon className={`w-4.5 h-4.5 ${rl.iconCls}`} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-extrabold text-slate-950 truncate">
+                            {rl.title}
+                          </span>
+                          <span className="block text-[11px] text-slate-500 truncate">
+                            {rl.sub}
+                          </span>
+                        </span>
+                        <ChevronRight className="w-4.5 h-4.5 text-[#16A34A] shrink-0" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            </div>
+
+            {/* Middle Column: Analisis SWOT + Rekomendasi Strategis */}
+            <div className="flex flex-col gap-3.5 min-w-0">
+              <section
+                ref={swotRef}
+                className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs p-4 space-y-2.5 scroll-mt-20 min-w-0"
+              >
+                <h2 className="text-[15.5px] font-black text-slate-950 flex items-center gap-2">
+                  <Scale className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                  Analisis SWOT
+                </h2>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-2xl bg-[#E8FAEE] border border-[#C5EBD1] p-3">
+                    <p className="text-[12.5px] font-black text-slate-950 text-center">Strengths</p>
+                    <ul className="mt-1.5 space-y-1 text-[11.5px] leading-snug text-slate-800 list-disc pl-3.5">
+                      {swot.strengths.map((s, i) => <li key={i}>{s}</li>)}
+                    </ul>
+                  </div>
+                  <div className="rounded-2xl bg-[#EDF5FF] border border-[#CFE3FC] p-3">
+                    <p className="text-[12.5px] font-black text-slate-950 text-center">Weaknesses</p>
+                    <ul className="mt-1.5 space-y-1 text-[11.5px] leading-snug text-slate-800 list-disc pl-3.5">
+                      {swot.weaknesses.map((s, i) => <li key={i}>{s}</li>)}
+                    </ul>
+                  </div>
+                  <div className="rounded-2xl bg-[#FFF3E6] border border-[#F8DEC0] p-3">
+                    <p className="text-[12.5px] font-black text-slate-950 text-center">Opportunities</p>
+                    <ul className="mt-1.5 space-y-1 text-[11.5px] leading-snug text-slate-800 list-disc pl-3.5">
+                      {swot.opportunities.map((s, i) => <li key={i}>{s}</li>)}
+                    </ul>
+                  </div>
+                  <div className="rounded-2xl bg-[#F3EEFF] border border-[#DFD3FA] p-3">
+                    <p className="text-[12.5px] font-black text-slate-950 text-center">Threats</p>
+                    <ul className="mt-1.5 space-y-1 text-[11.5px] leading-snug text-slate-800 list-disc pl-3.5">
+                      {swot.threats.map((s, i) => <li key={i}>{s}</li>)}
+                    </ul>
+                  </div>
+                </div>
+              </section>
+
+              <section
+                ref={recRef}
+                className="flex-1 bg-white rounded-[20px] border border-slate-200/85 shadow-2xs p-4 space-y-2.5 scroll-mt-20 min-w-0"
+              >
+                <h2 className="text-[15.5px] font-black text-slate-950 flex items-center gap-2">
+                  <Lightbulb className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                  Rekomendasi Strategis
+                </h2>
+                <ol className="space-y-2.5 text-[12px] leading-snug text-slate-800">
+                  {recommendations.map((rec) => (
+                    <li key={rec.num} className="flex items-start gap-2.5">
+                      <span
+                        className="w-6 h-6 rounded-full text-white text-[11.5px] font-extrabold flex items-center justify-center shrink-0 mt-0.5"
+                        style={{ backgroundColor: rec.color }}
+                      >
+                        {rec.num}
+                      </span>
+                      <span className="min-w-0">{rec.text}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            </div>
+
+            {/* Right Column: Pencapaian Target + Proyeksi 3 Bulan + Kesimpulan Eksekutif */}
+            <div className="flex flex-col gap-3.5 min-w-0">
+              <section className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs p-4 space-y-3 min-w-0">
+                <h2 className="text-[15.5px] font-black text-slate-950 flex items-center gap-2">
+                  <Target className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                  Pencapaian Target
+                </h2>
+                <div className="grid grid-cols-4 gap-2">
+                  {ringItems.map((r) => {
+                    const clamped = Math.min(100, Math.max(0, r.pct));
+                    const dashLen = (clamped / 100) * ringCirc;
+                    return (
+                      <div key={r.key} className="flex flex-col items-center text-center min-w-0">
+                        <div className="relative w-[68px] h-[68px]">
+                          <svg viewBox="0 0 60 60" className="w-full h-full -rotate-90">
+                            <circle cx="30" cy="30" r={ringR} fill="none" stroke={r.track} strokeWidth="6.2" />
+                            <circle
+                              cx="30"
+                              cy="30"
+                              r={ringR}
+                              fill="none"
+                              stroke={r.color}
+                              strokeWidth="6.2"
+                              strokeLinecap="round"
+                              strokeDasharray={`${dashLen} ${ringCirc}`}
+                            />
+                          </svg>
+                          <span className="absolute inset-0 flex items-center justify-center text-[13px] font-black text-slate-950 tabular-nums">
+                            {r.pct}%
+                          </span>
+                        </div>
+                        <p className="text-[11.5px] font-black text-slate-900 mt-1.5 truncate max-w-full">
+                          {r.label}
+                        </p>
+                        <p className="text-[9.5px] font-medium text-slate-500 leading-tight truncate max-w-full">
+                          ({r.targetText})
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs p-4 space-y-2 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[15.5px] font-black text-slate-950 flex items-center gap-2 truncate">
+                    <TrendingUp className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Proyeksi 3 Bulan ke Depan</span>
+                  </h2>
+                  <div className="flex items-center gap-2.5 text-[10.5px] font-bold text-slate-600 shrink-0">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-[3px] bg-[#0B9E4E]" />
+                      Aktual
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-[3px] bg-[#86EFAC]" />
+                      Proyeksi
+                    </span>
+                  </div>
+                </div>
+                <svg viewBox={`0 0 ${pW} ${pH}`} className="w-full h-auto overflow-visible">
+                  {[0, 0.5, 1].map((frac) => {
+                    const y = pPadT + pPlotH - frac * pPlotH;
+                    return (
+                      <g key={frac}>
+                        <line x1={pPadL} x2={pW - pPadR} y1={y} y2={y} stroke="#E2E8F0" strokeWidth="0.8" strokeDasharray={frac === 0 ? '' : '2,2'} />
+                        <text x={pPadL - 4} y={y + 2.5} textAnchor="end" fill="#64748B" fontSize="6.2" fontWeight="600">
+                          {fmtCompactNum(Math.round(projMax * frac))}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {projSeries.map((pt, i) => {
+                    const groupW = pPlotW / Math.max(1, projSeries.length);
+                    const centerX = pPadL + i * groupW + groupW / 2;
+                    const barW = Math.min(22, groupW * 0.32);
+                    const hBase = Math.max(4, (pt.actual_baseline / projMax) * pPlotH);
+                    const hProj = Math.max(6, (pt.projected / projMax) * pPlotH);
+                    const yBase = pPadT + pPlotH - hBase;
+                    const yProj = pPadT + pPlotH - hProj;
+                    return (
+                      <g key={pt.label}>
+                        <rect x={centerX - barW - 2} y={yBase} width={barW} height={hBase} rx="2.5" fill="#0B9E4E" />
+                        <text x={centerX - barW / 2 - 2} y={yBase - 3} textAnchor="middle" fill="#044B2F" fontSize="6" fontWeight="800">
+                          {fmtCompactNum(pt.actual_baseline)}
+                        </text>
+                        <rect x={centerX + 2} y={yProj} width={barW} height={hProj} rx="2.5" fill="#86EFAC" />
+                        <text x={centerX + barW / 2 + 2} y={yProj - 3} textAnchor="middle" fill="#15803D" fontSize="6" fontWeight="800">
+                          {fmtCompactNum(pt.projected)}
+                        </text>
+                        <text x={centerX} y={pH - 3} textAnchor="middle" fill="#475569" fontSize="6.4" fontWeight="700">
+                          {pt.label}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </section>
+
+              <button
+                type="button"
+                onClick={onOpenDecisions}
+                className="flex-1 w-full text-left rounded-[20px] border border-[#C6EBD3] bg-gradient-to-r from-[#E8FAEE] via-[#F4FCF7] to-[#E8FAEE] hover:from-[#DCFCE7] hover:to-[#DCFCE7] transition cursor-pointer p-4 flex items-center justify-between gap-3"
+              >
+                <div className="space-y-1.5 min-w-0">
+                  <p className="text-[15.5px] font-black text-slate-950 flex items-center gap-2">
+                    <Flag className="w-5 h-5 text-[#0B9E4E] shrink-0" />
+                    Kesimpulan Eksekutif
+                  </p>
+                  <p className="text-[12px] leading-relaxed text-slate-800">
+                    {executiveSummary}
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop Row 5: 4 Equal Action Pill Buttons */}
+          <div className="grid grid-cols-4 gap-3.5 pt-1">
+            <button
+              type="button"
+              onClick={onExportCsv}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-white hover:bg-emerald-50 border-2 border-[#0B6B43]/80 text-[#044B2F] text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <Download className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              <span>Unduh Laporan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleShareSummary}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-white hover:bg-emerald-50 border-2 border-[#0B6B43]/80 text-[#044B2F] text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <Share2 className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              <span>Bagikan Ringkasan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDraftTargets(targets);
+                setTargetEditOpen(true);
+              }}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-white hover:bg-emerald-50 border-2 border-[#0B6B43]/80 text-[#044B2F] text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <Settings className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              <span>Atur Target</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenDecisionModal}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-gradient-to-b from-[#16A34A] to-[#0B6B43] hover:from-[#15803D] hover:to-[#065232] text-white text-[14.5px] font-extrabold inline-flex items-center justify-center gap-2 shadow-md shadow-emerald-900/20 cursor-pointer transition"
+            >
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
+              <span>Ambil Keputusan</span>
+            </button>
+          </div>
+        </>
+      ) : (
+      <>
       {/* Row 1: 4 Horizontal Pills matching mockup */}
       <div className={`grid grid-cols-4 ${isMobileView ? 'gap-1' : 'gap-2'}`}>
         {(
@@ -969,6 +1379,8 @@ export function MgmtStrategicReportView({
           <span className="truncate">Ambil Keputusan</span>
         </button>
       </div>
+      </>
+      )}
 
       {/* User Satisfaction Modal */}
       {satisfactionModalOpen &&

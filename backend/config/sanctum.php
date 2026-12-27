@@ -50,7 +50,9 @@ return [
     |
     */
 
-    'expiration' => (int) env('SANCTUM_EXPIRATION', 10080),
+    // Default 365 days (525600 min) so sessions persist across tab switches/restarts
+    // until explicit logout, suspension, or token revocation. Override via SANCTUM_EXPIRATION.
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 525600),
 
     /*
     |--------------------------------------------------------------------------

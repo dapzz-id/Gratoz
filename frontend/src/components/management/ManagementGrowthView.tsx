@@ -323,9 +323,389 @@ export function ManagementGrowthView({
       className={
         isMobileView
           ? 'bg-white min-h-full'
-          : 'rounded-3xl overflow-hidden shadow-md border border-emerald-900/10 bg-white'
+          : 'space-y-3.5'
       }
     >
+      {!isMobileView ? (
+        <>
+          {/* Desktop Full-Rounded Emerald Ribbon Hero Banner */}
+          <section
+            className="relative overflow-hidden rounded-[22px] text-white px-7 py-4.5 min-h-[106px] flex items-center justify-between gap-6 shadow-[0_12px_26px_-14px_rgba(4,75,47,0.48)]"
+            style={{
+              background:
+                'linear-gradient(112deg, #035A38 0%, #087A45 46%, #149A48 78%, #22B84F 100%)',
+            }}
+          >
+            <svg
+              viewBox="0 0 1200 140"
+              fill="none"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              aria-hidden="true"
+            >
+              <path d="M0 0H295C210 52 115 92 0 132V0Z" fill="#023F27" fillOpacity="0.28" />
+              <path d="M680 140C855 88 1020 58 1200 10V140H680Z" fill="#4ADE80" fillOpacity="0.34" />
+            </svg>
+            <div className="relative z-10 flex items-center gap-5 min-w-0 flex-1">
+              <GrowthUsersBarsSvg className="w-[62px] h-[62px] shrink-0" />
+              <span className="h-[54px] w-px bg-white/38 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-[28px] lg:text-[30px] font-black leading-[1.08] tracking-tight">
+                  Analisis Pertumbuhan Member dan Mitra
+                </h2>
+                <p className="text-[13.5px] text-emerald-50/95 font-medium leading-snug">
+                  Memantau pertumbuhan, kualitas, aktivitas, dan retensi member serta mitra GRATOZ.
+                </p>
+              </div>
+            </div>
+            <GrowthSproutBarsSvg className="relative z-10 w-[116px] h-[88px] -my-2 shrink-0 drop-shadow-[0_8px_16px_rgba(2,44,27,0.26)]" />
+          </section>
+
+          {/* Period Filter Pills Row */}
+          <div className="grid grid-cols-5 gap-2.5">
+            {(
+              [
+                { key: '30d', label: '30 Hari' },
+                { key: '3m', label: '3 Bulan' },
+                { key: '6m', label: '6 Bulan' },
+                { key: '12m', label: '12 Bulan' },
+                { key: 'custom', label: 'Periode Custom' },
+              ] as const
+            ).map((pill) => {
+              const active = range === pill.key;
+              return (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setRange(pill.key)}
+                  className={`gratoz-press rounded-full py-2 px-4 text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition shadow-2xs ${
+                    active
+                      ? 'bg-gradient-to-b from-[#16A34A] to-[#0B6B43] text-white shadow-xs'
+                      : 'bg-white border border-slate-200/90 text-slate-800 hover:bg-emerald-50/70'
+                  }`}
+                >
+                  {(pill.key === '30d' || pill.key === 'custom') && (
+                    <Calendar className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />
+                  )}
+                  <span>{pill.label}</span>
+                  {pill.key === 'custom' && <ChevronDown className="w-4 h-4 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+
+          {range === 'custom' && (
+            <div className="grid grid-cols-2 gap-2.5 bg-white rounded-2xl border border-slate-200/90 p-2.5 text-xs shadow-2xs">
+              <label className="space-y-1 font-bold text-slate-600">
+                <span>Dari Tanggal</span>
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-slate-800"
+                />
+              </label>
+              <label className="space-y-1 font-bold text-slate-600">
+                <span>Sampai Tanggal</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-slate-800"
+                />
+              </label>
+            </div>
+          )}
+
+          {/* 6 Horizontal Pastel KPI Cards */}
+          <div className="grid grid-cols-6 gap-2.5">
+            <div className="rounded-[18px] bg-[#EEFBF3] border border-[#D4F3E0] px-3 py-3 flex items-center gap-2.5 shadow-2xs">
+              <Users className="w-8 h-8 text-[#0B9E4E] shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[20px] font-black text-slate-950 leading-none tabular-nums">
+                  {(kpi?.total_members ?? 0).toLocaleString('id-ID')}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-800 mt-1 leading-tight truncate">Total Member</p>
+                <span className="text-[10.5px] font-extrabold text-[#0B7A4B]">+{kpi?.member_growth_pct ?? 0}%</span>
+              </div>
+            </div>
+
+            <div className="rounded-[18px] bg-[#EEF6FF] border border-[#D7E9FF] px-3 py-3 flex items-center gap-2.5 shadow-2xs">
+              <UserPlus className="w-8 h-8 text-teal-600 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[20px] font-black text-slate-950 leading-none tabular-nums">
+                  {(kpi?.new_members ?? 0).toLocaleString('id-ID')}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-800 mt-1 leading-tight truncate">Member Baru</p>
+                <span className="text-[10.5px] font-extrabold text-teal-700">{range.toUpperCase()}</span>
+              </div>
+            </div>
+
+            <div className="rounded-[18px] bg-[#F5F3FF] border border-[#DDD6FE] px-3 py-3 flex items-center gap-2.5 shadow-2xs">
+              <RefreshCw className="w-8 h-8 text-violet-600 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[20px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpi?.member_retention_pct ?? 0}%
+                </p>
+                <p className="text-[11px] font-semibold text-slate-800 mt-1 leading-tight truncate">Retensi Member</p>
+                <span className="text-[10.5px] font-extrabold text-violet-700">
+                  {kpi?.retained_members_count ?? 0} Tebus
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-[18px] bg-[#FFF9EB] border border-[#FCE9BA] px-3 py-3 flex items-center gap-2.5 shadow-2xs">
+              <Store className="w-8 h-8 text-amber-500 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[20px] font-black text-slate-950 leading-none tabular-nums">
+                  {(kpi?.total_partners ?? 0).toLocaleString('id-ID')}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-800 mt-1 leading-tight truncate">Total Mitra</p>
+                <span className="text-[10.5px] font-extrabold text-amber-700">+{kpi?.partner_growth_pct ?? 0}%</span>
+              </div>
+            </div>
+
+            <div className="rounded-[18px] bg-[#ECFEFF] border border-[#CFFAFE] px-3 py-3 flex items-center gap-2.5 shadow-2xs">
+              <Store className="w-8 h-8 text-cyan-600 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[20px] font-black text-slate-950 leading-none tabular-nums">
+                  {(kpi?.new_partners ?? 0).toLocaleString('id-ID')}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-800 mt-1 leading-tight truncate">Mitra Baru</p>
+                <span className="text-[10.5px] font-extrabold text-cyan-700">{range.toUpperCase()}</span>
+              </div>
+            </div>
+
+            <div className="rounded-[18px] bg-[#FFF1F3] border border-[#FCD9DF] px-3 py-3 flex items-center gap-2.5 shadow-2xs">
+              <Handshake className="w-8 h-8 text-rose-500 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[20px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpi?.active_partner_pct ?? 0}%
+                </p>
+                <p className="text-[11px] font-semibold text-slate-800 mt-1 leading-tight truncate">Mitra Aktif</p>
+                <span className="text-[10.5px] font-extrabold text-[#0B7A4B]">
+                  {kpi?.active_partners ?? 0} Gerai
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {loading && !growth ? (
+            <div className="h-48 rounded-[20px] bg-slate-100 animate-pulse" />
+          ) : (
+            <>
+              {/* Row 3: 4-Column Charts Grid */}
+              <div className="grid grid-cols-4 gap-3 items-stretch [&>div]:rounded-[20px] [&>div]:p-3.5">
+                <ComboTrendChart
+                  title="Tren Pertumbuhan Member"
+                  icon={Users}
+                  points={growth?.member_trend || []}
+                  gradId="grwMemBarDesk"
+                />
+                <ComboTrendChart
+                  title="Tren Pertumbuhan Mitra"
+                  icon={Store}
+                  points={growth?.partner_trend || []}
+                  gradId="grwPrtBarDesk"
+                />
+                <CompositionDonutCard
+                  title="Komposisi Member"
+                  icon={Users}
+                  centerValue={kpi?.total_members ?? 0}
+                  centerLabel="Member"
+                  slices={[
+                    { key: 'active', label: 'Aktif', value: mc?.active ?? 0, color: '#16A34A' },
+                    { key: 'new', label: 'Baru', value: mc?.new_in_range ?? 0, color: '#4ADE80' },
+                    { key: 'unv', label: 'Belum Verif', value: mc?.unverified ?? 0, color: '#FACC15' },
+                    { key: 'res', label: 'Dibatasi/Off', value: (mc?.restricted ?? 0) + (mc?.suspended ?? 0), color: '#94A3B8' },
+                  ]}
+                />
+                <CompositionDonutCard
+                  title="Komposisi Mitra"
+                  icon={Store}
+                  centerValue={kpi?.total_partners ?? 0}
+                  centerLabel="Mitra"
+                  slices={[
+                    { key: 'active', label: 'Aktif', value: pc?.active ?? 0, color: '#16A34A' },
+                    { key: 'new', label: 'Baru', value: pc?.new_in_range ?? 0, color: '#4ADE80' },
+                    { key: 'pending', label: 'Verifikasi', value: pc?.pending ?? 0, color: '#FACC15' },
+                    { key: 'suspended', label: 'Ditolak/Off', value: pc?.suspended ?? 0, color: '#94A3B8' },
+                  ]}
+                />
+              </div>
+
+              {/* Row 4: 3-Column Bottom Grid (Region Table | Insight | Recommendation) */}
+              <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,0.95fr)_minmax(0,1fr)] gap-3 items-stretch">
+                <section className="rounded-[20px] border border-slate-200/85 bg-white shadow-2xs overflow-hidden flex flex-col">
+                  <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+                    <h3 className="text-[15.5px] font-black text-slate-950 inline-flex items-center gap-2">
+                      <BarChart3 className="w-4.5 h-4.5 text-[#0B7A4B]" />
+                      Pertumbuhan per Wilayah
+                    </h3>
+                    <div className="inline-flex rounded-full bg-slate-100 p-0.5 text-[11.5px] font-extrabold">
+                      <button
+                        type="button"
+                        onClick={() => setRegionFocus('member')}
+                        className={`px-3.5 py-1 rounded-full cursor-pointer transition ${
+                          regionFocus === 'member' ? 'bg-[#0B6B43] text-white' : 'text-slate-600'
+                        }`}
+                      >
+                        Member
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRegionFocus('mitra')}
+                        className={`px-3.5 py-1 rounded-full cursor-pointer transition ${
+                          regionFocus === 'mitra' ? 'bg-[#0B6B43] text-white' : 'text-slate-600'
+                        }`}
+                      >
+                        Mitra
+                      </button>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto flex-1">
+                    <table className="w-full text-left text-[12px] min-w-[540px]">
+                      <thead className="bg-slate-50/70 border-b border-slate-100 text-[11px] text-slate-600 font-bold">
+                        <tr>
+                          <th className="py-2 pl-4 pr-2">Wilayah</th>
+                          <th className={`py-2 px-2 text-right ${regionFocus === 'member' ? 'text-[#044B2F]' : ''}`}>Total Member</th>
+                          <th className={`py-2 px-2 text-right ${regionFocus === 'member' ? 'text-[#044B2F]' : ''}`}>Member Baru</th>
+                          <th className={`py-2 px-2 text-right ${regionFocus === 'member' ? 'text-[#044B2F]' : ''}`}>Pertumbuhan</th>
+                          <th className={`py-2 px-2 text-right ${regionFocus === 'mitra' ? 'text-[#044B2F]' : ''}`}>Total Mitra</th>
+                          <th className={`py-2 px-2 text-right ${regionFocus === 'mitra' ? 'text-[#044B2F]' : ''}`}>Mitra Baru</th>
+                          <th className={`py-2 pl-2 pr-4 text-right ${regionFocus === 'mitra' ? 'text-[#044B2F]' : ''}`}>Pertumbuhan</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {(growth?.regions || []).map((r) => (
+                          <tr key={r.city} className="hover:bg-emerald-50/35">
+                            <td className="py-2 pl-4 pr-2">
+                              <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-900 whitespace-nowrap">
+                                <MapPin className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                                {r.city}
+                              </span>
+                            </td>
+                            <td className="py-2 px-2 text-right font-semibold text-slate-800 tabular-nums">{r.total_members.toLocaleString('id-ID')}</td>
+                            <td className="py-2 px-2 text-right text-slate-600 tabular-nums">{r.new_members.toLocaleString('id-ID')}</td>
+                            <td className="py-2 px-2 text-right">
+                              <span className="px-2 py-0.5 rounded-full bg-[#EEFBF3] text-[#0B7A4B] text-[10.5px] font-extrabold">
+                                ▲ +{r.member_growth_pct}%
+                              </span>
+                            </td>
+                            <td className="py-2 px-2 text-right font-semibold text-slate-800 tabular-nums">{r.total_partners.toLocaleString('id-ID')}</td>
+                            <td className="py-2 px-2 text-right text-slate-600 tabular-nums">{r.new_partners.toLocaleString('id-ID')}</td>
+                            <td className="py-2 pl-2 pr-4 text-right">
+                              <span className="px-2 py-0.5 rounded-full bg-[#EEFBF3] text-[#0B7A4B] text-[10.5px] font-extrabold">
+                                ▲ +{r.partner_growth_pct}%
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                        <tr className="bg-[#EEFBF3] font-black text-slate-950">
+                          <td className="py-2 pl-4 pr-2">Total</td>
+                          <td className="py-2 px-2 text-right tabular-nums">{totals.totalMembers.toLocaleString('id-ID')}</td>
+                          <td className="py-2 px-2 text-right tabular-nums">{totals.newMembers.toLocaleString('id-ID')}</td>
+                          <td className="py-2 px-2 text-right text-[#0B7A4B]">▲ +{kpi?.member_growth_pct ?? 0}%</td>
+                          <td className="py-2 px-2 text-right tabular-nums">{totals.totalPartners.toLocaleString('id-ID')}</td>
+                          <td className="py-2 px-2 text-right tabular-nums">{totals.newPartners.toLocaleString('id-ID')}</td>
+                          <td className="py-2 pl-2 pr-4 text-right text-[#0B7A4B]">▲ +{kpi?.partner_growth_pct ?? 0}%</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section className="rounded-[20px] bg-[#F2FBF6] border border-[#DCF3E5] p-4 space-y-2.5">
+                  <h3 className="text-[15px] font-black text-slate-950 inline-flex items-center gap-2">
+                    <Lightbulb className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+                    Insight Utama
+                  </h3>
+                  <ul className="space-y-2 text-[12px] text-slate-800 leading-snug">
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                      <span>Pertumbuhan member +{kpi?.member_growth_pct ?? 0}% dengan retensi {kpi?.member_retention_pct ?? 0}%.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                      <span>Pertumbuhan mitra +{kpi?.partner_growth_pct ?? 0}% dengan tingkat aktif {kpi?.active_partner_pct ?? 0}%.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                      <span>Kontribusi terbesar berasal dari wilayah <strong>{topCity?.city || 'Indonesia'}</strong>.</span>
+                    </li>
+                  </ul>
+                </section>
+
+                <section className="rounded-[20px] bg-[#FFFBEB] border border-[#FDE68A] p-4 space-y-2.5">
+                  <h3 className="text-[15px] font-black text-slate-950 inline-flex items-center gap-2">
+                    <Target className="w-5 h-5 text-amber-500 shrink-0" />
+                    Rekomendasi Manajemen
+                  </h3>
+                  <ol className="space-y-2 text-[12px] text-slate-800 leading-snug">
+                    <li className="flex items-start gap-2">
+                      <span className="w-4.5 h-4.5 rounded-full bg-[#16A34A] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                      <span>Perkuat akuisisi di wilayah potensial sekitar {topCity?.city || 'kota utama'}.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-4.5 h-4.5 rounded-full bg-[#16A34A] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                      <span>Tingkatkan aktivasi member baru agar cepat bertransaksi.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="w-4.5 h-4.5 rounded-full bg-[#16A34A] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                      <span>Tindak lanjuti {pc?.pending ?? 0} mitra yang menunggu verifikasi.</span>
+                    </li>
+                  </ol>
+                </section>
+              </div>
+            </>
+          )}
+
+          {/* Row 5: Bottom 5 Equal Action Pill Buttons */}
+          <div className="grid grid-cols-5 gap-3 pt-1">
+            <button
+              type="button"
+              onClick={onBack}
+              className="gratoz-press py-3 px-3 rounded-full bg-white border-2 border-[#0B6B43]/80 hover:bg-emerald-50 text-[#044B2F] text-[13.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition"
+            >
+              <BarChart3 className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+              Detail Wilayah
+            </button>
+            <button
+              type="button"
+              onClick={() => setRegionFocus('member')}
+              className="gratoz-press py-3 px-3 rounded-full bg-white border-2 border-[#0B6B43]/80 hover:bg-emerald-50 text-[#044B2F] text-[13.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition"
+            >
+              <Users className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+              Segmentasi Member
+            </button>
+            <button
+              type="button"
+              onClick={onOpenRoadmap}
+              className="gratoz-press py-3 px-3 rounded-full bg-white border-2 border-[#0B6B43]/80 hover:bg-emerald-50 text-[#044B2F] text-[13.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition"
+            >
+              <Store className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+              Kinerja Mitra
+            </button>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="gratoz-press py-3 px-3 rounded-full bg-white border-2 border-[#0B6B43]/80 hover:bg-emerald-50 text-[#044B2F] text-[13.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition"
+            >
+              <Download className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+              Unduh Laporan
+            </button>
+            <button
+              type="button"
+              onClick={onOpenDecisions}
+              className="gratoz-press py-3 px-3 rounded-full bg-gradient-to-b from-[#16A34A] to-[#0B6B43] hover:from-[#15803D] hover:to-[#065232] text-white text-[13.5px] font-extrabold inline-flex items-center justify-center gap-2 shadow-md shadow-emerald-900/20 cursor-pointer whitespace-nowrap transition"
+            >
+              <Target className="w-4.5 h-4.5 shrink-0" />
+              Rencana Pertumbuhan
+            </button>
+          </div>
+        </>
+      ) : (
+      <>
       {/* Seamless Diagonal Emerald Hero */}
       <section
         className={`relative overflow-hidden text-white ${
@@ -748,6 +1128,8 @@ export function ManagementGrowthView({
           </button>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

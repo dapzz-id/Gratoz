@@ -10,7 +10,6 @@ import {
   Phone,
   QrCode,
   Search,
-  Sparkles,
   Star,
   Store,
   Tag,
@@ -508,7 +507,7 @@ export function PublicPartnerPage() {
                 {(menuFilter === 'all' || menuFilter === 'free') && freeMenu.length > 0 && (
                   <div className="space-y-2">
                     <h3 className="text-xs font-extrabold text-[#044B2F] flex items-center gap-1.5 px-1">
-                      <Sparkles className="w-3.5 h-3.5 text-[#0B7A4B]" />
+                      <Gift className="w-3.5 h-3.5 text-[#0B7A4B]" />
                       Menu Gratis GRATOZ
                       <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#044B2F] text-[9.5px] font-extrabold">
                         Rp 0

@@ -9,7 +9,6 @@ import {
   HelpCircle,
   Info,
   MapPin,
-  MessageCircle,
   PenSquare,
   Search,
   Settings,
@@ -20,9 +19,18 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
+import { GratozLogo } from '../components/GratozLogo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { SupportTicket } from '../types/gratoz';
+
+function WhatsAppOutlineIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2Zm0 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23-1.48 0-2.93-.39-4.19-1.15l-.3-.17-3.12.82.83-3.04-.2-.32a8.188 8.188 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24Zm-3.53 4.1c-.16 0-.43.06-.65.3-.23.25-.86.84-.86 2.05 0 1.21.88 2.38 1 2.54.13.17 1.71 2.74 4.22 3.73 2.09.82 2.51.66 2.97.62.45-.04 1.46-.6 1.67-1.18.21-.58.21-1.08.15-1.18-.06-.1-.23-.16-.48-.29-.25-.12-1.46-.72-1.69-.8-.22-.08-.39-.12-.55.13-.17.25-.64.8-.78.97-.15.16-.29.18-.54.06-.25-.12-1.05-.39-2-1.24-.74-.66-1.24-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.54-1.34-.76-1.83-.19-.45-.39-.38-.54-.39h-.46Z" />
+    </svg>
+  );
+}
 
 type HelpTopicKey =
   | 'voucher'
@@ -312,140 +320,140 @@ export function HelpCenterPage() {
       )}
 
       <div
-        className={`max-w-4xl mx-auto w-full flex-1 flex flex-col ${
-          isMobileView ? 'px-3.5 py-3 space-y-3.5' : 'px-6 py-6 space-y-5'
-        }`}
+        className={`${isMobileView ? 'max-w-4xl px-3.5 py-3 space-y-3.5' : 'max-w-6xl px-6 py-4 space-y-5'} mx-auto w-full flex-1 flex flex-col`}
       >
+        {/* Desktop Sub-header: Back + GRATOZ | Pusat Bantuan | Gear Icon */}
         {!isMobileView && (
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+          <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/75">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label="Kembali"
+                className="w-9 h-9 rounded-full hover:bg-white border border-transparent hover:border-slate-200 text-[#044B2F] flex items-center justify-center transition cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+              </button>
+              <Link to="/" className="shrink-0">
+                <GratozLogo compact />
+              </Link>
+              <span className="h-5 w-px bg-slate-300 shrink-0" aria-hidden="true" />
+              <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight truncate">
+                Pusat Bantuan
+              </h1>
+            </div>
+
+            <Link
+              to="/account"
+              aria-label="Pengaturan Akun"
+              title="Pengaturan Akun"
+              className="w-10 h-10 rounded-full hover:bg-white border border-transparent hover:border-slate-200 text-[#044B2F] flex items-center justify-center transition shrink-0"
             >
-              <ArrowLeft className="w-4 h-4" />
-              Kembali
-            </button>
-            <span className="text-xs font-bold text-[#044B2F]">Pusat Bantuan GRATOZ</span>
+              <Settings className="w-5.5 h-5.5 stroke-[2]" />
+            </Link>
           </div>
         )}
 
-        {/* Emerald Wave Hero Banner */}
+        {/* Emerald Wave Hero Banner with Golden Bottom-Right Wave */}
         <section
-          className={`gratoz-pop relative overflow-hidden rounded-[20px] text-white flex items-center justify-between gap-2.5 shadow-[0_12px_26px_-14px_rgba(4,75,47,0.55)] ${
-            isMobileView ? 'px-3 pt-3 pb-3 min-h-[104px]' : 'px-6 py-5 min-h-[126px]'
+          className={`gratoz-pop relative overflow-hidden rounded-[22px] text-white flex items-center justify-between shadow-[0_12px_26px_-14px_rgba(4,75,47,0.5)] ${
+            isMobileView ? 'gap-2.5 px-3 pt-3 pb-3 min-h-[104px]' : 'gap-6 px-9 pt-4 pb-0 min-h-[158px]'
           }`}
           style={{
             background:
-              'linear-gradient(118deg, #035937 0%, #097A4B 48%, #0E9A5C 84%, #18B46C 100%)',
+              'linear-gradient(116deg, #035937 0%, #077449 52%, #0B965A 88%, #077A4A 100%)',
           }}
         >
-          {/* Layered Emerald Wave Vector Background */}
+          {/* Layered Emerald Wave + Golden Right Wave */}
           <svg
-            viewBox="0 0 420 116"
+            viewBox="0 0 960 160"
             fill="none"
             preserveAspectRatio="none"
             className="absolute inset-0 w-full h-full pointer-events-none"
             aria-hidden="true"
           >
             <defs>
-              <linearGradient id="helpWaveBright" x1="120" y1="0" x2="420" y2="116" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#34D399" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="#4ADE80" stopOpacity="0.42" />
+              <linearGradient id="helpWaveBright" x1="200" y1="0" x2="960" y2="160" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#34D399" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#4ADE80" stopOpacity="0.34" />
               </linearGradient>
-              <linearGradient id="helpWaveDeep" x1="0" y1="116" x2="260" y2="0" gradientUnits="userSpaceOnUse">
+              <linearGradient id="helpWaveDeep" x1="0" y1="160" x2="480" y2="0" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="#023F27" stopOpacity="0.52" />
                 <stop offset="100%" stopColor="#065F3B" stopOpacity="0" />
               </linearGradient>
             </defs>
-            <path d="M0 78C64 98 128 64 196 86C262 108 334 52 420 26V116H0V78Z" fill="url(#helpWaveBright)" />
-            <path d="M0 98C80 112 138 64 218 92C298 120 356 76 420 52V116H0V98Z" fill="#22C55E" fillOpacity="0.2" />
-            <path d="M0 0H126C86 24 62 64 0 104V0Z" fill="url(#helpWaveDeep)" />
+            <path d="M0 105C140 130 280 86 430 116C590 148 760 76 960 36V160H0V105Z" fill="url(#helpWaveBright)" />
+            <path d="M0 0H260C180 34 125 88 0 142V0Z" fill="url(#helpWaveDeep)" />
+            {!isMobileView && (
+              <>
+                <path d="M520 160C645 152 755 128 845 102C895 88 932 68 960 44V160H520Z" fill="#22C55E" fillOpacity="0.28" />
+                <path d="M620 160C725 152 815 130 890 102C922 90 944 76 960 60V160H620Z" fill="#FFD23F" />
+                <path d="M700 160C785 152 868 128 960 88V160H700Z" fill="#F5B700" />
+              </>
+            )}
           </svg>
 
           {/* Left: Friendly Illustrated Customer Support Emblem */}
-          <div className="relative z-10 shrink-0 flex items-end self-end -mb-3">
+          <div className={`relative z-10 shrink-0 flex items-end self-end ${isMobileView ? '-mb-3' : ''}`}>
             <svg
-              width={isMobileView ? '74' : '90'}
-              height={isMobileView ? '84' : '102'}
+              width={isMobileView ? '74' : '136'}
+              height={isMobileView ? '84' : '142'}
               viewBox="0 0 88 96"
               fill="none"
               aria-hidden="true"
             >
-              {/* Subtle bright halo circle behind agent */}
               <circle cx="44" cy="40" r="28" fill="#86EFAC" fillOpacity="0.28" />
-              {/* Green polo shoulders with G emblem */}
-              <path
-                d="M10 96C12 74 26 66 44 66C62 66 76 74 78 96H10Z"
-                fill="#045A38"
-              />
-              <path
-                d="M36 66L44 76L52 66"
-                stroke="#22C55E"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              <path d="M10 96C12 74 26 66 44 66C62 66 76 74 78 96H10Z" fill="#045A38" />
+              <path d="M36 66L44 76L52 66" stroke="#22C55E" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
               <circle cx="57" cy="83" r="5" fill="#10B981" />
               <text x="57" y="86.5" textAnchor="middle" fill="#FFFFFF" fontSize="8" fontWeight="900">G</text>
-              {/* Neck */}
               <rect x="38" y="56" width="12" height="12" rx="5" fill="#F2C6A0" />
-              {/* Hair back */}
-              <path
-                d="M20 42C20 22 30 14 44 14C58 14 68 22 68 42C68 58 64 66 56 69H32C24 66 20 58 20 42Z"
-                fill="#291D1A"
-              />
-              {/* Face */}
+              <path d="M20 42C20 22 30 14 44 14C58 14 68 22 68 42C68 58 64 66 56 69H32C24 66 20 58 20 42Z" fill="#291D1A" />
               <ellipse cx="44" cy="40" rx="16.5" ry="18.5" fill="#F8D2B4" />
-              {/* Bangs */}
-              <path
-                d="M27 36C31 25 41 21 53 23C59 24 61 30 61 36C55 29 48 28 40 31C35 33 30 34 27 36Z"
-                fill="#291D1A"
-              />
-              {/* Eyes & warm smile */}
+              <path d="M27 36C31 25 41 21 53 23C59 24 61 30 61 36C55 29 48 28 40 31C35 33 30 34 27 36Z" fill="#291D1A" />
               <circle cx="38" cy="40" r="2" fill="#291D1A" />
               <circle cx="50" cy="40" r="2" fill="#291D1A" />
               <ellipse cx="34" cy="44" rx="2.4" ry="1.2" fill="#F4A096" fillOpacity="0.55" />
               <ellipse cx="54" cy="44" rx="2.4" ry="1.2" fill="#F4A096" fillOpacity="0.55" />
-              <path
-                d="M38.5 47.5C40.5 51 47.5 51 49.5 47.5"
-                stroke="#B45309"
-                strokeWidth="2.1"
-                strokeLinecap="round"
-              />
-              {/* Headset arch + earcup + mic boom */}
-              <path
-                d="M25 40C25 23 33 14 44 14C55 14 63 23 63 40"
-                stroke="#1F2937"
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
+              <path d="M38.5 47.5C40.5 51 47.5 51 49.5 47.5" stroke="#B45309" strokeWidth="2.1" strokeLinecap="round" />
+              <path d="M25 40C25 23 33 14 44 14C55 14 63 23 63 40" stroke="#1F2937" strokeWidth="4" strokeLinecap="round" />
               <rect x="21" y="36" width="7" height="14" rx="3.5" fill="#374151" />
               <rect x="60" y="36" width="7" height="14" rx="3.5" fill="#374151" />
-              <path
-                d="M24.5 47C26 53 31 54.5 39 53.5"
-                stroke="#1F2937"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
+              <path d="M24.5 47C26 53 31 54.5 39 53.5" stroke="#1F2937" strokeWidth="2.4" strokeLinecap="round" />
               <circle cx="40.5" cy="53.2" r="2.2" fill="#1F2937" />
             </svg>
+            {!isMobileView && (
+              <>
+                <svg width="24" height="36" viewBox="0 0 24 36" fill="none" className="mb-20 -ml-2 text-[#FFD23F]" aria-hidden="true">
+                  <path d="M4 6L16 12" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" />
+                  <path d="M6 19H20" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" />
+                  <path d="M4 31L16 25" stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" />
+                </svg>
+                <span className="h-[92px] w-px bg-white/40 mb-7 ml-3 shrink-0" aria-hidden="true" />
+              </>
+            )}
           </div>
 
           {/* Middle Text */}
-          <div className="relative z-10 min-w-0 flex-1 space-y-1">
+          <div className={`relative z-10 min-w-0 flex-1 ${isMobileView ? 'space-y-1' : 'pb-4 space-y-2'}`}>
             <h2
               className={`${
-                isMobileView ? 'text-[16px]' : 'text-[22px]'
-              } font-extrabold leading-[1.15] tracking-tight text-white drop-shadow-2xs`}
+                isMobileView ? 'text-[16px] leading-[1.15]' : 'text-[34px] leading-tight'
+              } font-extrabold tracking-tight text-white drop-shadow-2xs`}
             >
-              Halo, ada yang
-              <br />
-              bisa kami bantu?
+              {isMobileView ? (
+                <>
+                  Halo, ada yang
+                  <br />
+                  bisa kami bantu?
+                </>
+              ) : (
+                'Halo, ada yang bisa kami bantu?'
+              )}
             </h2>
             <p
               className={`${
-                isMobileView ? 'text-[9.5px]' : 'text-xs max-w-md'
+                isMobileView ? 'text-[9.5px]' : 'text-[15.5px] max-w-xl'
               } text-emerald-50/95 leading-snug`}
             >
               Temukan jawaban cepat, panduan penggunaan, atau sampaikan kendala Anda kepada tim GRATOZ.
@@ -453,16 +461,15 @@ export function HelpCenterPage() {
           </div>
 
           {/* Right: Dual Chat Bubble Stickers (White + Golden Yellow) */}
-          <div className="relative z-10 shrink-0">
+          <div className={`relative z-10 shrink-0 ${isMobileView ? '' : 'pb-3 pr-2'}`}>
             <svg
-              width={isMobileView ? '70' : '90'}
-              height={isMobileView ? '60' : '76'}
+              width={isMobileView ? '70' : '142'}
+              height={isMobileView ? '60' : '116'}
               viewBox="0 0 96 80"
               fill="none"
-              className="drop-shadow-[0_8px_14px_rgba(2,63,39,0.42)]"
+              className="drop-shadow-[0_10px_18px_rgba(2,63,39,0.4)]"
               aria-hidden="true"
             >
-              {/* White back chat bubble */}
               <path
                 d="M14 14C14 8.5 18.5 4 24 4H66C71.5 4 76 8.5 76 14V36C76 41.5 71.5 46 66 46H32L20 55V46H24C18.5 46 14 41.5 14 36V14Z"
                 fill="#FFFFFF"
@@ -473,7 +480,6 @@ export function HelpCenterPage() {
                 <rect x="26" y="25" width="30" height="4.5" rx="2.2" fill="#0B7A4B" />
                 <rect x="26" y="34" width="18" height="4.5" rx="2.2" fill="#10B981" />
               </g>
-              {/* Yellow front chat bubble */}
               <path
                 d="M44 46C44 41.6 47.6 38 52 38H84C88.4 38 92 41.6 92 46V60C92 64.4 88.4 68 84 68H80V75L71 68H52C47.6 68 44 64.4 44 60V46Z"
                 fill="#FFD23F"
@@ -487,153 +493,309 @@ export function HelpCenterPage() {
 
         {/* Pill Search Bar */}
         <div className="relative">
-          <Search className="w-4 h-4 text-[#044B2F] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search
+            className={`${
+              isMobileView ? 'w-4 h-4 left-4' : 'w-5 h-5 left-5'
+            } text-[#044B2F] absolute top-1/2 -translate-y-1/2 pointer-events-none`}
+          />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari bantuan... (contoh: cara klaim voucher)"
-            className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white border-[1.5px] border-[#0B7A4B]/55 text-xs text-slate-900 placeholder:text-slate-400 shadow-2xs focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
+            className={`w-full rounded-full bg-white border-[1.5px] border-[#0B7A4B]/65 text-slate-900 placeholder:text-slate-500 shadow-2xs focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100 ${
+              isMobileView ? 'pl-11 pr-4 py-2.5 text-xs' : 'pl-13 pr-5 py-3 text-sm'
+            }`}
           />
         </div>
 
-        {/* Topik Bantuan 4×2 Grid */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-[14px] font-extrabold text-slate-900">Topik Bantuan</h3>
-            {activeTopic && (
-              <button
-                type="button"
-                onClick={() => setActiveTopic(null)}
-                className="text-[11px] font-extrabold text-[#0B7A4B] hover:underline cursor-pointer"
-              >
-                Reset Topik
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-4 gap-2 sm:gap-3">
-            {filteredTopics.map((topic) => {
-              const Icon = topic.icon;
-              const selected = activeTopic === topic.key;
-              return (
-                <button
-                  key={topic.key}
-                  type="button"
-                  onClick={() => setActiveTopic(selected ? null : topic.key)}
-                  className={`gratoz-press rounded-2xl border p-2.5 sm:p-3.5 flex flex-col items-center justify-center gap-1.5 text-center transition cursor-pointer min-h-[78px] sm:min-h-[92px] ${
-                    selected
-                      ? 'bg-[#E6F5EE] border-[#0B7A4B] shadow-xs'
-                      : 'bg-white border-slate-200/80 hover:border-emerald-300 shadow-[0_2px_10px_-8px_rgba(15,23,42,0.2)]'
-                  }`}
-                >
-                  <Icon
-                    className={`w-6 h-6 sm:w-7 sm:h-7 stroke-[1.9] ${
-                      selected ? 'text-[#044B2F]' : 'text-[#0B7A4B]'
-                    }`}
-                  />
-                  <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.18]">
-                    {topic.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* FAQ Accordion Section */}
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14px] font-extrabold text-slate-900">
-              Pertanyaan yang Sering Ditanyakan (FAQ)
-            </h3>
-            {!activeTopic && !searchQuery.trim() && (
-              <button
-                type="button"
-                onClick={() => setShowAllFaq((prev) => !prev)}
-                className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#0B7A4B] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span>{showAllFaq ? 'Ringkas' : 'Lihat Semua'}</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {visibleFaqs.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 text-center text-xs text-slate-500">
-              Tidak ditemukan FAQ yang cocok dengan pencarian Anda. Coba kata kunci lain atau kirim pengaduan ke tim kami.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {visibleFaqs.map((faq) => {
-                const isOpen = openFaqQuestion === faq.q;
-                return (
-                  <div
-                    key={faq.q}
-                    className={`rounded-2xl border overflow-hidden transition ${
-                      isOpen
-                        ? 'bg-[#F2FBF6] border-emerald-200'
-                        : 'bg-white border-slate-200/80 hover:border-emerald-200'
-                    }`}
+        {/* Desktop 2-Column Body (Topik Bantuan 4×2 Left + FAQ Accordion Right) */}
+        {isMobileView ? (
+          <>
+            {/* Topik Bantuan 4×2 Grid */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[14px] font-extrabold text-slate-900">Topik Bantuan</h3>
+                {activeTopic && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTopic(null)}
+                    className="text-[11px] font-extrabold text-[#0B7A4B] hover:underline cursor-pointer"
                   >
+                    Reset Topik
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-4 gap-2">
+                {filteredTopics.map((topic) => {
+                  const Icon = topic.icon;
+                  const selected = activeTopic === topic.key;
+                  return (
                     <button
+                      key={topic.key}
                       type="button"
-                      onClick={() => setOpenFaqQuestion(isOpen ? null : faq.q)}
-                      className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left cursor-pointer"
+                      onClick={() => setActiveTopic(selected ? null : topic.key)}
+                      className={`gratoz-press rounded-2xl border p-2.5 flex flex-col items-center justify-center gap-1.5 text-center transition cursor-pointer min-h-[78px] ${
+                        selected
+                          ? 'bg-[#E6F5EE] border-[#0B7A4B] shadow-xs'
+                          : 'bg-white border-slate-200/80 hover:border-emerald-300 shadow-[0_2px_10px_-8px_rgba(15,23,42,0.2)]'
+                      }`}
                     >
-                      <HelpCircle className="w-[18px] h-[18px] text-[#0B7A4B] shrink-0" />
-                      <span className="flex-1 text-[11.5px] sm:text-xs font-extrabold text-slate-900 leading-snug">
-                        {faq.q}
-                      </span>
-                      <ChevronDown
-                        className={`w-4 h-4 text-[#0B7A4B] shrink-0 transition-transform ${
-                          isOpen ? 'rotate-180' : ''
+                      <Icon
+                        className={`w-6 h-6 stroke-[1.9] ${
+                          selected ? 'text-[#044B2F]' : 'text-[#0B7A4B]'
                         }`}
                       />
+                      <span className="text-[9.5px] font-extrabold text-slate-800 leading-[1.18]">
+                        {topic.label}
+                      </span>
                     </button>
-                    {isOpen && (
-                      <div className="px-3.5 pb-3 pl-[42px] text-[11px] sm:text-xs text-slate-600 leading-relaxed">
-                        {faq.a}
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* FAQ Accordion Section */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[14px] font-extrabold text-slate-900">
+                  Pertanyaan yang Sering Ditanyakan (FAQ)
+                </h3>
+                {!activeTopic && !searchQuery.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllFaq((prev) => !prev)}
+                    className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#0B7A4B] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <span>{showAllFaq ? 'Ringkas' : 'Lihat Semua'}</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {visibleFaqs.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 text-center text-xs text-slate-500">
+                  Tidak ditemukan FAQ yang cocok dengan pencarian Anda. Coba kata kunci lain atau kirim pengaduan ke tim kami.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {visibleFaqs.map((faq) => {
+                    const isOpen = openFaqQuestion === faq.q;
+                    return (
+                      <div
+                        key={faq.q}
+                        className={`rounded-2xl border overflow-hidden transition ${
+                          isOpen
+                            ? 'bg-[#F2FBF6] border-emerald-200'
+                            : 'bg-white border-slate-200/80 hover:border-emerald-200'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setOpenFaqQuestion(isOpen ? null : faq.q)}
+                          className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left cursor-pointer"
+                        >
+                          <HelpCircle className="w-[18px] h-[18px] text-[#0B7A4B] shrink-0" />
+                          <span className="flex-1 text-[11.5px] font-extrabold text-slate-900 leading-snug">
+                            {faq.q}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-[#0B7A4B] shrink-0 transition-transform ${
+                              isOpen ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+                        {isOpen && (
+                          <div className="px-3.5 pb-3 pl-[42px] text-[11px] text-slate-600 leading-relaxed">
+                            {faq.a}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Cream Hint Card */}
+            <div className="rounded-2xl bg-[#FFF9E8] border border-[#F5E3AC]/90 px-3.5 py-3 flex items-start gap-2.5 mt-auto">
+              <Info className="w-4 h-4 text-[#C27803] shrink-0 mt-0.5" />
+              <div className="text-[11px] leading-snug">
+                <p className="font-extrabold text-slate-900">Belum menemukan jawaban?</p>
+                <p className="text-slate-700 mt-0.5">
+                  Silakan hubungi tim kami melalui formulir pengaduan di bawah ini.
+                </p>
+              </div>
             </div>
-          )}
-        </section>
 
-        {/* Cream Hint Card */}
-        <div className="rounded-2xl bg-[#FFF9E8] border border-[#F5E3AC]/90 px-3.5 py-3 flex items-start gap-2.5 mt-auto">
-          <Info className="w-4 h-4 text-[#C27803] shrink-0 mt-0.5" />
-          <div className="text-[11px] sm:text-xs leading-snug">
-            <p className="font-extrabold text-slate-900">Belum menemukan jawaban?</p>
-            <p className="text-slate-700 mt-0.5">
-              Silakan hubungi tim kami melalui formulir pengaduan di bawah ini.
-            </p>
-          </div>
-        </div>
+            {/* Dual Pill Action Buttons */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={handleWhatsAppClick}
+                className="gratoz-press py-3 px-3 rounded-full bg-white hover:bg-emerald-50 border-[1.5px] border-[#0B7A4B]/55 text-[#044B2F] text-[11.5px] font-extrabold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
+              >
+                <WhatsAppOutlineIcon className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                <span>Hubungi via WhatsApp</span>
+              </button>
 
-        {/* Dual Pill Action Buttons */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={handleWhatsAppClick}
-            className="gratoz-press py-3 px-3 rounded-full bg-white hover:bg-emerald-50 border-[1.5px] border-[#0B7A4B]/55 text-[#044B2F] text-[11.5px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
-          >
-            <MessageCircle className="w-4 h-4 text-[#0B7A4B] shrink-0" />
-            <span>Hubungi via WhatsApp</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleOpenComplaint}
+                className="gratoz-press py-3 px-3 rounded-full bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-[11.5px] font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
+              >
+                <PenSquare className="w-4 h-4 shrink-0" />
+                <span>Kirim Pengaduan</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-[0.95fr_1.15fr] gap-7 items-start">
+              {/* Left: Topik Bantuan 4×2 Grid */}
+              <section className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[19px] font-extrabold text-slate-900 tracking-tight">
+                    Topik Bantuan
+                  </h3>
+                  {activeTopic && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTopic(null)}
+                      className="text-xs font-extrabold text-[#0B7A4B] hover:underline cursor-pointer"
+                    >
+                      Reset Topik
+                    </button>
+                  )}
+                </div>
 
-          <button
-            type="button"
-            onClick={handleOpenComplaint}
-            className="gratoz-press py-3 px-3 rounded-full bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 text-[11.5px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
-          >
-            <PenSquare className="w-4 h-4 shrink-0" />
-            <span>Kirim Pengaduan</span>
-          </button>
-        </div>
+                <div className="grid grid-cols-4 gap-3">
+                  {filteredTopics.map((topic) => {
+                    const Icon = topic.icon;
+                    const selected = activeTopic === topic.key;
+                    return (
+                      <button
+                        key={topic.key}
+                        type="button"
+                        onClick={() => setActiveTopic(selected ? null : topic.key)}
+                        className={`gratoz-press rounded-2xl border p-3.5 flex flex-col items-center justify-center gap-2 text-center transition cursor-pointer min-h-[104px] ${
+                          selected
+                            ? 'bg-[#E6F5EE] border-[#0B7A4B] shadow-xs'
+                            : 'bg-white border-slate-200/80 hover:border-emerald-300 shadow-[0_3px_12px_-6px_rgba(15,23,42,0.14)]'
+                        }`}
+                      >
+                        <Icon
+                          className={`w-8 h-8 stroke-[1.9] ${
+                            selected ? 'text-[#044B2F]' : 'text-[#0B7A4B]'
+                          }`}
+                        />
+                        <span className="text-[12px] font-extrabold text-slate-900 leading-[1.18]">
+                          {topic.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Right: FAQ Accordion */}
+              <section className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[19px] font-extrabold text-slate-900 tracking-tight">
+                    Pertanyaan yang Sering Ditanyakan (FAQ)
+                  </h3>
+                  {!activeTopic && !searchQuery.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllFaq((prev) => !prev)}
+                      className="inline-flex items-center gap-0.5 text-xs font-extrabold text-[#0B7A4B] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>{showAllFaq ? 'Ringkas' : 'Lihat Semua'}</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {visibleFaqs.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-slate-200/80 p-6 text-center text-xs text-slate-500">
+                    Tidak ditemukan FAQ yang cocok dengan pencarian Anda. Coba kata kunci lain atau kirim pengaduan ke tim kami.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {visibleFaqs.map((faq) => {
+                      const isOpen = openFaqQuestion === faq.q;
+                      return (
+                        <div
+                          key={faq.q}
+                          className={`rounded-2xl border overflow-hidden transition ${
+                            isOpen
+                              ? 'bg-[#EAF7F0] border-emerald-200'
+                              : 'bg-[#F3FAF6] border-emerald-100/90 hover:border-emerald-200'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setOpenFaqQuestion(isOpen ? null : faq.q)}
+                            className="w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer"
+                          >
+                            <HelpCircle className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+                            <span className="flex-1 text-[13.5px] font-extrabold text-slate-900 leading-snug">
+                              {faq.q}
+                            </span>
+                            <ChevronDown
+                              className={`w-4.5 h-4.5 text-[#0B7A4B] shrink-0 transition-transform ${
+                                isOpen ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {isOpen && (
+                            <div className="px-4 pb-3.5 pl-[48px] text-[13px] text-slate-700 leading-relaxed">
+                              {faq.a}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Bottom 1-Row Callout + WhatsApp + Kirim Pengaduan Buttons */}
+            <div className="grid grid-cols-[1.15fr_auto_auto] gap-4 items-center pt-1">
+              <div className="rounded-2xl bg-[#FFF8E4] border border-[#F5E3AC]/90 px-5 py-3.5 flex items-center gap-3.5">
+                <Info className="w-6 h-6 text-[#D97706] shrink-0" />
+                <div className="leading-snug min-w-0">
+                  <p className="text-[15.5px] font-extrabold text-[#044B2F]">
+                    Belum menemukan jawaban?
+                  </p>
+                  <p className="text-[12.5px] text-slate-700 mt-0.5">
+                    Silakan hubungi tim kami melalui formulir pengaduan di bawah ini.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleWhatsAppClick}
+                className="gratoz-press px-7 py-3.5 rounded-full bg-white hover:bg-emerald-50 border-[1.5px] border-[#0B7A4B]/70 text-[#044B2F] text-[14px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-2xs cursor-pointer whitespace-nowrap transition"
+              >
+                <WhatsAppOutlineIcon className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+                <span>Hubungi via WhatsApp</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenComplaint}
+                className="gratoz-press px-8 py-3.5 rounded-full bg-[#FFD23F] hover:bg-[#F5B700] text-[#044B2F] text-[14px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-sm cursor-pointer whitespace-nowrap transition"
+              >
+                <PenSquare className="w-5 h-5 shrink-0" />
+                <span>Kirim Pengaduan</span>
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Complaint Form Modal / Bottom Sheet */}

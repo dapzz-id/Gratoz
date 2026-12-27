@@ -30,6 +30,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import type { AuditLogEntry, Offer, PartnerSummary } from '../../types/gratoz';
 import { AdminPartnerVerificationDetail } from './AdminPartnerVerificationDetail';
+import { AdminDesktopHeroPortal } from './AdminHeroSlot';
 import { formatDateId } from '../../utils/format';
 import {
   AdminClipboardUserOutlineSvg,
@@ -302,8 +303,486 @@ export function AdminPartnerApplicationsView({
 
   return (
     <div className={isMobileView ? 'bg-white min-h-full' : ''}>
-      {/* Seamless Diagonal Emerald Hero */}
-      <div className={isMobileView ? 'rounded-none' : 'rounded-3xl overflow-hidden shadow-md border border-emerald-900/10'}>
+      {!isMobileView ? (
+        <div className="space-y-4">
+          {/* Desktop Emerald Wave Hero Banner */}
+          <AdminDesktopHeroPortal>
+          <section
+            className="relative overflow-hidden rounded-[26px] text-white px-7 py-5 min-h-[124px] flex items-center justify-between gap-6 shadow-[0_14px_34px_-16px_rgba(4,75,47,0.52)]"
+            style={{
+              background:
+                'linear-gradient(112deg, #035A38 0%, #087A45 46%, #149A48 78%, #22B84F 100%)',
+            }}
+          >
+            <svg
+              viewBox="0 0 1200 140"
+              fill="none"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              aria-hidden="true"
+            >
+              <path d="M0 0H295C210 52 115 92 0 132V0Z" fill="#023F27" fillOpacity="0.28" />
+              <path d="M680 140C855 88 1020 58 1200 10V140H680Z" fill="#4ADE80" fillOpacity="0.34" />
+            </svg>
+
+            <div className="relative z-10 flex items-center gap-5 min-w-0 flex-1">
+              <AdminClipboardUserOutlineSvg className="w-16 h-[70px] shrink-0" />
+              <span className="h-[68px] w-px bg-white/35 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-[31px] font-black leading-[1.08] tracking-tight">
+                  Daftar Pengajuan &amp; Registrasi Mitra
+                </h2>
+                <p className="text-[14.5px] text-emerald-50/95 font-medium">
+                  Kelola pengajuan mitra baru, periksa kelengkapan data, verifikasi dokumen, dan tetapkan status registrasi.
+                </p>
+              </div>
+            </div>
+
+            <ProspectStorePlusSvg className="relative z-10 w-[112px] h-[102px] shrink-0 -my-2 drop-shadow-[0_8px_16px_rgba(2,44,27,0.28)]" />
+          </section>
+          </AdminDesktopHeroPortal>
+
+          {/* 5 Pastel KPI Tiles Row */}
+          <div className="grid grid-cols-5 gap-3.5">
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('semua');
+                setPage(1);
+              }}
+              className={`gratoz-press rounded-[20px] bg-[#EEFBF3] border border-[#D4F3E0] px-5 py-4 flex items-center gap-4 text-left cursor-pointer transition ${
+                statusFilter === 'semua' ? 'ring-2 ring-[#0B7A4B]/45' : 'hover:border-[#0B7A4B]/40'
+              }`}
+            >
+              <KpiDocGreenSvg className="w-10 h-10 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[28px] font-black text-slate-950 leading-none tabular-nums">
+                  {partners.length}
+                </p>
+                <p className="text-[12.5px] font-bold text-slate-800 mt-1 leading-tight">
+                  Total Pengajuan
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('menunggu');
+                setPage(1);
+              }}
+              className={`gratoz-press rounded-[20px] bg-[#EEF6FF] border border-[#D7E9FF] px-5 py-4 flex items-center gap-4 text-left cursor-pointer transition ${
+                statusFilter === 'menunggu' ? 'ring-2 ring-sky-500/45' : 'hover:border-sky-400/50'
+              }`}
+            >
+              <KpiHourglassBlueSvg className="w-10 h-10 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[28px] font-black text-slate-950 leading-none tabular-nums">
+                  {pendingCount}
+                </p>
+                <p className="text-[12.5px] font-bold text-slate-800 mt-1 leading-tight">
+                  Menunggu Verifikasi
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('siap_aktivasi');
+                setPage(1);
+              }}
+              title="Mitra yang sudah disetujui dan belum memiliki program penawaran aktif"
+              className={`gratoz-press rounded-[20px] bg-[#FFF9EB] border border-[#FCE9BA] px-5 py-4 flex items-center gap-4 text-left cursor-pointer transition ${
+                statusFilter === 'siap_aktivasi' ? 'ring-2 ring-amber-500/45' : 'hover:border-amber-400/60'
+              }`}
+            >
+              <KpiCheckGoldSvg className="w-10 h-10 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[28px] font-black text-slate-950 leading-none tabular-nums">
+                  {readyToActivateCount}
+                </p>
+                <p className="text-[12.5px] font-bold text-slate-800 mt-1 leading-tight">
+                  Disetujui (Siap Aktivasi)
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('ditolak');
+                setPage(1);
+              }}
+              className={`gratoz-press rounded-[20px] bg-[#FFF1F3] border border-[#FCD9DF] px-5 py-4 flex items-center gap-4 text-left cursor-pointer transition ${
+                statusFilter === 'ditolak' ? 'ring-2 ring-rose-400/45' : 'hover:border-rose-300'
+              }`}
+            >
+              <KpiXCircleRedSvg className="w-10 h-10 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[28px] font-black text-slate-950 leading-none tabular-nums">
+                  {rejectedCount}
+                </p>
+                <p className="text-[12.5px] font-bold text-slate-800 mt-1 leading-tight">
+                  Ditolak
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('disetujui');
+                setPage(1);
+              }}
+              className={`gratoz-press rounded-[20px] bg-[#F4F0FF] border border-[#E4DCFF] px-5 py-4 flex items-center gap-4 text-left cursor-pointer transition ${
+                statusFilter === 'disetujui' ? 'ring-2 ring-violet-500/45' : 'hover:border-violet-300'
+              }`}
+            >
+              <KpiUserPlusVioletSvg className="w-10 h-10 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[28px] font-black text-slate-950 leading-none tabular-nums">
+                  {activeCount}
+                </p>
+                <p className="text-[12.5px] font-bold text-slate-800 mt-1 leading-tight">
+                  Mitra Aktif
+                </p>
+              </div>
+            </button>
+          </div>
+
+          {/* Combined Pills + Search + Filter Row */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 shrink-0">
+              {(
+                [
+                  { key: 'semua' as StatusPillKey, label: 'Semua', count: partners.length },
+                  { key: 'menunggu' as StatusPillKey, label: 'Menunggu', count: pendingCount },
+                  { key: 'disetujui' as StatusPillKey, label: 'Disetujui', count: activeCount },
+                  { key: 'ditolak' as StatusPillKey, label: 'Ditolak', count: rejectedCount },
+                ]
+              ).map((pill) => {
+                const active = statusFilter === pill.key;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(pill.key);
+                      setPage(1);
+                    }}
+                    className={`gratoz-press px-5 py-2.5 rounded-full text-[13.5px] font-extrabold whitespace-nowrap cursor-pointer transition ${
+                      active
+                        ? 'bg-[#0B6B43] text-white shadow-sm'
+                        : 'bg-white border border-slate-200/90 text-slate-800 hover:bg-emerald-50/70 shadow-2xs'
+                    }`}
+                  >
+                    {pill.label} ({pill.count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="w-4.5 h-4.5 text-[#0A6A42] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Cari nama usaha, pemilik, atau ID pengajuan..."
+                className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white border border-slate-200/95 text-[13.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] shadow-2xs"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className={`gratoz-press px-5 py-2.5 rounded-full border text-[13.5px] font-extrabold inline-flex items-center gap-2 shrink-0 cursor-pointer transition shadow-2xs ${
+                showFilters || catFilter !== 'all' || statusFilter === 'siap_aktivasi'
+                  ? 'bg-emerald-50 border-[#0B7A4B] text-[#044B2F]'
+                  : 'bg-white border-slate-200/95 text-slate-800 hover:bg-slate-50'
+              }`}
+            >
+              <Filter className="w-4 h-4 text-[#0A6A42]" />
+              <span>Filter</span>
+              <ChevronDown className="w-4 h-4 text-[#0A6A42]" />
+            </button>
+          </div>
+
+          {showFilters && (
+            <div className="bg-white rounded-2xl border border-slate-200 px-4 py-2.5 flex flex-wrap items-center gap-3 shadow-2xs">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-500">Kategori:</span>
+                {(
+                  [
+                    { key: 'all', label: 'Semua Kategori' },
+                    { key: 'food', label: 'FOOD' },
+                    { key: 'fun', label: 'FUN' },
+                  ] as const
+                ).map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => {
+                      setCatFilter(c.key);
+                      setPage(1);
+                    }}
+                    className={`px-3.5 py-1 rounded-full text-xs font-extrabold cursor-pointer ${
+                      catFilter === c.key ? 'bg-[#0B6B43] text-white' : 'bg-slate-50 border border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              <span className="h-5 w-px bg-slate-200 hidden sm:block" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter(statusFilter === 'siap_aktivasi' ? 'semua' : 'siap_aktivasi');
+                  setPage(1);
+                }}
+                className={`px-3.5 py-1 rounded-full text-xs font-extrabold cursor-pointer ${
+                  statusFilter === 'siap_aktivasi'
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-[#FFF9EB] border border-[#FCE9BA] text-[#92400E]'
+                }`}
+              >
+                Hanya Siap Aktivasi ({readyToActivateCount})
+              </button>
+            </div>
+          )}
+
+          {/* Main 2-Column Content Grid */}
+          <div className="grid grid-cols-12 gap-5 items-start">
+            {/* Left Column: 5 Stacked Partner Rows + Pagination */}
+            <div className="col-span-7 space-y-3">
+              <div className="bg-white rounded-[24px] border border-slate-200/80 shadow-[0_10px_28px_-16px_rgba(4,75,47,0.18)] divide-y divide-slate-100 overflow-hidden">
+                {pageItems.length === 0 ? (
+                  <div className="p-12 text-center space-y-2">
+                    <Store className="w-10 h-10 text-slate-300 mx-auto" />
+                    <p className="text-sm font-extrabold text-slate-700">
+                      Belum ada pengajuan mitra pada filter ini
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Pilih filter <strong>Semua</strong> atau klik <strong>Registrasi Manual</strong>.
+                    </p>
+                  </div>
+                ) : (
+                  pageItems.map((p) => {
+                    const CatIcon = getCatIcon(p);
+                    const primaryBranch = p.branches?.[0];
+                    const loc = primaryBranch
+                      ? primaryBranch.district || primaryBranch.city
+                      : 'Indonesia';
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSelected(p)}
+                        className="w-full px-4 py-3 flex items-center gap-3.5 text-left hover:bg-emerald-50/40 cursor-pointer transition"
+                      >
+                        <img
+                          src={p.logo_url || p.cover_url || getCategoryThumb(p.category_focus, p.name)}
+                          alt={p.name}
+                          className="w-[126px] h-[78px] rounded-xl object-cover shrink-0 border border-slate-200/70"
+                        />
+
+                        <div className="flex-1 min-w-0 space-y-0.5">
+                          <h4 className="font-black text-[15.5px] text-slate-900 truncate leading-snug">
+                            {p.name}
+                          </h4>
+                          <p className="text-[12px] text-slate-700 font-semibold flex items-center gap-1.5 truncate">
+                            <CatIcon className="w-3.5 h-3.5 text-[#0A6A42] shrink-0" />
+                            <span className="truncate">
+                              <span className="uppercase font-extrabold">{p.category_focus}</span> – {p.business_type}
+                            </span>
+                          </p>
+                          <p className="text-[12px] text-slate-700 font-semibold flex items-center gap-1.5 truncate">
+                            <MapPin className="w-3.5 h-3.5 text-[#0A6A42] shrink-0" />
+                            <span className="truncate">{loc}</span>
+                          </p>
+                          <p className="text-[12px] text-slate-700 font-semibold flex items-center gap-1.5 truncate">
+                            <User className="w-3.5 h-3.5 text-[#0A6A42] shrink-0" />
+                            <span className="truncate">
+                              {p.owner?.name?.split('(')[0]?.trim() || 'Mitra GRATOZ'}
+                            </span>
+                          </p>
+                        </div>
+
+                        <div className="w-[205px] shrink-0 space-y-1.5 pl-3 border-l border-slate-100">
+                          {renderStatusPill(p)}
+                          <p className="text-[11px] text-slate-700 font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                            <Calendar className="w-3.5 h-3.5 text-[#0A6A42] shrink-0" />
+                            <span>
+                              {p.status === 'active'
+                                ? (p.offers_count ?? 0) === 0
+                                  ? 'Disetujui:'
+                                  : 'Aktif:'
+                                : p.status === 'suspended'
+                                ? 'Ditolak:'
+                                : 'Diajukan:'}{' '}
+                              {formatDateId(p.created_at)}
+                            </span>
+                          </p>
+                          {p.status === 'suspended' && p.rejection_reason ? (
+                            <p className="text-[11px] text-rose-700 font-semibold flex items-center gap-1.5 truncate">
+                              <FileText className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                              <span className="truncate">Alasan: {p.rejection_reason}</span>
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-slate-700 font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                              <Store className="w-3.5 h-3.5 text-[#0A6A42] shrink-0" />
+                              <span>
+                                {p.branches?.length ?? 0} Cabang • {p.offers_count ?? 0} Program
+                              </span>
+                            </p>
+                          )}
+                        </div>
+
+                        <ChevronRight className="w-5 h-5 text-[#0A6A42] stroke-[2.3] shrink-0" />
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Pagination Row under Left List */}
+              <div className="flex items-center justify-between gap-4 text-[13px] text-slate-600 px-1">
+                <span>
+                  Menampilkan {filtered.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1} –{' '}
+                  {Math.min(safePage * PAGE_SIZE, filtered.length)} dari {filtered.length} pengajuan
+                </span>
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center disabled:opacity-40 cursor-pointer hover:bg-slate-50"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    {(() => {
+                      const pages: (number | 'dots')[] = [];
+                      if (totalPages <= 5) {
+                        for (let i = 1; i <= totalPages; i++) pages.push(i);
+                      } else {
+                        const start = Math.max(1, Math.min(safePage - 1, totalPages - 3));
+                        for (let i = start; i <= Math.min(totalPages - 1, start + 2); i++) pages.push(i);
+                        if (start + 2 < totalPages - 1) pages.push('dots');
+                        pages.push(totalPages);
+                      }
+                      return pages.map((entry, idx) =>
+                        entry === 'dots' ? (
+                          <span key={`ad-${idx}`} className="px-1.5 text-slate-400 font-bold">
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={entry}
+                            type="button"
+                            onClick={() => setPage(entry)}
+                            className={`w-8 h-8 rounded-lg text-[13px] font-extrabold flex items-center justify-center cursor-pointer ${
+                              entry === safePage
+                                ? 'bg-[#0B6B43] text-white shadow-2xs'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {entry}
+                          </button>
+                        )
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center disabled:opacity-40 cursor-pointer hover:bg-slate-50"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right Column: Proses Registrasi Mitra + 3 Action Tiles */}
+            <div className="col-span-5 space-y-5">
+              <div className="bg-white rounded-[24px] border border-slate-200/80 shadow-[0_10px_28px_-16px_rgba(4,75,47,0.18)] p-5 space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <FileText className="w-6 h-6 text-[#0A6A42] shrink-0" />
+                  <h3 className="text-[20px] font-black text-slate-900 tracking-tight">
+                    Proses Registrasi Mitra
+                  </h3>
+                </div>
+
+                <div className="rounded-2xl bg-[#EEFBF3] border border-[#D4F3E0] px-3 py-7 flex items-start justify-between gap-1">
+                  {REGISTRATION_STEPS.map((step, idx) => {
+                    const Icon = step.icon;
+                    return (
+                      <div key={step.key} className="contents">
+                        <div className="flex-1 min-w-0 flex flex-col items-center text-center gap-2.5">
+                          <Icon className="w-9 h-9 text-[#0A6A42] stroke-[2]" />
+                          <span className="text-[12.5px] font-bold text-slate-800 leading-[1.2] px-0.5">
+                            {step.label}
+                          </span>
+                        </div>
+                        {idx < REGISTRATION_STEPS.length - 1 && (
+                          <ChevronRight className="w-5 h-5 text-[#0A6A42]/80 shrink-0 mt-2 stroke-[2.2]" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3.5">
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  className="gratoz-press min-h-[108px] px-3 py-4 rounded-[20px] bg-white border-[1.8px] border-[#0A6A42]/75 hover:bg-emerald-50 text-[#044B2F] flex flex-col items-center justify-center gap-2 cursor-pointer transition shadow-2xs"
+                >
+                  <Download className="w-7 h-7 text-[#0A6A42] stroke-[2.2]" />
+                  <span className="text-[14.5px] font-extrabold leading-tight text-center">
+                    Unduh Daftar
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => (onExportReport ? onExportReport() : onOpenOverview())}
+                  className="gratoz-press min-h-[108px] px-3 py-4 rounded-[20px] bg-white border-[1.8px] border-[#0A6A42]/75 hover:bg-emerald-50 text-[#044B2F] flex flex-col items-center justify-center gap-2 cursor-pointer transition shadow-2xs"
+                >
+                  <BarChart3 className="w-7 h-7 text-[#0A6A42] stroke-[2.2]" />
+                  <span className="text-[14.5px] font-extrabold leading-tight text-center">
+                    Ekspor Laporan
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAddOpen(true)}
+                  className="gratoz-press min-h-[108px] px-3 py-4 rounded-[20px] text-white flex flex-col items-center justify-center gap-2 shadow-[0_12px_24px_-10px_rgba(11,122,75,0.68)] cursor-pointer transition"
+                  style={{
+                    background: 'linear-gradient(180deg, #16A34A 0%, #0B7A4B 62%, #045A38 100%)',
+                  }}
+                >
+                  <PlusCircle className="w-7 h-7 stroke-[2.2]" />
+                  <span className="text-[14.5px] font-black leading-tight text-center">
+                    Registrasi Manual
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+      /* Seamless Diagonal Emerald Hero (Mobile) */
+      <div className="rounded-none">
         <section
           className={`relative overflow-hidden text-white ${
             isMobileView ? 'px-3.5 pt-3.5 pb-9' : 'px-7 pt-5 pb-11'
@@ -747,6 +1226,7 @@ export function AdminPartnerApplicationsView({
           </div>
         </div>
       </div>
+      )}
 
       {/* Manual Partner Registration Modal */}
       {addOpen &&

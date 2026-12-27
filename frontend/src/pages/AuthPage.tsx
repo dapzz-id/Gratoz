@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Mail,
   Percent,
   Phone,
   RotateCw,
@@ -69,13 +70,13 @@ function GratozSmileWordmark({
   );
 }
 
-function OtpPhoneIllustration() {
+function OtpPhoneIllustration({ className = 'w-[152px] h-[128px]' }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 172 146"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="w-[152px] h-[128px] shrink-0"
+      className={`${className} shrink-0`}
       aria-hidden="true"
     >
       {/* Soft warm glow circle behind phone */}
@@ -348,17 +349,17 @@ export function AuthPage() {
   const authCardContent = (
     <div className="space-y-4">
       {/* Top Segmented Tabs matching reference image */}
-      <div className="bg-[#F3F5F7] p-1 rounded-full grid grid-cols-2 gap-1">
+      <div className="bg-[#EAF4EE] p-1 rounded-full grid grid-cols-2 gap-1">
         <button
           type="button"
           onClick={() => {
             setAuthTab('login');
             setLoginMethod('password');
           }}
-          className={`gratoz-press py-2.5 px-3 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          className={`gratoz-press py-2.5 px-3 rounded-full text-xs sm:text-[13px] font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${
             authTab === 'login'
               ? 'bg-[#044B2F] text-white shadow-sm'
-              : 'text-slate-700 hover:text-slate-900'
+              : 'text-[#044B2F] hover:bg-white/60'
           }`}
         >
           <UserIcon className="w-4 h-4" />
@@ -367,10 +368,10 @@ export function AuthPage() {
         <button
           type="button"
           onClick={() => setAuthTab('register')}
-          className={`gratoz-press py-2.5 px-3 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          className={`gratoz-press py-2.5 px-3 rounded-full text-xs sm:text-[13px] font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${
             authTab === 'register'
               ? 'bg-[#044B2F] text-white shadow-sm'
-              : 'text-slate-700 hover:text-slate-900'
+              : 'text-[#044B2F] hover:bg-white/60'
           }`}
         >
           <UserPlus className="w-4 h-4" />
@@ -735,10 +736,10 @@ export function AuthPage() {
             <input
               type={showPassword ? 'text' : 'password'}
               required
-              minLength={6}
+              minLength={8}
               value={regPassword}
               onChange={(e) => setRegPassword(e.target.value)}
-              placeholder="Buat kata sandi (min. 6 karakter)"
+              placeholder="Buat kata sandi (min. 8 karakter)"
               className="w-full pl-11 pr-11 py-2.5 rounded-full border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
             />
             <button
@@ -762,17 +763,17 @@ export function AuthPage() {
       )}
 
       {/* Bottom Promo Strip matching reference image */}
-      <div className="rounded-2xl bg-[#EEF7F2] border border-emerald-100/90 p-2.5 flex items-center gap-2.5">
+      <div className="rounded-2xl bg-[#EEF7F2] border border-emerald-100/90 px-3.5 py-2.5 flex items-center gap-3">
         <img
-          src="/images/ayam-geprek.jpg"
+          src="/images/member-greeting-dish.png"
           alt="Hidangan gratis GRATOZ"
-          className="w-12 h-11 rounded-xl object-cover shrink-0 shadow-2xs"
+          className="w-12 h-12 rounded-full object-contain shrink-0 drop-shadow-xs"
         />
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="text-[11px] font-extrabold text-slate-900 truncate">
+          <p className="text-[12px] font-extrabold text-slate-900 truncate">
             {authTab === 'login' ? 'Belum punya akun GRATOZ?' : 'Sudah punya akun GRATOZ?'}
           </p>
-          <p className="text-[9.5px] text-slate-600 mt-0.5 truncate">
+          <p className="text-[10.5px] text-slate-600 mt-0.5 truncate">
             {authTab === 'login'
               ? 'Daftar sekarang, gratis dan mudah!'
               : 'Masuk untuk lihat voucher aktifmu.'}
@@ -784,7 +785,7 @@ export function AuthPage() {
             setAuthTab(authTab === 'login' ? 'register' : 'login');
             setLoginMethod('password');
           }}
-          className="gratoz-press px-3 py-1.5 rounded-full bg-white border border-[#0B7A4B]/40 hover:bg-emerald-50 text-[#044B2F] text-[10.5px] font-extrabold inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
+          className="gratoz-press px-3.5 py-2 rounded-full bg-white border border-[#0B7A4B]/45 hover:bg-emerald-50 text-[#044B2F] text-[11px] font-extrabold inline-flex items-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
         >
           <span>{authTab === 'login' ? 'Daftar Sekarang' : 'Masuk'}</span>
           <ChevronRight className="w-3.5 h-3.5" />
@@ -800,9 +801,13 @@ export function AuthPage() {
     const otpCardBody = (
       <form
         onSubmit={handleVerifyOtp}
-        className="gratoz-pop bg-white rounded-[26px] border border-slate-200/85 shadow-[0_14px_34px_-12px_rgba(4,75,47,0.16)] p-4 sm:p-5 space-y-4"
+        className={`gratoz-pop bg-white rounded-[30px] border border-slate-200/85 shadow-[0_24px_56px_-18px_rgba(4,75,47,0.22)] ${
+          isMobileView ? 'p-4 sm:p-5 space-y-4' : 'p-7 lg:p-8 space-y-5'
+        }`}
       >
-        <label className="block text-sm font-extrabold text-slate-900">Kode OTP</label>
+        <label className={`block font-extrabold text-slate-900 ${isMobileView ? 'text-sm' : 'text-base'}`}>
+          Kode OTP
+        </label>
 
         {/* 6 Individual OTP Digit Boxes */}
         <div className="relative">
@@ -818,14 +823,14 @@ export function AuthPage() {
             aria-label="Masukkan 6 Digit Kode OTP"
             className="peer absolute inset-0 w-full h-full opacity-0 cursor-text z-10"
           />
-          <div className="grid grid-cols-6 gap-2 pointer-events-none">
+          <div className={`grid grid-cols-6 pointer-events-none ${isMobileView ? 'gap-2' : 'gap-2.5'}`}>
             {Array.from({ length: 6 }, (_, i) => {
               const digit = otpCode[i] || '';
               const isActiveCell = otpCode.length === i || (i === 5 && otpCode.length === 6);
               return (
                 <div
                   key={i}
-                  className={`h-[52px] rounded-xl border-[1.5px] flex items-center justify-center text-[22px] font-extrabold transition ${
+                  className={`${isMobileView ? 'h-[52px] text-[22px]' : 'h-[62px] text-[26px]'} rounded-xl border-[1.5px] flex items-center justify-center font-extrabold transition ${
                     digit
                       ? 'border-[#0B7A4B] bg-[#F4FCF7] text-[#044B2F]'
                       : isActiveCell
@@ -841,7 +846,7 @@ export function AuthPage() {
         </div>
 
         {/* Countdown Timer */}
-        <div className="flex items-center justify-center gap-1.5 text-xs text-slate-600">
+        <div className={`flex items-center justify-center gap-1.5 text-slate-600 ${isMobileView ? 'text-xs' : 'text-[13px]'}`}>
           <Clock className="w-4 h-4 text-[#0B7A4B] shrink-0" />
           <span>Kode berlaku selama</span>
           <span className="font-mono font-extrabold text-[#044B2F]">
@@ -853,7 +858,9 @@ export function AuthPage() {
         <button
           type="submit"
           disabled={submitting || otpCode.length < 6}
-          className="gratoz-press w-full py-3.5 rounded-full bg-[#F5B700] hover:bg-[#D99B00] disabled:opacity-55 text-slate-950 font-extrabold text-[15px] shadow-sm cursor-pointer transition"
+          className={`gratoz-press w-full rounded-full bg-[#F5B700] hover:bg-[#D99B00] disabled:opacity-55 text-slate-950 font-extrabold shadow-sm cursor-pointer transition ${
+            isMobileView ? 'py-3.5 text-[15px]' : 'py-3.5 text-[16px]'
+          }`}
         >
           {submitting ? 'Memverifikasi...' : 'Verifikasi'}
         </button>
@@ -863,18 +870,22 @@ export function AuthPage() {
           type="button"
           disabled={submitting}
           onClick={handleResendOtp}
-          className="gratoz-press w-full py-3 rounded-full bg-white hover:bg-emerald-50 border border-[#0B7A4B]/45 text-[#044B2F] font-extrabold text-xs inline-flex items-center justify-center gap-2 cursor-pointer transition"
+          className={`gratoz-press w-full rounded-full bg-white hover:bg-emerald-50 border border-[#0B7A4B]/55 text-[#044B2F] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition ${
+            isMobileView ? 'py-3 text-xs' : 'py-3 text-[14px]'
+          }`}
         >
           <RotateCw className={`w-4 h-4 ${submitting ? 'animate-spin' : ''}`} />
           <span>Kirim Ulang Kode OTP</span>
         </button>
 
         {/* Keamanan Akun Info Strip */}
-        <div className="rounded-2xl bg-[#EDF7F2] px-3.5 py-3 flex items-center gap-3">
-          <ShieldCheck className="w-8 h-8 text-[#044B2F] shrink-0 stroke-[2]" />
+        <div className={`rounded-2xl bg-[#EDF7F2] flex items-center gap-3.5 ${isMobileView ? 'px-3.5 py-3' : 'px-4 py-3.5'}`}>
+          <ShieldCheck className={`${isMobileView ? 'w-8 h-8' : 'w-9 h-9'} text-[#044B2F] shrink-0 stroke-[2]`} />
           <div className="min-w-0 leading-snug">
-            <p className="text-xs font-extrabold text-slate-900">Keamanan Akun</p>
-            <p className="text-[10.5px] text-slate-600 mt-0.5">
+            <p className={`${isMobileView ? 'text-xs' : 'text-[13.5px]'} font-extrabold text-slate-900`}>
+              Keamanan Akun
+            </p>
+            <p className={`${isMobileView ? 'text-[10.5px]' : 'text-[12px]'} text-slate-600 mt-0.5`}>
               Kode OTP digunakan untuk memverifikasi {isEmailOtp ? 'email' : 'nomor HP'} Anda dan menjaga keamanan akun GRATOZ.
             </p>
           </div>
@@ -958,32 +969,81 @@ export function AuthPage() {
     }
 
     return (
-      <div className="min-h-[calc(100vh-4.5rem)] bg-[#F3F8F5] flex items-center justify-center px-6 py-10">
-        <div className="relative max-w-md w-full bg-[#FAFCFB] rounded-[32px] border border-slate-200 shadow-2xl overflow-hidden pb-12">
-          <svg
-            viewBox="0 0 412 160"
-            fill="none"
-            preserveAspectRatio="none"
-            className="absolute inset-x-0 top-0 w-full h-[150px] pointer-events-none"
-            aria-hidden="true"
-          >
-            <path d="M0 0H412V104C330 74 260 144 175 102C95 62 42 100 0 84V0Z" fill="#EAF7F0" />
-            <path d="M0 22C78 6 140 46 225 26C295 10 355 2 412 20V0H0V22Z" fill="#0B7A4B" />
-          </svg>
-          <div className="relative z-10">
-            {otpHeaderAndHero}
-            <div className="px-4">{otpCardBody}</div>
+      <div className="relative flex-1 min-h-[calc(100vh-72px)] w-full overflow-hidden bg-gradient-to-br from-[#EAF8F1] via-[#F6FCF8] to-[#ECF9F2] flex items-center">
+        {/* Top layered mint & deep emerald wave matching Desktop OTP Reference */}
+        <svg
+          viewBox="0 0 1440 240"
+          fill="none"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 top-0 w-full h-[210px] pointer-events-none"
+          aria-hidden="true"
+        >
+          <path d="M0 0H1440V80C1280 28 1120 130 920 82C720 34 520 112 310 64C180 34 80 120 0 170V0Z" fill="#BFEBD0" fillOpacity="0.48" />
+          <path d="M0 0H420C280 42 150 96 0 164V0Z" fill="#0B7A4B" />
+          <path d="M0 0H260C165 36 82 78 0 118V0Z" fill="#065F3B" />
+          <path d="M1080 0H1440V145C1345 96 1235 46 1080 0Z" fill="#86EFAC" fillOpacity="0.34" />
+        </svg>
+
+        {/* Bottom layered golden-yellow & deep forest emerald wave */}
+        <svg
+          viewBox="0 0 1440 160"
+          fill="none"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 w-full h-[116px] lg:h-[132px] pointer-events-none z-10"
+          aria-hidden="true"
+        >
+          <path
+            d="M0 20C200 72 440 138 730 118C1010 98 1230 128 1440 52V160H0V20Z"
+            fill="#FFD23F"
+          />
+          <path
+            d="M0 52C210 102 455 152 745 130C1025 108 1240 140 1440 68V160H0V52Z"
+            fill="#044B2F"
+          />
+        </svg>
+
+        <div className="relative z-20 max-w-7xl mx-auto w-full px-8 lg:px-12 py-12 pb-24 flex items-center justify-between gap-10">
+          {/* Left Hero: Big Phone Illustration + Title + Contact Chip */}
+          <div className="flex-1 flex items-center gap-6 lg:gap-8 min-w-0">
+            <OtpPhoneIllustration className="w-[240px] h-[204px] lg:w-[300px] lg:h-[256px] xl:w-[330px] xl:h-[280px] drop-shadow-[0_18px_28px_rgba(4,75,47,0.16)]" />
+
+            <div className="min-w-0 space-y-3.5">
+              <button
+                type="button"
+                onClick={() => setOtpSent(false)}
+                className="gratoz-press inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 hover:bg-white border border-emerald-200/80 text-[#044B2F] text-xs font-bold shadow-2xs cursor-pointer transition"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 stroke-[2.3]" />
+                <span>Ubah {isEmailOtp ? 'Email' : 'Nomor'}</span>
+              </button>
+
+              <h1 className="text-[40px] xl:text-[46px] font-extrabold leading-[1.06] tracking-tight text-[#044B2F]">
+                Verifikasi
+                <br />
+                {isEmailOtp ? 'Email Anda' : 'Nomor HP'}
+              </h1>
+
+              <p className="text-[15px] text-slate-700 leading-snug max-w-[290px]">
+                Masukkan kode OTP yang telah dikirim ke {isEmailOtp ? 'email' : 'nomor'} Anda
+              </p>
+
+              <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E1F4EA] border border-emerald-200/90 shadow-2xs max-w-full">
+                {isEmailOtp ? (
+                  <Mail className="w-4 h-4 text-[#044B2F] shrink-0" />
+                ) : (
+                  <Phone className="w-4 h-4 text-[#044B2F] shrink-0" />
+                )}
+                <span className="text-[15px] font-extrabold text-[#044B2F] truncate">
+                  {otpIdentifier}
+                </span>
+              </div>
+            </div>
           </div>
-          <svg
-            viewBox="0 0 412 50"
-            fill="none"
-            preserveAspectRatio="none"
-            className="absolute inset-x-0 bottom-0 w-full h-[46px] pointer-events-none"
-            aria-hidden="true"
-          >
-            <path d="M165 50C255 38 335 24 412 12V50H165Z" fill="#F5B700" />
-            <path d="M0 28C115 14 245 42 412 26V50H0V28Z" fill="#0B7A4B" />
-          </svg>
+
+          {/* Right Floating White OTP Card */}
+          <div className="w-full max-w-[460px] xl:max-w-[500px] shrink-0">
+            {otpCardBody}
+          </div>
         </div>
       </div>
     );
@@ -1082,76 +1142,111 @@ export function AuthPage() {
     );
   }
 
-  // DESKTOP WEB VIEW — Matching HD hero showcase + forest-framed white auth card
+  // DESKTOP WEB VIEW — Full-bleed bright hero matching desktop reference image
   return (
-    <div className="min-h-[calc(100vh-4.5rem)] bg-[#F3F8F5] flex items-center justify-center px-6 py-10">
-      <div className="max-w-5xl w-full rounded-[32px] overflow-hidden shadow-2xl border border-emerald-900/10 grid grid-cols-5 bg-white">
-        {/* Left Bright Hero Showcase */}
-        <div className="col-span-2 relative bg-[#FBF9F2] p-8 flex flex-col justify-between overflow-hidden min-h-[580px]">
-          <img
-            src="/images/auth-hero-hd.jpg"
-            alt="Pengguna GRATOZ menikmati penawaran gratis"
-            className="absolute inset-x-0 bottom-0 h-[62%] w-full object-cover object-[78%_14%] pointer-events-none select-none"
-          />
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background:
-                'linear-gradient(180deg, #FBF9F2 0%, rgba(251,249,242,0.98) 42%, rgba(251,249,242,0.22) 64%, rgba(251,249,242,0) 100%)',
-            }}
-          />
+    <div className="relative flex-1 min-h-[calc(100vh-72px)] w-full overflow-hidden bg-[#FBF9F2] flex items-center">
+      {/* Sunny Cafe Woman Hero Photo framed between left copy and right card */}
+      <img
+        src="/images/auth-hero-hd.jpg"
+        alt="Pengguna GRATOZ menikmati penawaran gratis"
+        className="absolute left-0 top-0 h-full w-[70%] xl:w-[66%] object-cover object-[76%_14%] pointer-events-none select-none"
+      />
 
-          <div className="relative z-10 space-y-4">
-            <GratozSmileWordmark />
+      {/* Smooth left readability fade so wordmark, headline & bullets stay razor sharp */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 w-[44%] pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(90deg, #FFFFFF 0%, #FBF9F2 42%, rgba(251,249,242,0.88) 64%, rgba(251,249,242,0) 100%)',
+        }}
+      />
 
-            <h1 className="font-extrabold text-[32px] leading-[1.1] tracking-tight text-[#044B2F]">
-              Temukan Berbagai
-              <br />
-              Penawaran{' '}
-              <span className="inline-block px-3 py-0.5 rounded-xl bg-[#FFD23F] text-[#044B2F] -rotate-1 shadow-xs">
-                Gratis
-              </span>
-            </h1>
+      {/* Right soft cream tint behind floating auth card */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-y-0 right-0 w-[48%] pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(270deg, #EAF6EF 0%, rgba(234,246,239,0.92) 55%, rgba(234,246,239,0) 100%)',
+        }}
+      />
 
-            <ul className="space-y-2 text-xs font-extrabold text-slate-900">
-              <li className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-[#044B2F] text-white flex items-center justify-center shrink-0">
-                  <Utensils className="w-3 h-3" />
-                </span>
-                <span>Makan &amp; Minum Gratis</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-[#044B2F] text-white flex items-center justify-center shrink-0">
-                  <Percent className="w-3 h-3" />
-                </span>
-                <span>Promo Menarik Mitra</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-[#044B2F] text-white flex items-center justify-center shrink-0">
-                  <Bell className="w-3 h-3" />
-                </span>
-                <span>Info Program Terbaru</span>
-              </li>
-            </ul>
-          </div>
+      {/* Curved Golden-Yellow & Forest-Green Bottom Wave spanning entire screen */}
+      <svg
+        viewBox="0 0 1440 160"
+        fill="none"
+        preserveAspectRatio="none"
+        className="absolute inset-x-0 bottom-0 w-full h-[116px] lg:h-[132px] pointer-events-none z-10"
+        aria-hidden="true"
+      >
+        <path
+          d="M0 16C180 96 420 132 700 112C980 92 1210 118 1440 42V160H0V16Z"
+          fill="#FFD23F"
+        />
+        <path
+          d="M0 44C190 118 440 146 720 124C1000 102 1220 130 1440 60V160H0V44Z"
+          fill="#044B2F"
+        />
+      </svg>
 
+      {/* Main Content Grid */}
+      <div className="relative z-20 max-w-7xl mx-auto w-full px-8 lg:px-12 py-10 pb-20 flex items-center justify-between gap-8">
+        {/* Left Copy & Highlights */}
+        <div className="w-[340px] lg:w-[370px] shrink-0 space-y-5 relative">
+          {/* Playful golden burst marks floating toward woman */}
           <svg
-            viewBox="0 0 400 40"
+            width="46"
+            height="46"
+            viewBox="0 0 46 46"
             fill="none"
-            preserveAspectRatio="none"
-            className="absolute inset-x-0 bottom-0 w-full h-9 pointer-events-none"
+            className="hidden xl:block absolute top-32 -right-8 text-[#FFD23F] pointer-events-none"
             aria-hidden="true"
           >
-            <path d="M0 18C130 0 270 0 400 22V40H0V18Z" fill="#FFD23F" />
-            <path d="M0 26C135 10 270 10 400 30V40H0V26Z" fill="#044B2F" />
+            <path d="M12 10L20 20" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />
+            <path d="M28 6L27 18" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" />
+            <path d="M6 26L17 27" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" />
           </svg>
+
+          <GratozSmileWordmark />
+
+          <h1 className="font-extrabold text-[40px] xl:text-[44px] leading-[1.06] tracking-tight text-[#044B2F]">
+            Temukan
+            <br />
+            Berbagai
+            <br />
+            Penawaran
+            <br />
+            <span className="inline-block mt-1.5 px-4 py-1 rounded-2xl bg-[#FFD23F] text-[#044B2F] -rotate-2 shadow-xs">
+              Gratis
+            </span>
+          </h1>
+
+          <ul className="space-y-2.5 pt-1 text-[13.5px] font-extrabold text-slate-900">
+            <li className="inline-flex items-center gap-2.5 pr-5 py-1 pl-1 rounded-full bg-white/95 backdrop-blur-xs shadow-2xs border border-slate-200/70">
+              <span className="w-8 h-8 rounded-full bg-[#044B2F] text-white flex items-center justify-center shrink-0">
+                <Utensils className="w-4 h-4" />
+              </span>
+              <span>Makan &amp; Minum Gratis</span>
+            </li>
+            <li className="inline-flex items-center gap-2.5 pr-5 py-1 pl-1 rounded-full bg-white/95 backdrop-blur-xs shadow-2xs border border-slate-200/70">
+              <span className="w-8 h-8 rounded-full bg-[#044B2F] text-white flex items-center justify-center shrink-0">
+                <Percent className="w-4 h-4" />
+              </span>
+              <span>Promo Menarik Mitra</span>
+            </li>
+            <li className="inline-flex items-center gap-2.5 pr-5 py-1 pl-1 rounded-full bg-white/95 backdrop-blur-xs shadow-2xs border border-slate-200/70">
+              <span className="w-8 h-8 rounded-full bg-[#044B2F] text-white flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4" />
+              </span>
+              <span>Info Program Terbaru</span>
+            </li>
+          </ul>
         </div>
 
-        {/* Right Forest-Framed White Card */}
-        <div className="col-span-3 bg-[#044B2F] p-6 lg:p-8 flex items-center justify-center">
-          <div className="w-full bg-white rounded-[28px] p-6 lg:p-7 shadow-xl">
-            {authCardContent}
-          </div>
+        {/* Right Floating White Rounded Auth Card */}
+        <div className="gratoz-pop w-full max-w-[490px] xl:max-w-[520px] shrink-0 bg-white rounded-[30px] p-7 xl:p-8 shadow-[0_24px_60px_-18px_rgba(4,75,47,0.28)] border border-emerald-900/10">
+          {authCardContent}
         </div>
       </div>
     </div>

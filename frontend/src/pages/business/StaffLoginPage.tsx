@@ -233,9 +233,199 @@ export function StaffLoginPage() {
   if (isMobileView) return screenContent;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-gradient-to-br from-[#EDF7F1] via-[#F7FAF8] to-[#FEF9E7] flex items-center justify-center p-6">
-      <div className="max-w-[430px] w-full rounded-[32px] overflow-hidden shadow-2xl border border-slate-200 bg-white">
-        {screenContent}
+    <div className="relative flex-1 min-h-[calc(100vh-73px)] w-full overflow-hidden bg-[#F4F8F5] flex items-center">
+      {/* Full-bleed sunlit cafe staff hero backdrop, shifted so the smiling couple frames cleanly on the left */}
+      <img
+        src="/images/staff-mitra-hero.jpg"
+        alt="Tim Staff Mitra GRATOZ"
+        className="absolute inset-y-0 left-[-6%] lg:left-[-10%] h-full w-[112%] lg:w-[96%] max-w-none object-cover object-[42%_30%] pointer-events-none select-none"
+      />
+      {/* Blurred soft cafe extension on the right edge behind the floating login card */}
+      <img
+        src="/images/staff-mitra-hero.jpg"
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-y-0 right-0 w-[44%] h-full object-cover object-right blur-md scale-110 opacity-70 pointer-events-none select-none"
+        style={{
+          WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 38%, black 100%)',
+          maskImage: 'linear-gradient(to right, transparent 0%, black 38%, black 100%)',
+        }}
+      />
+      {/* Smooth white upper scrim keeping GRATOZ Business headline crisp */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.88) 30%, rgba(255,255,255,0.18) 54%, rgba(255,255,255,0) 74%)',
+        }}
+      />
+      {/* Subtle left-edge readability wash */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 46% 42% at 24% 22%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0) 100%)',
+        }}
+      />
+
+      {/* Sweeping Bottom Green + Lime + Golden-Yellow Wave */}
+      <div className="absolute inset-x-0 bottom-0 h-[96px] pointer-events-none z-10 overflow-hidden">
+        <svg
+          viewBox="0 0 1440 120"
+          fill="none"
+          preserveAspectRatio="none"
+          className="absolute inset-0 w-full h-full"
+          aria-hidden="true"
+        >
+          <path d="M0 36C125 14 235 46 390 120H0V36Z" fill="#FFD23F" />
+          <path d="M0 64C150 38 300 72 520 96C800 126 1120 34 1440 6V120H0V64Z" fill="#0B8A4B" />
+          <path d="M620 120C890 88 1170 46 1440 18V120H620Z" fill="#4ADE80" fillOpacity="0.35" />
+          <path d="M840 120C1060 94 1260 64 1440 42V120H840Z" fill="#045A38" fillOpacity="0.65" />
+        </svg>
+        <Store className="w-12 h-12 text-white/30 absolute right-10 bottom-3.5" />
+      </div>
+
+      {/* Main 2-Column Content */}
+      <div className="relative z-20 max-w-7xl mx-auto w-full px-8 pt-5 pb-16 grid grid-cols-12 gap-8 items-start">
+        {/* Left Brand Copy floating above the Smiling Cafe Couple */}
+        <div className="col-span-6 lg:col-span-7 flex flex-col items-start">
+          <Link
+            to="/business"
+            className="gratoz-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 hover:bg-white border border-slate-200/80 text-[#044B2F] text-xs font-extrabold shadow-2xs backdrop-blur-xs mb-3"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Kembali ke Portal Mitra</span>
+          </Link>
+
+          <div className="text-center max-w-[520px] flex flex-col items-center space-y-2.5 pl-4">
+            <div className="flex items-center gap-3 justify-center">
+              <div className="inline-flex flex-col items-center leading-none">
+                <span className="font-black text-[46px] xl:text-[52px] tracking-tight text-[#045834]">
+                  GRATOZ
+                </span>
+                <svg width="160" height="16" viewBox="0 0 110 14" fill="none" className="-mt-2" aria-hidden="true">
+                  <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.6" strokeLinecap="round" />
+                </svg>
+              </div>
+              <span className="px-4 py-1.5 rounded-2xl bg-[#FFD23F] text-[#053C26] text-[22px] font-black shadow-xs -mt-2">
+                Business
+              </span>
+            </div>
+
+            <span className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-[#0B6B43] text-white text-[15px] font-extrabold shadow-sm">
+              <Users className="w-5 h-5" />
+              <span>Staff Mitra</span>
+            </span>
+
+            <h1 className="text-[36px] xl:text-[42px] font-black text-[#033A24] tracking-tight leading-[1.08] pt-1">
+              Akses Operasional Mitra
+            </h1>
+            <p className="text-[16px] font-semibold text-slate-800 leading-snug max-w-[440px]">
+              Validasi voucher, layanan member, dan dukung operasional penawaran.
+            </p>
+          </div>
+
+          {/* Open breathing window so the smiling cafe staff couple stays clearly framed */}
+          <div className="h-[290px]" aria-hidden="true" />
+        </div>
+
+        {/* Right Floating White Login Card */}
+        <div className="col-span-6 lg:col-span-5 flex items-center justify-end lg:pt-8">
+          <div className="gratoz-pop w-full max-w-[490px] bg-white rounded-[32px] border border-white/90 shadow-[0_24px_60px_-18px_rgba(4,75,47,0.28)] p-9 space-y-5">
+            <div className="text-center space-y-1">
+              <h2 className="text-[31px] font-black text-[#044B2F] tracking-tight">
+                Login Staff Mitra
+              </h2>
+              <p className="text-[14px] text-slate-700 font-medium">
+                Masuk dengan akun yang diberikan oleh Owner Mitra.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="relative">
+                <UserIcon className="w-5 h-5 text-[#0A6A42] absolute left-4.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="Username / Email Staff"
+                  className="w-full pl-12 pr-5 py-3.5 rounded-full bg-white border-[1.5px] border-[#0A6A42]/55 text-[15px] font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
+                />
+              </div>
+
+              <div className="relative">
+                <Lock className="w-5 h-5 text-[#0A6A42] absolute left-4.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Password"
+                  className="w-full pl-12 pr-12 py-3.5 rounded-full bg-white border-[1.5px] border-[#0A6A42]/55 text-[15px] font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                  className="absolute right-4.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between text-[13.5px] px-1 pt-0.5">
+                <label className="inline-flex items-center gap-2 text-slate-800 font-semibold cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="rounded border-slate-400 accent-[#0B7A4B] w-4 h-4"
+                  />
+                  <span>Ingat saya</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    showToast(
+                      'Untuk mengatur ulang kata sandi Staff, silakan hubungi Owner Mitra Anda.',
+                      'info'
+                    )
+                  }
+                  className="font-extrabold text-[#044B2F] hover:underline cursor-pointer"
+                >
+                  Lupa password?
+                </button>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="gratoz-press w-full py-3.5 rounded-full text-white text-[18px] font-black flex items-center justify-center gap-2.5 shadow-[0_10px_22px_-6px_rgba(11,122,75,0.65)] cursor-pointer transition disabled:opacity-70"
+                style={{
+                  background: 'linear-gradient(180deg, #16A34A 0%, #0B7A4B 60%, #045A38 100%)',
+                }}
+              >
+                <ArrowRightCircle className="w-6 h-6 stroke-[2.2]" />
+                <span>{loading ? 'Memproses...' : 'Masuk'}</span>
+              </button>
+            </form>
+
+            <div className="rounded-2xl bg-[#EEF8F2] border border-emerald-100 px-4 py-3.5 flex items-center gap-3">
+              <Info className="w-5 h-5 text-[#044B2F] shrink-0" />
+              <p className="text-[12.5px] text-slate-800 leading-snug flex-1">
+                Akun Staff dibuat dan dikelola oleh <strong>Owner Mitra</strong> melalui menu{' '}
+                <strong>Kelola Staf &amp; Akses</strong>.
+              </p>
+              <div className="relative shrink-0 text-[#0A6A42]">
+                <Users className="w-7 h-7" />
+                <Settings className="w-4 h-4 text-[#D97706] fill-[#FFD23F] absolute -bottom-1 -right-1" />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

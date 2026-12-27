@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowUpCircle,
   Bell,
   Calendar,
   Check,
   CheckCheck,
   ChevronRight,
   Clock,
+  Gift,
   Info,
   Megaphone,
   Settings,
@@ -14,10 +16,12 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { GratozLogo } from '../components/GratozLogo';
 import type { AppNotification } from '../types/gratoz';
 
 type NotifTab = 'all' | 'voucher' | 'promo' | 'info' | 'account';
@@ -55,6 +59,8 @@ function loadPrefs(): NotifPrefs {
 }
 
 function classifyTab(n: AppNotification): Exclude<NotifTab, 'all'> {
+  if (n.data?.kind === 'app_update') return 'info';
+  if (n.data?.kind === 'new_free_offer') return 'promo';
   if (n.type === 'transaction') return 'voucher';
   if (n.type === 'promo') return 'promo';
   const hay = `${n.title} ${n.body}`.toLowerCase();
@@ -85,6 +91,21 @@ function formatNotifTimestamp(iso: string): string {
 }
 
 function getCardStyle(n: AppNotification, tab: Exclude<NotifTab, 'all'>) {
+  if (n.data?.kind === 'new_free_offer') {
+    return {
+      card: 'bg-[#EFFCF4] border-emerald-300/75',
+      circle: 'bg-[#D7F6E3] text-[#0B7A4B]',
+      variant: 'free_new' as const,
+    };
+  }
+  if (n.data?.kind === 'app_update') {
+    return {
+      card: 'bg-[#EEF6FF] border-sky-300/75',
+      circle: 'bg-sky-100 text-sky-700',
+      variant: 'app_update' as const,
+    };
+  }
+
   const hay = `${n.title} ${n.body}`.toLowerCase();
 
   if (tab === 'voucher' && /(kedaluwarsa|kadaluarsa|expired|batal|dibatalkan|no-show|noshow|hangus)/.test(hay)) {
@@ -133,12 +154,33 @@ function NotificationEmblem({
   variant,
   circleClass,
 }: {
-  variant: 'voucher_expired' | 'voucher_reminder' | 'voucher_ok' | 'promo' | 'account' | 'info';
+  variant:
+    | 'voucher_expired'
+    | 'voucher_reminder'
+    | 'voucher_ok'
+    | 'promo'
+    | 'free_new'
+    | 'app_update'
+    | 'account'
+    | 'info';
   circleClass: string;
 }) {
   return (
     <div className={`relative w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${circleClass}`}>
       {variant === 'voucher_ok' && <Ticket className="w-5 h-5 -rotate-12 stroke-[2.2]" />}
+
+      {variant === 'free_new' && (
+        <>
+          <Gift className="w-5 h-5 stroke-[2.2]" />
+          <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#FFD23F] text-[#044B2F] flex items-center justify-center ring-2 ring-[#EFFCF4] text-[10px] font-black leading-none">
+            +
+          </span>
+        </>
+      )}
+
+      {variant === 'app_update' && (
+        <ArrowUpCircle className="w-5.5 h-5.5 stroke-[2.2]" />
+      )}
 
       {variant === 'voucher_expired' && (
         <>
@@ -181,12 +223,13 @@ function NotificationEmblem({
 
 export function NotificationsPage() {
   const navigate = useNavigate();
-  const { user, refreshUnreadNotifications, isMobileView } = useAuth();
+  const { user, refreshUnreadNotifications, isMobileView, mobilePreviewMode } = useAuth();
   const { showToast } = useToast();
   const [filter, setFilter] = useState<NotifTab>('all');
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [selectedUpdate, setSelectedUpdate] = useState<AppNotification | null>(null);
   const [prefs, setPrefs] = useState<NotifPrefs>(() => loadPrefs());
   const settingsRef = useRef<HTMLDivElement>(null);
 
@@ -227,6 +270,22 @@ export function NotificationsPage() {
     };
   }, [user]);
 
+  // Auto-refresh notification list live whenever AuthContext polling detects updates
+  useEffect(() => {
+    if (!user) return;
+    const onUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ increased?: boolean }>).detail;
+      if (!detail?.increased) return;
+      apiRequest<{ notifications: AppNotification[] }>('/notifications?type=all')
+        .then((res) => setItems(res.notifications))
+        .catch(() => {
+          // ignore transient errors
+        });
+    };
+    window.addEventListener('gratoz:notifications-updated', onUpdated);
+    return () => window.removeEventListener('gratoz:notifications-updated', onUpdated);
+  }, [user]);
+
   const togglePref = (key: keyof NotifPrefs) => {
     setPrefs((prev) => {
       const next = { ...prev, [key]: !prev[key] };
@@ -256,7 +315,9 @@ export function NotificationsPage() {
 
     const voucherId = n.data?.voucher_id;
     const offerSlug = n.data?.offer_slug;
-    if (voucherId) {
+    if (n.data?.kind === 'app_update') {
+      setSelectedUpdate(n);
+    } else if (voucherId) {
       navigate(`/vouchers/${voucherId}`);
     } else if (typeof offerSlug === 'string' && offerSlug) {
       navigate(`/offers/${offerSlug}`);
@@ -440,197 +501,562 @@ export function NotificationsPage() {
 
   const hiddenByPref = classified.length - visibleByPref.length;
 
+  const updateHighlights = Array.isArray(selectedUpdate?.data?.highlights)
+    ? (selectedUpdate.data.highlights as unknown[]).filter((h): h is string => typeof h === 'string')
+    : [];
+  const updateVersion =
+    typeof selectedUpdate?.data?.version === 'string' ? selectedUpdate.data.version : 'Terbaru';
+  const updateActionPath =
+    typeof selectedUpdate?.data?.action_path === 'string' ? selectedUpdate.data.action_path : '';
+  const updateActionLabel =
+    typeof selectedUpdate?.data?.action_label === 'string'
+      ? selectedUpdate.data.action_label
+      : 'Jelajahi Sekarang';
+
+  const updateModal =
+    selectedUpdate &&
+    typeof document !== 'undefined' &&
+    createPortal(
+      <div
+        onClick={() => setSelectedUpdate(null)}
+        className={`${mobilePreviewMode ? 'absolute' : 'fixed'} inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4`}
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="gratoz-pop w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden"
+        >
+          <div
+            className="px-5 py-4 text-white flex items-start justify-between gap-3"
+            style={{
+              background: 'linear-gradient(120deg, #035A38 0%, #0B7A4B 60%, #16A34A 100%)',
+            }}
+          >
+            <div className="space-y-1 min-w-0">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD23F] text-[#044B2F] text-[10.5px] font-black">
+                <ArrowUpCircle className="w-3.5 h-3.5" />
+                Apa yang Baru • {updateVersion}
+              </span>
+              <h3 className="text-base sm:text-lg font-extrabold leading-snug">
+                {selectedUpdate.title}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedUpdate(null)}
+              aria-label="Tutup detail update"
+              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 cursor-pointer transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-5 space-y-3.5 text-xs sm:text-sm text-slate-700 max-h-[65vh] overflow-y-auto no-scrollbar">
+            <p className="leading-relaxed">{selectedUpdate.body}</p>
+
+            {updateHighlights.length > 0 && (
+              <div className="rounded-2xl bg-[#F4FCF7] border border-[#D4F3E0] p-3.5 space-y-2.5">
+                <p className="text-xs font-extrabold text-[#044B2F] uppercase tracking-wide">
+                  Rincian Pembaruan:
+                </p>
+                <ul className="space-y-2 text-[12.5px] text-slate-800">
+                  {updateHighlights.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2 leading-snug">
+                      <span className="w-5 h-5 rounded-full bg-[#16A34A] text-white flex items-center justify-center shrink-0 mt-0.5">
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setSelectedUpdate(null)}
+                className="px-4 py-2 rounded-full border border-slate-300 text-slate-700 font-bold text-xs cursor-pointer hover:bg-slate-50 transition"
+              >
+                Tutup
+              </button>
+              {updateActionPath && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = updateActionPath;
+                    setSelectedUpdate(null);
+                    navigate(target);
+                  }}
+                  className="gratoz-press px-5 py-2 rounded-full bg-gradient-to-b from-[#16A34A] to-[#0B6B43] text-white font-extrabold text-xs shadow-sm cursor-pointer transition"
+                >
+                  {updateActionLabel} →
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>,
+      (mobilePreviewMode && document.getElementById('gratoz-mobile-frame')) || document.body
+    );
+
+  const heroBanner = (
+    <section
+      className={`gratoz-pop relative overflow-hidden rounded-[22px] text-white flex items-center justify-between gap-3 shadow-[0_12px_26px_-14px_rgba(4,75,47,0.55)] ${
+        isMobileView ? 'px-3.5 py-3.5 min-h-[96px]' : 'px-9 py-6 min-h-[126px]'
+      }`}
+      style={{
+        background:
+          'linear-gradient(118deg, #035937 0%, #097A4B 48%, #0E9A5C 84%, #18B46C 100%)',
+      }}
+    >
+      {/* Layered Emerald Wave Vector Background */}
+      <svg
+        viewBox="0 0 840 128"
+        fill="none"
+        preserveAspectRatio="none"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="notifWaveBright" x1="240" y1="0" x2="840" y2="128" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#34D399" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#4ADE80" stopOpacity="0.42" />
+          </linearGradient>
+          <linearGradient id="notifWaveDeep" x1="0" y1="128" x2="480" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#023F27" stopOpacity="0.58" />
+            <stop offset="100%" stopColor="#065F3B" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id="notifGlowLeft" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(92 64) scale(130 92)">
+            <stop stopColor="#FFD23F" stopOpacity="0.24" />
+            <stop offset="1" stopColor="#FFD23F" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="840" height="128" fill="url(#notifGlowLeft)" />
+        <path d="M0 90C128 112 248 76 382 98C522 120 662 62 840 28V128H0V90Z" fill="url(#notifWaveBright)" />
+        <path d="M0 108C160 128 272 70 422 104C582 138 708 82 840 54V128H0V108Z" fill="#22C55E" fillOpacity="0.22" />
+        <path d="M0 0H235C160 28 112 72 0 116V0Z" fill="url(#notifWaveDeep)" />
+        <path d="M580 0C652 28 748 18 840 0V44C730 50 662 24 580 0Z" fill="#6EE7B7" fillOpacity="0.16" />
+      </svg>
+
+      {/* Left: Golden 3D Bell with Red Unread Badge */}
+      <div className={`relative z-10 flex items-center min-w-0 flex-1 ${isMobileView ? 'gap-3' : 'gap-5'}`}>
+        <div className="relative shrink-0">
+          <svg
+            width={isMobileView ? '52' : '74'}
+            height={isMobileView ? '52' : '74'}
+            viewBox="0 0 64 64"
+            fill="none"
+            className="drop-shadow-[0_10px_16px_rgba(2,63,39,0.5)] -rotate-12"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="bellGoldGrad" x1="16" y1="10" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#FFF08A" />
+                <stop offset="48%" stopColor="#FACC15" />
+                <stop offset="100%" stopColor="#D97706" />
+              </linearGradient>
+            </defs>
+            <circle cx="32" cy="11" r="4.5" fill="#FDE047" stroke="#B45309" strokeWidth="1.5" />
+            <path
+              d="M32 13C21.5 13 15 20.5 15 31V41L10 47H54L49 41V31C49 20.5 42.5 13 32 13Z"
+              fill="url(#bellGoldGrad)"
+            />
+            <path
+              d="M23 21C20.5 23.8 19.5 27.6 19.5 32.5V39"
+              stroke="#FFFFFF"
+              strokeOpacity="0.55"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+            <rect x="9" y="45" width="46" height="5" rx="2.5" fill="#EAB308" />
+            <circle cx="32" cy="52" r="5.5" fill="#D97706" />
+          </svg>
+          <span
+            className={`absolute top-1 right-0 rounded-full bg-rose-500 ring-2 ring-[#0A7B4D] shadow-sm flex items-center justify-center text-white font-extrabold ${
+              unreadCount > 0
+                ? isMobileView
+                  ? 'min-w-[18px] h-[18px] px-1 text-[9px]'
+                  : 'min-w-[26px] h-[26px] px-1.5 text-[12px]'
+                : 'w-3.5 h-3.5'
+            }`}
+          >
+            {unreadCount > 0 ? (unreadCount > 99 ? '99+' : unreadCount) : null}
+          </span>
+        </div>
+
+        <div className="min-w-0 space-y-1">
+          <h1
+            className={`${
+              isMobileView ? 'text-[17.5px]' : 'text-[34px]'
+            } font-extrabold leading-none tracking-tight text-white drop-shadow-2xs`}
+          >
+            Pusat Notifikasi
+          </h1>
+          <p
+            className={`${
+              isMobileView ? 'text-[10.5px] max-w-[205px]' : 'text-[14.5px] max-w-xl'
+            } text-emerald-50/95 leading-snug`}
+          >
+            Dapatkan info menu gratis baru, update aplikasi GRATOZ, voucher, dan aktivitas akun Anda.
+          </p>
+        </div>
+      </div>
+
+      {/* Right: Tilted Golden Ticket Sticker with Dark Green Bell + Yellow Rays */}
+      <div className={`relative z-10 shrink-0 ${isMobileView ? '' : 'mr-4'}`}>
+        <svg
+          width={isMobileView ? '20' : '30'}
+          height={isMobileView ? '16' : '24'}
+          viewBox="0 0 24 18"
+          fill="none"
+          className={`absolute text-[#FFD23F] -rotate-18 ${
+            isMobileView ? '-top-2 -left-2' : 'top-1 -left-9'
+          }`}
+          aria-hidden="true"
+        >
+          <path d="M5 14L2 8" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M12 11V3" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M18 13L22 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+        <svg
+          width={isMobileView ? '74' : '124'}
+          height={isMobileView ? '52' : '84'}
+          viewBox="0 0 100 68"
+          fill="none"
+          className="-rotate-12 drop-shadow-[0_10px_18px_rgba(2,63,39,0.45)]"
+          aria-hidden="true"
+        >
+          <path
+            d="M14 6H86C91.5 6 96 10.5 96 16V25C91.2 25 87.5 28.9 87.5 34C87.5 39.1 91.2 43 96 43V52C96 57.5 91.5 62 86 62H14C8.5 62 4 57.5 4 52V43C8.8 43 12.5 39.1 12.5 34C12.5 28.9 8.8 25 4 25V16C4 10.5 8.5 6 14 6Z"
+            fill="#FFFFFF"
+          />
+          <path
+            d="M15 11H85C88.3 11 91 13.7 91 17V22.5C85.5 24 82 28.6 82 34C82 39.4 85.5 44 91 45.5V51C91 54.3 88.3 57 85 57H15C11.7 57 9 54.3 9 51V45.5C14.5 44 18 39.4 18 34C18 28.6 14.5 24 9 22.5V17C9 13.7 11.7 11 15 11Z"
+            fill="#F5B700"
+          />
+          <path
+            d="M17.5 14.5H82.5C85 14.5 87 16.5 87 19V20.5C81 22.8 77.5 28 77.5 34C77.5 40 81 45.2 87 47.5V49C87 51.5 85 53.5 82.5 53.5H17.5C15 53.5 13 51.5 13 49V47.5C19 45.2 22.5 40 22.5 34C22.5 28 19 22.8 13 20.5V19C13 16.5 15 14.5 17.5 14.5Z"
+            fill="#FFE066"
+          />
+          <rect x="29" y="18.5" width="42" height="31" rx="6" fill="#FFFDF5" />
+          <path
+            d="M50 22.5C45.3 22.5 42.3 26 42.3 30.8V35.2L40 38H60L57.7 35.2V30.8C57.7 26 54.7 22.5 50 22.5Z"
+            fill="#044B2F"
+          />
+          <circle cx="50" cy="40.5" r="2.6" fill="#044B2F" />
+        </svg>
+      </div>
+    </section>
+  );
+
+  // DESKTOP VIEW (2-Column Layout with Right Ringkasan & Catatan Sidebar matching Reference Mockup)
+  if (!isMobileView) {
+    return (
+      <div className="flex-1 bg-[#F7FAF8]">
+        <div className="max-w-6xl mx-auto w-full px-6 py-4 space-y-4">
+          {/* Desktop Sub-header: Back + GRATOZ | Notifikasi | Pengaturan Pill */}
+          <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/75">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label="Kembali"
+                className="w-9 h-9 rounded-full hover:bg-white border border-transparent hover:border-slate-200 text-[#044B2F] flex items-center justify-center transition cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
+              </button>
+              <Link to="/" className="shrink-0">
+                <GratozLogo compact />
+              </Link>
+              <span className="h-5 w-px bg-slate-300 shrink-0" aria-hidden="true" />
+              <span className="text-[19px] font-extrabold text-slate-900 tracking-tight truncate">
+                Notifikasi
+              </span>
+            </div>
+
+            <div className="relative shrink-0" ref={settingsRef}>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen((v) => !v)}
+                className="gratoz-press px-4 py-2 rounded-full bg-white hover:bg-emerald-50/70 border border-slate-300/90 text-[13px] font-extrabold text-slate-900 inline-flex items-center gap-2 shadow-2xs cursor-pointer transition"
+              >
+                <Settings className="w-4 h-4 text-[#0B7A4B]" />
+                <span>Pengaturan</span>
+              </button>
+              {settingsPopover}
+            </div>
+          </div>
+
+          {heroBanner}
+
+          {/* Tab Bar + Right Mark All Read */}
+          <div className="flex items-center justify-between gap-4 pt-0.5">
+            <div
+              role="tablist"
+              aria-label="Filter notifikasi"
+              className="flex items-center gap-1 flex-wrap"
+            >
+              {tabs.map((tab, idx) => {
+                const active = filter === tab.key;
+                const prevActive = idx > 0 && filter === tabs[idx - 1].key;
+                return (
+                  <div key={tab.key} className="flex items-center">
+                    {idx > 0 && !active && !prevActive && (
+                      <span className="w-px h-5 bg-slate-300/80 mx-1" aria-hidden="true" />
+                    )}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setFilter(tab.key)}
+                      className={`gratoz-press inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-bold whitespace-nowrap cursor-pointer transition ${
+                        active
+                          ? 'bg-[#045936] text-white font-extrabold shadow-xs'
+                          : 'text-slate-800 hover:bg-emerald-50/80'
+                      }`}
+                    >
+                      {tab.key === 'voucher' && (
+                        <Ticket className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />
+                      )}
+                      {tab.key === 'promo' && (
+                        <Megaphone className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />
+                      )}
+                      {tab.key === 'info' && (
+                        <Info className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />
+                      )}
+                      {tab.key === 'account' && (
+                        <UserIcon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />
+                      )}
+                      <span>
+                        {tab.label} ({tab.count})
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={markAllRead}
+              className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-[#045936] hover:text-[#0B7A4B] hover:underline whitespace-nowrap cursor-pointer shrink-0 transition"
+            >
+              <Check className="w-4 h-4 stroke-[2.6]" />
+              <span>Tandai Semua Sudah Dibaca</span>
+            </button>
+          </div>
+
+          {hiddenByPref > 0 && (
+            <p className="text-xs text-slate-500 px-1">
+              {hiddenByPref} notifikasi disembunyikan sesuai pengaturan kategori Anda.
+            </p>
+          )}
+
+          {/* Main 2-Column Content */}
+          <div className="grid grid-cols-[1fr_296px] gap-5 items-start">
+            {/* Left Notification Feed */}
+            <div className="space-y-3 min-w-0">
+              {loading ? (
+                [1, 2, 3, 4, 5].map((i) => (
+                  <div
+                    key={i}
+                    className="h-[82px] rounded-2xl bg-white border border-slate-100 animate-pulse"
+                  />
+                ))
+              ) : filtered.length === 0 ? (
+                <div className="gratoz-pop bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-2.5 shadow-2xs">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-[#0B7A4B] flex items-center justify-center mx-auto">
+                    <Bell className="w-7 h-7" />
+                  </div>
+                  <p className="font-extrabold text-slate-900">Belum ada notifikasi</p>
+                  <p className="text-xs text-slate-500">
+                    Belum ada notifikasi pada kategori ini.
+                  </p>
+                  {filter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setFilter('all')}
+                      className="gratoz-press px-4 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#044B2F] text-xs font-bold cursor-pointer"
+                    >
+                      Tampilkan Semua ({counts.all})
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div key={filter} className="gratoz-page-enter space-y-2.5">
+                  {filtered.map(({ item: n, tab }) => {
+                    const style = getCardStyle(n, tab);
+                    return (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => markRead(n)}
+                        className={`gratoz-press w-full text-left px-4 py-3.5 rounded-2xl border transition flex items-center gap-3.5 cursor-pointer hover:shadow-sm ${style.card} ${
+                          !n.read_at ? 'shadow-[0_3px_12px_-8px_rgba(4,75,47,0.28)]' : 'opacity-95'
+                        }`}
+                      >
+                        {/* Left Unread Dot matching Desktop Mockup */}
+                        <span className="w-2.5 shrink-0 flex items-center justify-center">
+                          {!n.read_at && (
+                            <span
+                              className="w-2.5 h-2.5 rounded-full bg-rose-500"
+                              aria-label="Belum dibaca"
+                            />
+                          )}
+                        </span>
+
+                        <NotificationEmblem variant={style.variant} circleClass={style.circle} />
+
+                        <div className="flex-1 min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="font-extrabold text-[15px] text-slate-900 leading-tight truncate">
+                              {n.title}
+                            </h3>
+                            {n.data?.kind === 'new_free_offer' && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#16A34A] text-white text-[10px] font-extrabold shrink-0">
+                                Gratis Baru
+                              </span>
+                            )}
+                            {n.data?.kind === 'app_update' && (
+                              <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-extrabold shrink-0">
+                                Update {typeof n.data?.version === 'string' ? n.data.version : 'Terbaru'}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[12.5px] text-slate-700 leading-snug line-clamp-2">
+                            {n.body}
+                          </p>
+                          {n.data?.kind === 'app_update' && (
+                            <p className="text-[11px] font-bold text-sky-700 pt-0.5">
+                              Klik untuk lihat detail pembaruan →
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 pl-2">
+                          <span className="text-[12px] font-medium text-slate-600 whitespace-nowrap">
+                            {formatNotifTimestamp(n.created_at)}
+                          </span>
+                          <ChevronRight className="w-5 h-5 text-[#045936]" />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Right Sidebar: Ringkasan Notifikasi + Catatan Card */}
+            <aside className="space-y-4 lg:sticky lg:top-24">
+              <div className="bg-white rounded-2xl border border-slate-200/85 shadow-2xs p-4 space-y-3">
+                <h2 className="text-[14.5px] font-extrabold text-slate-900">
+                  Ringkasan Notifikasi
+                </h2>
+
+                <div className="space-y-2.5 text-[13px]">
+                  <button
+                    type="button"
+                    onClick={() => setFilter('voucher')}
+                    className="w-full flex items-center justify-between gap-2 hover:opacity-80 cursor-pointer transition"
+                  >
+                    <span className="inline-flex items-center gap-2.5 font-semibold text-slate-800">
+                      <Ticket className="w-4.5 h-4.5 text-[#0B7A4B]" />
+                      Voucher
+                    </span>
+                    <span className="min-w-[30px] px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#0B7A4B] font-extrabold text-xs text-center">
+                      {counts.voucher}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFilter('promo')}
+                    className="w-full flex items-center justify-between gap-2 hover:opacity-80 cursor-pointer transition"
+                  >
+                    <span className="inline-flex items-center gap-2.5 font-semibold text-slate-800">
+                      <Megaphone className="w-4.5 h-4.5 text-amber-500" />
+                      Promo
+                    </span>
+                    <span className="min-w-[30px] px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-amber-800 font-extrabold text-xs text-center">
+                      {counts.promo}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFilter('info')}
+                    className="w-full flex items-center justify-between gap-2 hover:opacity-80 cursor-pointer transition"
+                  >
+                    <span className="inline-flex items-center gap-2.5 font-semibold text-slate-800">
+                      <Info className="w-4.5 h-4.5 text-sky-600" />
+                      Info
+                    </span>
+                    <span className="min-w-[30px] px-2.5 py-0.5 rounded-full bg-[#E0F2FE] text-sky-700 font-extrabold text-xs text-center">
+                      {counts.info}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFilter('account')}
+                    className="w-full flex items-center justify-between gap-2 hover:opacity-80 cursor-pointer transition"
+                  >
+                    <span className="inline-flex items-center gap-2.5 font-semibold text-slate-800">
+                      <UserIcon className="w-4.5 h-4.5 text-violet-600" />
+                      Akun
+                    </span>
+                    <span className="min-w-[30px] px-2.5 py-0.5 rounded-full bg-[#EDE9FE] text-violet-700 font-extrabold text-xs text-center">
+                      {counts.account}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[13px] font-extrabold text-[#045936]">
+                    Total Notifikasi
+                  </span>
+                  <span className="min-w-[34px] px-3 py-0.5 rounded-full bg-[#045936] text-white font-extrabold text-xs text-center">
+                    {counts.all}
+                  </span>
+                </div>
+              </div>
+
+              {/* Catatan Warm Cream Card */}
+              <div className="rounded-2xl bg-[#FFF9E6] border border-[#F5E3AC]/90 p-4 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <Info className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <h3 className="text-[13.5px] font-extrabold text-slate-900">Catatan:</h3>
+                    <p className="text-[12px] text-slate-700 leading-snug">
+                      Anda dapat mengatur jenis notifikasi yang ingin diterima melalui menu Pengaturan.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    setSettingsOpen(true);
+                  }}
+                  className="gratoz-press w-full py-2.5 px-4 rounded-full bg-white hover:bg-emerald-50 border border-[#0B7A4B]/70 text-[#045936] text-[13px] font-extrabold cursor-pointer transition"
+                >
+                  Buka Pengaturan
+                </button>
+              </div>
+            </aside>
+          </div>
+        </div>
+        {updateModal}
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 flex flex-col bg-[#F7FAF8]">
       {mobileHeader}
 
-      <div
-        className={`max-w-3xl mx-auto w-full flex-1 flex flex-col ${
-          isMobileView ? 'px-3.5 py-3 space-y-3' : 'px-6 py-6 space-y-4'
-        }`}
-      >
-        {/* Desktop Toolbar */}
-        {!isMobileView && (
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Kembali
-            </button>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={markAllRead}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:bg-emerald-50 text-xs font-bold text-[#044B2F] cursor-pointer"
-              >
-                <CheckCheck className="w-3.5 h-3.5" />
-                Tandai Semua Dibaca
-              </button>
-              <div className="relative" ref={settingsRef}>
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen((v) => !v)}
-                  aria-label="Pengaturan notifikasi"
-                  className="w-8 h-8 rounded-full bg-white border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-[#044B2F] cursor-pointer"
-                >
-                  <Settings className="w-4 h-4" />
-                </button>
-                {settingsPopover}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Emerald Wave Hero Banner: Pusat Notifikasi */}
-        <section
-          className={`gratoz-pop relative overflow-hidden rounded-[20px] text-white flex items-center justify-between gap-2.5 shadow-[0_12px_26px_-14px_rgba(4,75,47,0.55)] ${
-            isMobileView ? 'px-3.5 py-3.5 min-h-[96px]' : 'px-6 py-5 min-h-[116px]'
-          }`}
-          style={{
-            background:
-              'linear-gradient(118deg, #035937 0%, #097A4B 48%, #0E9A5C 84%, #18B46C 100%)',
-          }}
-        >
-          {/* Layered Emerald Wave Vector Background */}
-          <svg
-            viewBox="0 0 420 112"
-            fill="none"
-            preserveAspectRatio="none"
-            className="absolute inset-0 w-full h-full pointer-events-none"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="notifWaveBright" x1="120" y1="0" x2="420" y2="112" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#34D399" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="#4ADE80" stopOpacity="0.42" />
-              </linearGradient>
-              <linearGradient id="notifWaveDeep" x1="0" y1="112" x2="260" y2="0" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#023F27" stopOpacity="0.55" />
-                <stop offset="100%" stopColor="#065F3B" stopOpacity="0" />
-              </linearGradient>
-              <radialGradient id="notifGlowLeft" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(50 56) scale(76 62)">
-                <stop stopColor="#FFD23F" stopOpacity="0.22" />
-                <stop offset="1" stopColor="#FFD23F" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-            <rect width="420" height="112" fill="url(#notifGlowLeft)" />
-            <path d="M0 78C64 98 118 68 182 88C246 108 328 54 420 26V112H0V78Z" fill="url(#notifWaveBright)" />
-            <path d="M0 96C80 112 130 62 210 92C290 122 350 74 420 48V112H0V96Z" fill="#22C55E" fillOpacity="0.2" />
-            <path d="M0 0H126C86 24 62 64 0 102V0Z" fill="url(#notifWaveDeep)" />
-            <path d="M294 0C328 24 374 16 420 0V38C366 44 332 22 294 0Z" fill="#6EE7B7" fillOpacity="0.14" />
-          </svg>
-
-          {/* Left: Golden 3D Bell with Red Unread Badge */}
-          <div className="relative z-10 flex items-center gap-3 min-w-0 flex-1">
-            <div className="relative shrink-0">
-              <svg
-                width={isMobileView ? '52' : '60'}
-                height={isMobileView ? '52' : '60'}
-                viewBox="0 0 64 64"
-                fill="none"
-                className="drop-shadow-[0_8px_14px_rgba(2,63,39,0.5)] -rotate-12"
-                aria-hidden="true"
-              >
-                <defs>
-                  <linearGradient id="bellGoldGrad" x1="16" y1="10" x2="48" y2="50" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#FFF08A" />
-                    <stop offset="48%" stopColor="#FACC15" />
-                    <stop offset="100%" stopColor="#D97706" />
-                  </linearGradient>
-                </defs>
-                {/* Handle */}
-                <circle cx="32" cy="11" r="4.5" fill="#FDE047" stroke="#B45309" strokeWidth="1.5" />
-                {/* Bell body */}
-                <path
-                  d="M32 13C21.5 13 15 20.5 15 31V41L10 47H54L49 41V31C49 20.5 42.5 13 32 13Z"
-                  fill="url(#bellGoldGrad)"
-                />
-                {/* Gloss highlight */}
-                <path
-                  d="M23 21C20.5 23.8 19.5 27.6 19.5 32.5V39"
-                  stroke="#FFFFFF"
-                  strokeOpacity="0.55"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-                {/* Base rim */}
-                <rect x="9" y="45" width="46" height="5" rx="2.5" fill="#EAB308" />
-                {/* Clapper */}
-                <circle cx="32" cy="52" r="5.5" fill="#D97706" />
-              </svg>
-              <span
-                className={`absolute top-1 right-0 rounded-full bg-rose-500 ring-2 ring-[#0A7B4D] shadow-sm flex items-center justify-center text-white font-extrabold ${
-                  unreadCount > 0 ? 'min-w-[18px] h-[18px] px-1 text-[9px]' : 'w-3.5 h-3.5'
-                }`}
-              >
-                {unreadCount > 0 ? (unreadCount > 9 ? '9+' : unreadCount) : null}
-              </span>
-            </div>
-
-            <div className="min-w-0 space-y-0.5">
-              <h2
-                className={`${
-                  isMobileView ? 'text-[17.5px]' : 'text-[22px]'
-                } font-extrabold leading-tight tracking-tight text-white drop-shadow-2xs`}
-              >
-                Pusat Notifikasi
-              </h2>
-              <p
-                className={`${
-                  isMobileView ? 'text-[10.5px] max-w-[205px]' : 'text-xs max-w-md'
-                } text-emerald-50/95 leading-snug`}
-              >
-                Dapatkan informasi terbaru tentang voucher, promo, dan aktivitas akun Anda.
-              </p>
-            </div>
-          </div>
-
-          {/* Right: Tilted Golden Ticket Sticker with Dark Green Bell + Yellow Rays */}
-          <div className="relative z-10 shrink-0">
-            <svg
-              width="20"
-              height="16"
-              viewBox="0 0 24 18"
-              fill="none"
-              className="absolute -top-2 -left-2 text-[#FFD23F] -rotate-18"
-              aria-hidden="true"
-            >
-              <path d="M5 14L2 8" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-              <path d="M12 11V3" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-              <path d="M18 13L22 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-            </svg>
-            <svg
-              width={isMobileView ? '74' : '94'}
-              height={isMobileView ? '52' : '64'}
-              viewBox="0 0 100 68"
-              fill="none"
-              className="-rotate-12 drop-shadow-[0_8px_14px_rgba(2,63,39,0.45)]"
-              aria-hidden="true"
-            >
-              <path
-                d="M14 6H86C91.5 6 96 10.5 96 16V25C91.2 25 87.5 28.9 87.5 34C87.5 39.1 91.2 43 96 43V52C96 57.5 91.5 62 86 62H14C8.5 62 4 57.5 4 52V43C8.8 43 12.5 39.1 12.5 34C12.5 28.9 8.8 25 4 25V16C4 10.5 8.5 6 14 6Z"
-                fill="#FFFFFF"
-              />
-              <path
-                d="M15 11H85C88.3 11 91 13.7 91 17V22.5C85.5 24 82 28.6 82 34C82 39.4 85.5 44 91 45.5V51C91 54.3 88.3 57 85 57H15C11.7 57 9 54.3 9 51V45.5C14.5 44 18 39.4 18 34C18 28.6 14.5 24 9 22.5V17C9 13.7 11.7 11 15 11Z"
-                fill="#F5B700"
-              />
-              <path
-                d="M17.5 14.5H82.5C85 14.5 87 16.5 87 19V20.5C81 22.8 77.5 28 77.5 34C77.5 40 81 45.2 87 47.5V49C87 51.5 85 53.5 82.5 53.5H17.5C15 53.5 13 51.5 13 49V47.5C19 45.2 22.5 40 22.5 34C22.5 28 19 22.8 13 20.5V19C13 16.5 15 14.5 17.5 14.5Z"
-                fill="#FFE066"
-              />
-              <rect x="29" y="18.5" width="42" height="31" rx="6" fill="#FFFDF5" />
-              <path
-                d="M50 22.5C45.3 22.5 42.3 26 42.3 30.8V35.2L40 38H60L57.7 35.2V30.8C57.7 26 54.7 22.5 50 22.5Z"
-                fill="#044B2F"
-              />
-              <circle cx="50" cy="40.5" r="2.6" fill="#044B2F" />
-            </svg>
-          </div>
-        </section>
+      <div className="max-w-3xl mx-auto w-full flex-1 flex flex-col px-3.5 py-3 space-y-3">
+        {heroBanner}
 
         {/* 5-Tab Filter Bar */}
         <div
@@ -727,10 +1153,20 @@ export function NotificationsPage() {
 
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                         <h3 className="font-extrabold text-[12.5px] sm:text-[13px] text-slate-900 leading-tight truncate">
                           {n.title}
                         </h3>
+                        {n.data?.kind === 'new_free_offer' && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#16A34A] text-white text-[8.5px] font-extrabold shrink-0">
+                            Gratis Baru
+                          </span>
+                        )}
+                        {n.data?.kind === 'app_update' && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-sky-600 text-white text-[8.5px] font-extrabold shrink-0">
+                            {typeof n.data?.version === 'string' ? n.data.version : 'Update'}
+                          </span>
+                        )}
                         {!n.read_at && (
                           <span
                             className="w-2 h-2 rounded-full bg-rose-500 shrink-0"
@@ -767,6 +1203,7 @@ export function NotificationsPage() {
           </div>
         )}
       </div>
+      {updateModal}
     </div>
   );
 }

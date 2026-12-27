@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             OfferOriginalPriceSeeder::class,
             PartnerMenuItemSeeder::class,
             PartnerApplicationsDemoSeeder::class,
+            NationalCitiesOffersSeeder::class,
         ]);
     }
 }

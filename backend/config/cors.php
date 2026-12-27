@@ -4,12 +4,19 @@ $frontendUrl = env('FRONTEND_URL');
 $isProduction = env('APP_ENV', 'production') === 'production';
 
 $origins = $isProduction
-    ? array_values(array_filter([$frontendUrl]))
+    ? array_values(array_filter([
+        $frontendUrl,
+        'https://localhost',
+        'capacitor://localhost',
+    ]))
     : [
         'http://localhost:5173',
         'http://127.0.0.1:5173',
         'http://localhost:4173',
         'http://127.0.0.1:4173',
+        'https://localhost',
+        'http://localhost',
+        'capacitor://localhost',
         $frontendUrl,
     ];
 

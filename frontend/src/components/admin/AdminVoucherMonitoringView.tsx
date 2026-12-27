@@ -6,6 +6,7 @@ import {
   Calendar,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Download,
@@ -33,6 +34,7 @@ import {
   AdminQrTicketOutlineSvg,
   AdminStorefrontQrSvg,
 } from './AdminHeroArtwork';
+import { AdminDesktopHeroPortal } from './AdminHeroSlot';
 import { AdminPagination, paginateItems } from './AdminPagination';
 import { downloadCsv, getCategoryThumb } from '../marketing/MarketingTypes';
 
@@ -65,6 +67,18 @@ const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Se
 
 function shortDateLabel(d: Date): string {
   return `${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
+}
+
+function getDesktopVisiblePages(current: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 6) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: (number | 'ellipsis')[] = [1];
+  if (current > 3) pages.push('ellipsis');
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (current < total - 2) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
 }
 
 export function AdminVoucherMonitoringView({
@@ -202,7 +216,7 @@ export function AdminVoucherMonitoringView({
     };
   }, [periodVouchers]);
 
-  const pageSize = isMobileView ? 5 : 8;
+  const pageSize = 5;
   const paged = paginateItems(filtered, page, pageSize);
 
   const openVoucherModal = (v: AdminMonitorVoucherRow) => {
@@ -310,12 +324,675 @@ export function AdminVoucherMonitoringView({
   const donutR = 32;
   const donutCirc = 2 * Math.PI * donutR;
 
+  const renderDesktopStatusPill = (v: AdminMonitorVoucherRow) => {
+    if (v.is_flagged) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEE2E2] text-[#991B1B] text-[12px] font-extrabold whitespace-nowrap">
+          <AlertTriangle className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+          Mencurigakan
+        </span>
+      );
+    }
+    if (v.status === 'used') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F7ED] text-[#065F3B] text-[12px] font-extrabold whitespace-nowrap">
+          <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
+          Berhasil
+        </span>
+      );
+    }
+    if (v.status === 'pending' || v.status === 'no_show') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] text-[12px] font-extrabold whitespace-nowrap">
+          <Clock className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+          Perlu Tinjauan
+        </span>
+      );
+    }
+    if (v.status === 'active') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E0F2FE] text-[#075985] text-[12px] font-extrabold whitespace-nowrap">
+          <Ticket className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+          Aktif
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[12px] font-extrabold whitespace-nowrap uppercase">
+        {v.status}
+      </span>
+    );
+  };
+
   return (
     <div
-      className={`${
-        isMobileView ? 'rounded-2xl' : 'rounded-3xl'
-      } overflow-hidden shadow-md border border-emerald-900/10 bg-white`}
+      className={
+        isMobileView
+          ? 'rounded-2xl overflow-hidden shadow-md border border-emerald-900/10 bg-white'
+          : 'space-y-3.5'
+      }
     >
+      {!isMobileView ? (
+        <>
+          {/* Desktop Full-Rounded Emerald Ribbon Hero */}
+          <AdminDesktopHeroPortal>
+          <section
+            className="relative overflow-hidden rounded-[22px] text-white px-7 py-4.5 min-h-[108px] flex items-center justify-between gap-6 shadow-[0_12px_26px_-14px_rgba(4,75,47,0.48)]"
+            style={{
+              background:
+                'linear-gradient(112deg, #035A38 0%, #087A45 46%, #149A48 78%, #22B84F 100%)',
+            }}
+          >
+            <AdminHeroRibbonBg />
+            <div className="relative z-10 flex items-center gap-5 min-w-0 flex-1">
+              <AdminQrTicketOutlineSvg className="w-[62px] h-[62px] shrink-0" />
+              <span className="h-[56px] w-px bg-white/38 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-[30px] font-black leading-[1.08] tracking-tight">
+                  Monitoring Klaim &amp; Penggunaan Voucher
+                </h2>
+                <p className="text-[14px] text-emerald-50/95 font-medium leading-snug">
+                  Pantau aktivitas klaim, penggunaan, validasi QR di mitra, deteksi potensi penyalahgunaan, dan kelola kendalanya.
+                </p>
+              </div>
+            </div>
+            <AdminStorefrontQrSvg className="relative z-10 w-[108px] h-[90px] -my-2 shrink-0 drop-shadow-[0_8px_16px_rgba(2,44,27,0.26)]" />
+          </section>
+          </AdminDesktopHeroPortal>
+
+          {/* Desktop Row 1: 5 Horizontal Pastel KPI Cards */}
+          <div className="grid grid-cols-5 gap-3">
+            <button
+              type="button"
+              onClick={() => { setStatusFilter('all'); setPage(1); }}
+              className={`gratoz-press rounded-[18px] bg-[#EEFBF3] border px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition ${
+                statusFilter === 'all'
+                  ? 'border-[#0B7A4B]/55 ring-2 ring-[#0B7A4B]/20'
+                  : 'border-[#D4F3E0] hover:border-[#0B7A4B]/40'
+              }`}
+            >
+              <Ticket className="w-10 h-10 text-[#0B9E4E] shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpis.total.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Voucher Diterbitkan
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setStatusFilter('used'); setPage(1); }}
+              className={`gratoz-press rounded-[18px] bg-[#EEF6FF] border px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition ${
+                statusFilter === 'used'
+                  ? 'border-sky-500/60 ring-2 ring-sky-400/25'
+                  : 'border-[#D7E9FF] hover:border-sky-400/50'
+              }`}
+            >
+              <CheckCircle2 className="w-10 h-10 text-[#0B9E4E] shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpis.used.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Voucher Digunakan
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setStatusFilter('unused'); setPage(1); }}
+              className={`gratoz-press rounded-[18px] bg-[#FFF9EB] border px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition ${
+                statusFilter === 'unused'
+                  ? 'border-amber-500/60 ring-2 ring-amber-400/25'
+                  : 'border-[#FCE9BA] hover:border-amber-400/50'
+              }`}
+            >
+              <Hourglass className="w-10 h-10 text-amber-500 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpis.unused.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Belum Digunakan
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setStatusFilter('flagged'); setPage(1); }}
+              className={`gratoz-press rounded-[18px] bg-[#FFF1F3] border px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition ${
+                statusFilter === 'flagged'
+                  ? 'border-rose-500/60 ring-2 ring-rose-400/25'
+                  : 'border-[#FCD9DF] hover:border-rose-400/50'
+              }`}
+            >
+              <AlertTriangle className="w-10 h-10 text-rose-600 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpis.flagged.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Transaksi Mencurigakan
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setStatusFilter('review'); setPage(1); }}
+              className={`gratoz-press rounded-[18px] bg-[#F5F3FF] border px-4 py-3.5 flex items-center gap-3.5 text-left cursor-pointer transition ${
+                statusFilter === 'review'
+                  ? 'border-violet-500/60 ring-2 ring-violet-400/25'
+                  : 'border-[#DDD6FE] hover:border-violet-400/50'
+              }`}
+            >
+              <RotateCw className="w-10 h-10 text-violet-600 shrink-0 stroke-[1.9]" />
+              <div className="min-w-0">
+                <p className="text-[26px] font-black text-slate-950 leading-none tabular-nums">
+                  {kpis.review.toLocaleString('id-ID')}
+                </p>
+                <p className="text-[12px] font-semibold text-slate-800 mt-1 leading-tight">
+                  Perlu Tinjauan
+                </p>
+              </div>
+            </button>
+          </div>
+
+          {/* Desktop Row 2: Period Pills + 2 Charts (Left) & 3 Stacked Action Cards (Right) */}
+          <div className="grid grid-cols-[minmax(0,2.28fr)_minmax(0,1fr)] gap-3.5 items-stretch">
+            <div className="space-y-3 min-w-0 flex flex-col">
+              {/* 4 Period Pills */}
+              <div className="grid grid-cols-[0.95fr_0.85fr_0.85fr_1.35fr] gap-2.5">
+                {(
+                  [
+                    { key: 'today', label: 'Hari Ini', icon: Calendar, showChevron: false },
+                    { key: '7d', label: '7 Hari', icon: null, showChevron: false },
+                    { key: '30d', label: '30 Hari', icon: null, showChevron: false },
+                    { key: 'custom', label: 'Periode Custom', icon: Calendar, showChevron: true },
+                  ] as const
+                ).map((r) => {
+                  const active = range === r.key;
+                  const Icon = r.icon;
+                  return (
+                    <button
+                      key={r.key}
+                      type="button"
+                      onClick={() => { setRange(r.key); setPage(1); }}
+                      className={`gratoz-press rounded-full py-2 px-4 text-[13.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-2xs ${
+                        active
+                          ? 'bg-gradient-to-b from-[#16A34A] to-[#0B6B43] text-white shadow-xs'
+                          : 'bg-white border border-slate-200/90 text-slate-800 hover:bg-emerald-50/70'
+                      }`}
+                    >
+                      {Icon && <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />}
+                      <span className="truncate">{r.label}</span>
+                      {r.showChevron && (
+                        <ChevronDown className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#0B7A4B]'}`} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {range === 'custom' && (
+                <div className="grid grid-cols-2 gap-2.5 bg-white rounded-2xl border border-slate-200/90 p-2.5 text-xs shadow-2xs">
+                  <input
+                    type="date"
+                    value={customFrom}
+                    onChange={(e) => { setCustomFrom(e.target.value); setPage(1); }}
+                    className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-[#0B7A4B]"
+                  />
+                  <input
+                    type="date"
+                    value={customTo}
+                    onChange={(e) => { setCustomTo(e.target.value); setPage(1); }}
+                    className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-[#0B7A4B]"
+                  />
+                </div>
+              )}
+
+              {/* 2 Charts Side-by-Side */}
+              <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 flex-1">
+                {/* Area Line Chart */}
+                <section className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs p-4 space-y-2 min-w-0 flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[15.5px] font-black text-slate-950 flex items-center gap-2 min-w-0">
+                      <TrendingUp className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                      <span className="truncate">Tren Penggunaan Voucher</span>
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-md bg-[#16A34A] text-white text-[11.5px] font-extrabold shrink-0 tabular-nums">
+                      {(hoveredIdx !== null ? lineSeries[hoveredIdx]?.val ?? 0 : peakPoint.val).toLocaleString('id-ID')}
+                    </span>
+                  </div>
+
+                  <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto overflow-visible">
+                    <defs>
+                      <linearGradient id="admVoucherAreaGradDesk" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#22C55E" stopOpacity="0.42" />
+                        <stop offset="100%" stopColor="#22C55E" stopOpacity="0.03" />
+                      </linearGradient>
+                    </defs>
+                    {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
+                      const y = padT + plotH - frac * plotH;
+                      const val = Math.round(maxLineVal * frac);
+                      return (
+                        <g key={frac}>
+                          <line
+                            x1={padL}
+                            x2={svgW - padR}
+                            y1={y}
+                            y2={y}
+                            stroke="#E2E8F0"
+                            strokeWidth="0.7"
+                            strokeDasharray={frac === 0 ? '' : '2,2'}
+                          />
+                          <text
+                            x={padL - 4}
+                            y={y + 2.5}
+                            textAnchor="end"
+                            fill="#64748B"
+                            fontSize="6.5"
+                            fontWeight="600"
+                          >
+                            {val}
+                          </text>
+                        </g>
+                      );
+                    })}
+                    {areaPath && <path d={areaPath} fill="url(#admVoucherAreaGradDesk)" />}
+                    {linePath && (
+                      <path
+                        d={linePath}
+                        fill="none"
+                        stroke="#16A34A"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )}
+                    {points.map((pt, i) => (
+                      <g
+                        key={pt.label + i}
+                        onMouseEnter={() => setHoveredIdx(i)}
+                        onMouseLeave={() => setHoveredIdx(null)}
+                        className="cursor-pointer"
+                      >
+                        <circle cx={pt.x} cy={pt.y} r="6" fill="transparent" />
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={hoveredIdx === i ? 4 : 2.8}
+                          fill="#FFFFFF"
+                          stroke="#16A34A"
+                          strokeWidth="1.8"
+                        />
+                        <text
+                          x={pt.x}
+                          y={svgH - 3}
+                          textAnchor="middle"
+                          fill="#475569"
+                          fontSize="6.2"
+                          fontWeight="600"
+                        >
+                          {pt.label}
+                        </text>
+                      </g>
+                    ))}
+                  </svg>
+                </section>
+
+                {/* Category Donut Chart */}
+                <section className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs p-4 space-y-2 min-w-0 flex flex-col justify-between">
+                  <h3 className="text-[15.5px] font-black text-slate-950 flex items-center gap-2">
+                    <Utensils className="w-4.5 h-4.5 text-[#0B7A4B] shrink-0" />
+                    <span className="truncate">Penggunaan per Kategori</span>
+                  </h3>
+
+                  <div className="flex items-center gap-4 flex-1">
+                    <div className="relative shrink-0 w-[124px] h-[124px]">
+                      <svg viewBox="0 0 88 88" className="w-full h-full -rotate-90">
+                        <circle cx="44" cy="44" r={donutR} fill="none" stroke="#E2E8F0" strokeWidth="12" />
+                        {(() => {
+                          const segs: React.ReactNode[] = [];
+                          let offset = 0;
+                          const sum = Math.max(1, categoryBreakdown.items.reduce((s, x) => s + x.count, 0));
+                          categoryBreakdown.items.forEach((it) => {
+                            if (it.count <= 0) return;
+                            const len = (it.count / sum) * donutCirc;
+                            segs.push(
+                              <circle
+                                key={it.key}
+                                cx="44"
+                                cy="44"
+                                r={donutR}
+                                fill="none"
+                                stroke={it.color}
+                                strokeWidth="12"
+                                strokeDasharray={`${len} ${donutCirc}`}
+                                strokeDashoffset={-offset}
+                              />
+                            );
+                            offset += len;
+                          });
+                          return segs;
+                        })()}
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+                        <span className="text-[20px] font-black text-slate-950 tabular-nums">
+                          {categoryBreakdown.total.toLocaleString('id-ID')}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-600 mt-0.5">
+                          Klaim
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 min-w-0 space-y-2 text-[13px]">
+                      {categoryBreakdown.items.map((it) => (
+                        <div key={it.key} className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-3.5 h-3.5 rounded-[4px] shrink-0"
+                              style={{ backgroundColor: it.color }}
+                            />
+                            <span className="font-bold text-slate-800 truncate">{it.label}</span>
+                          </span>
+                          <span className="font-black text-slate-950 shrink-0 tabular-nums">{it.pct}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            {/* Right Stack: 3 Action Cards */}
+            <div className="flex flex-col gap-2.5 justify-between">
+              <button
+                type="button"
+                onClick={onOpenProgramTab}
+                className="gratoz-press flex-1 text-left bg-white hover:bg-emerald-50/50 rounded-[18px] border border-slate-200/85 shadow-2xs px-4 py-3 flex items-center gap-3.5 cursor-pointer transition"
+              >
+                <Ticket className="w-8 h-8 text-[#0B7A4B] shrink-0 stroke-[1.9]" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15.5px] font-black text-slate-950 leading-tight">
+                    Buat Voucher
+                  </p>
+                  <p className="text-[12px] text-slate-600 leading-snug mt-0.5">
+                    Buat dan kelola voucher program mitra.
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setModalView('rules')}
+                className="gratoz-press flex-1 text-left bg-white hover:bg-emerald-50/50 rounded-[18px] border border-slate-200/85 shadow-2xs px-4 py-3 flex items-center gap-3.5 cursor-pointer transition"
+              >
+                <FileText className="w-8 h-8 text-[#0B7A4B] shrink-0 stroke-[1.9]" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15.5px] font-black text-slate-950 leading-tight">
+                    Aturan &amp; Kuota
+                  </p>
+                  <p className="text-[12px] text-slate-600 leading-snug mt-0.5">
+                    Atur kuota, batas penggunaan, dan ketentuan voucher.
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('flagged');
+                  setPage(1);
+                  listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="gratoz-press flex-1 text-left bg-white hover:bg-emerald-50/50 rounded-[18px] border border-slate-200/85 shadow-2xs px-4 py-3 flex items-center gap-3.5 cursor-pointer transition"
+              >
+                <ShieldCheck className="w-8 h-8 text-[#0B7A4B] shrink-0 stroke-[1.9]" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15.5px] font-black text-slate-950 leading-tight">
+                    Deteksi &amp; Penanganan
+                  </p>
+                  <p className="text-[12px] text-slate-600 leading-snug mt-0.5">
+                    Tinjau transaksi tidak wajar, blokir sementara, atau batalkan klaim.
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop Row 3: Daftar Transaksi Klaim Voucher Header + Search + Total + Filter */}
+          <div ref={listTopRef} className="space-y-2.5 scroll-mt-20 pt-0.5">
+            <div className="flex items-center gap-4">
+              <h3 className="text-[17px] font-black text-slate-950 flex items-center gap-2 shrink-0">
+                <FileText className="w-5 h-5 text-[#0B7A4B]" />
+                Daftar Transaksi Klaim Voucher
+              </h3>
+
+              <div className="relative flex-1 min-w-[240px]">
+                <Search className="w-4.5 h-4.5 text-[#0B7A4B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                  placeholder="Cari ID voucher, nama member, atau nama mitra..."
+                  className="w-full pl-10 pr-4 py-2 rounded-full bg-white border border-slate-200/95 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] shadow-2xs"
+                />
+              </div>
+
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="text-[12.5px] font-semibold text-slate-700 whitespace-nowrap">
+                  Total: <strong className="text-slate-950">{filtered.length.toLocaleString('id-ID')}</strong> transaksi
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowFilters((v) => !v)}
+                  className={`px-4 py-1.5 rounded-full border text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition shadow-2xs ${
+                    showFilters || statusFilter !== 'all'
+                      ? 'bg-emerald-50 border-[#0B7A4B] text-[#044B2F]'
+                      : 'bg-white border-slate-200/95 text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  <Filter className="w-4 h-4 text-[#0B7A4B]" />
+                  <span>Filter</span>
+                  <ChevronDown className="w-4 h-4 text-[#0B7A4B]" />
+                </button>
+              </div>
+            </div>
+
+            {showFilters && (
+              <div className="bg-white rounded-2xl border border-slate-200/90 px-4 py-2.5 flex flex-wrap items-center gap-2 shadow-2xs">
+                <span className="text-[11.5px] font-bold text-slate-500 mr-1">Status:</span>
+                {(
+                  [
+                    { key: 'all', label: 'Semua' },
+                    { key: 'used', label: 'Berhasil' },
+                    { key: 'unused', label: 'Belum Digunakan' },
+                    { key: 'review', label: 'Perlu Tinjauan' },
+                    { key: 'flagged', label: 'Mencurigakan' },
+                  ] as const
+                ).map((s) => (
+                  <button
+                    key={s.key}
+                    type="button"
+                    onClick={() => { setStatusFilter(s.key); setPage(1); }}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition ${
+                      statusFilter === s.key ? 'bg-[#0B6B43] text-white' : 'bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {paged.totalItems === 0 ? (
+              <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-xs text-slate-500">
+                Tidak ada transaksi voucher pada periode/filter ini.
+              </div>
+            ) : (
+              <div className="bg-white rounded-[20px] border border-slate-200/85 shadow-2xs divide-y divide-slate-100 overflow-hidden">
+                {paged.slice.map((v) => {
+                  const thumb = v.offer?.image_url || getCategoryThumb(v.offer?.category?.slug, v.offer?.title);
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => openVoucherModal(v)}
+                      className={`w-full text-left px-4 py-2.5 hover:bg-emerald-50/40 cursor-pointer transition flex items-center gap-3.5 ${
+                        v.is_flagged ? 'bg-rose-50/35' : ''
+                      }`}
+                    >
+                      <img
+                        src={thumb}
+                        alt={v.offer?.title || v.voucher_code}
+                        className="w-[108px] h-[44px] rounded-[11px] object-cover border border-slate-200/80 shrink-0"
+                      />
+
+                      <span className="w-[148px] shrink-0 font-mono text-[13.5px] font-black text-slate-950 truncate">
+                        {v.voucher_code}
+                      </span>
+
+                      <div className="flex-1 min-w-0 space-y-0.5 text-[12.5px]">
+                        <p className="font-bold text-slate-900 flex items-center gap-1.5 truncate">
+                          <User className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                          <span className="truncate">{v.user?.name || 'Member'}</span>
+                        </p>
+                        <p className="text-slate-600 flex items-center gap-1.5 truncate">
+                          <Store className="w-3.5 h-3.5 text-[#0B7A4B] shrink-0" />
+                          <span className="truncate">{v.partner?.name || '-'}</span>
+                        </p>
+                      </div>
+
+                      <span className="h-8 w-px bg-slate-200/85 shrink-0" aria-hidden="true" />
+
+                      <p className="w-[172px] shrink-0 text-[12.5px] text-slate-700 inline-flex items-center gap-1.5 truncate">
+                        <Calendar className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                        <span className="truncate">{formatDateTimeId(v.verified_at || v.claimed_at)}</span>
+                      </p>
+
+                      <span className="h-8 w-px bg-slate-200/85 shrink-0" aria-hidden="true" />
+
+                      <p className="w-[210px] shrink-0 text-[12.5px] font-semibold text-slate-800 inline-flex items-center gap-1.5 truncate">
+                        <Tag className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+                        <span className="truncate">{v.offer?.title || '-'}</span>
+                      </p>
+
+                      <div className="w-[142px] shrink-0 flex justify-end">
+                        {renderDesktopStatusPill(v)}
+                      </div>
+
+                      <ChevronRight className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Desktop Clean Inline Pagination */}
+            {paged.totalItems > 0 && (
+              <div className="flex items-center justify-between gap-4 px-1 pt-0.5">
+                <p className="text-[13px] font-medium text-slate-700">
+                  Menampilkan {paged.rangeStart} – {paged.rangeEnd} dari{' '}
+                  {paged.totalItems.toLocaleString('id-ID')} transaksi
+                </p>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={paged.safePage <= 1}
+                    onClick={() => {
+                      setPage(Math.max(1, paged.safePage - 1));
+                      listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    aria-label="Halaman sebelumnya"
+                    className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer transition"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+
+                  {getDesktopVisiblePages(paged.safePage, paged.totalPages).map((item, idx) =>
+                    item === 'ellipsis' ? (
+                      <span key={`el-${idx}`} className="px-1 text-xs font-bold text-slate-400">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={`pg-${item}`}
+                        type="button"
+                        onClick={() => {
+                          setPage(item);
+                          listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        className={`w-8 h-8 rounded-[10px] text-[13px] font-extrabold cursor-pointer transition ${
+                          item === paged.safePage
+                            ? 'bg-[#0B6B43] text-white shadow-xs'
+                            : 'bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={paged.safePage >= paged.totalPages}
+                    onClick={() => {
+                      setPage(Math.min(paged.totalPages, paged.safePage + 1));
+                      listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    aria-label="Halaman berikutnya"
+                    className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer transition"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Bottom 3 Equal Action Pill Buttons */}
+          <div className="grid grid-cols-3 gap-4 pt-1">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-white hover:bg-emerald-50 border-2 border-[#0B6B43]/80 text-[#044B2F] text-[15px] font-extrabold inline-flex items-center justify-center gap-2.5 cursor-pointer transition"
+            >
+              <Download className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              <span>Unduh Laporan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setModalView('stats')}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-white hover:bg-emerald-50 border-2 border-[#0B6B43]/80 text-[#044B2F] text-[15px] font-extrabold inline-flex items-center justify-center gap-2.5 cursor-pointer transition"
+            >
+              <BarChart3 className="w-5 h-5 text-[#0B7A4B] shrink-0" />
+              <span>Statistik &amp; Analisis</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setModalView('rules')}
+              className="gratoz-press w-full py-3 px-4 rounded-full bg-gradient-to-b from-[#16A34A] to-[#0B6B43] hover:from-[#15803D] hover:to-[#065232] text-white text-[15px] font-extrabold inline-flex items-center justify-center gap-2.5 shadow-md shadow-emerald-900/20 cursor-pointer transition"
+            >
+              <FileText className="w-5 h-5 shrink-0" />
+              <span>Aturan Voucher</span>
+            </button>
+          </div>
+        </>
+      ) : (
+      <>
       {/* Emerald Ribbon Hero Banner */}
       <section
         className={`relative overflow-hidden text-white ${
@@ -916,6 +1593,8 @@ export function AdminVoucherMonitoringView({
           </button>
         </div>
       </div>
+      </>
+      )}
 
       {/* Voucher Detail & Audit Flag Modal */}
       {selectedVoucher &&

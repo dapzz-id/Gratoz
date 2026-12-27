@@ -15,6 +15,7 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\AuditLogger;
+use App\Services\NotificationBroadcaster;
 use App\Support\SafeUpload;
 use App\Support\SafeUrl;
 use Illuminate\Http\JsonResponse;
@@ -261,6 +262,10 @@ class AdminController extends Controller
             $offer->branches()->sync($partner->branches->pluck('id')->all());
         }
 
+        if ($offer->status === 'active') {
+            NotificationBroadcaster::notifyNewFreeOffer($offer);
+        }
+
         AuditLogger::log(
             $request->user()->id,
             'offer',
@@ -311,6 +316,10 @@ class AdminController extends Controller
                 'body' => $validated['reason'] ?: "Status penawaran berubah menjadi {$newStatus}.",
                 'data' => ['offer_id' => $offer->id],
             ]);
+        }
+
+        if ($newStatus === 'active' && $oldStatus !== 'active') {
+            NotificationBroadcaster::notifyNewFreeOffer($offer);
         }
 
         AuditLogger::log(
@@ -762,6 +771,47 @@ class AdminController extends Controller
             'message' => 'Status member diperbarui.',
             'member' => $user->fresh(),
         ]);
+    }
+
+    public function broadcastAppUpdate(Request $request): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $validated = $request->validate([
+            'version' => ['required', 'string', 'max:32'],
+            'title' => ['required', 'string', 'max:160'],
+            'summary' => ['required', 'string', 'max:500'],
+            'highlights' => ['required', 'array', 'min:1', 'max:10'],
+            'highlights.*' => ['required', 'string', 'max:240'],
+            'action_label' => ['nullable', 'string', 'max:60'],
+            'action_path' => ['nullable', 'string', 'max:160'],
+            'members_only' => ['nullable', 'boolean'],
+        ]);
+
+        $sent = NotificationBroadcaster::notifyAppUpdate(
+            trim($validated['version']),
+            trim($validated['title']),
+            trim($validated['summary']),
+            $validated['highlights'],
+            $validated['action_label'] ?? null,
+            $validated['action_path'] ?? null,
+            ! ($validated['members_only'] ?? false)
+        );
+
+        AuditLogger::log(
+            $request->user()->id,
+            'system',
+            0,
+            'app_update_broadcast',
+            null,
+            $validated['version'],
+            "Broadcast update aplikasi {$validated['version']} ke {$sent} pengguna"
+        );
+
+        return response()->json([
+            'message' => "Notifikasi update {$validated['version']} dikirim ke {$sent} pengguna.",
+            'sent_count' => $sent,
+        ], 201);
     }
 
     public function vouchersMonitoring(Request $request): JsonResponse

@@ -41,6 +41,7 @@ Route::prefix('v1')->group(function () {
         Route::patch('/auth/me', [AuthController::class, 'updateProfile']);
         Route::post('/auth/avatar', [AuthController::class, 'uploadAvatar'])->middleware('throttle:media-upload');
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::delete('/auth/me', [AuthController::class, 'deleteAccount'])->middleware('throttle:auth-login');
 
         // Member claims, vouchers, dynamic QR, reviews, favorites, notifications, support
         Route::post('/offers/{offer}/claim', [MemberVoucherController::class, 'claim'])->middleware('throttle:voucher-claim');
@@ -112,6 +113,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/members', [AdminController::class, 'storeMember']);
             Route::patch('/members/{user}/status', [AdminController::class, 'updateMemberStatus']);
             Route::post('/members/{user}/notify', [AdminController::class, 'notifyMember']);
+            Route::post('/notifications/broadcast', [AdminController::class, 'broadcastAppUpdate']);
             Route::get('/vouchers', [AdminController::class, 'vouchersMonitoring']);
             Route::post('/vouchers/{voucher}/flag', [AdminController::class, 'flagVoucher']);
             Route::get('/roles-matrix', [AdminController::class, 'permissionsMatrix']);

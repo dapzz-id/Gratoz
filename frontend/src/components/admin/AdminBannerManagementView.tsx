@@ -10,14 +10,15 @@ import {
   EyeOff,
   ImagePlus,
   Images,
+  LayoutTemplate,
   Link2,
   Monitor,
   Pencil,
   Plus,
   Smartphone,
-  Sparkles,
   Trash2,
   Upload,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { apiRequest } from '../../api/client';
@@ -578,7 +579,7 @@ export function AdminBannerManagementView() {
               { label: 'Total Banner', value: stats.total, bg: 'bg-[#EEFBF3]', border: 'border-[#D4F3E0]', iconCls: 'text-[#0B9E4E]', Icon: Images },
               { label: 'Aktif', value: stats.active, bg: 'bg-[#F0FDF4]', border: 'border-[#BBF7D0]', iconCls: 'text-[#16A34A]', Icon: CheckCircle2 },
               { label: 'Guest', value: stats.guestMobile, bg: 'bg-[#EEF6FF]', border: 'border-[#D7E9FF]', iconCls: 'text-[#2563EB]', Icon: Smartphone },
-              { label: 'Member', value: stats.memberMobile, bg: 'bg-[#FFF9EB]', border: 'border-[#FCE9BA]', iconCls: 'text-amber-500', Icon: Sparkles },
+              { label: 'Member', value: stats.memberMobile, bg: 'bg-[#FFF9EB]', border: 'border-[#FCE9BA]', iconCls: 'text-amber-500', Icon: UserCheck },
               { label: 'Desktop', value: stats.desktop, bg: 'bg-[#F5F3FF]', border: 'border-[#DDD6FE]', iconCls: 'text-[#7C3AED]', Icon: Monitor },
             ].map((item) => {
               const Icon = item.Icon;
@@ -605,7 +606,7 @@ export function AdminBannerManagementView() {
           <section className="rounded-2xl border border-slate-200/85 bg-[#F8FBFA] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-[#0B7A4B]" />
+                <Eye className="w-4 h-4 text-[#0B7A4B]" />
                 <h3 className="text-xs font-extrabold text-slate-900">
                   Pratinjau Langsung Beranda ({activeBannersForPreview.length} slide aktif)
                 </h3>
@@ -634,7 +635,7 @@ export function AdminBannerManagementView() {
                     previewPlatform === 'member_mobile' ? 'bg-[#044B2F] text-white' : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  <Sparkles className="w-3 h-3" />
+                  <UserCheck className="w-3 h-3" />
                   Member
                 </button>
                 <button
@@ -817,7 +818,7 @@ export function AdminBannerManagementView() {
                         )}
                         {banner.show_on_member_mobile && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[9.5px] font-bold inline-flex items-center gap-0.5">
-                            <Sparkles className="w-2.5 h-2.5" />
+                            <UserCheck className="w-2.5 h-2.5" />
                             Member
                           </span>
                         )}
@@ -990,7 +991,7 @@ export function AdminBannerManagementView() {
                     }`}
                   >
                     <p className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-[#F5B700]" />
+                      <LayoutTemplate className="w-4 h-4 text-[#F5B700]" />
                       Template GRATOZ
                     </p>
                     <p className="text-[10px] text-slate-500 mt-0.5">
