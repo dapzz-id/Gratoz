@@ -9,14 +9,20 @@ use App\Http\Controllers\Api\V1\FluxPayWebhookController;
 use App\Http\Controllers\Api\V1\MemberVoucherController;
 use App\Http\Controllers\Api\V1\OperationsController;
 use App\Http\Controllers\Api\V1\WalletController;
+use App\Services\TurnstileService;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::get('/health', fn () => response()->json([
+    Route::get('/health', fn (TurnstileService $turnstile) => response()->json([
         'app' => 'GRATOZ API',
         'version' => '1.1',
         'status' => 'ok',
+        'turnstile' => $turnstile->publicConfig(),
     ]));
+
+    Route::get('/security/config', fn (TurnstileService $turnstile) => response()->json([
+        'turnstile' => $turnstile->publicConfig(),
+    ]))->middleware('throttle:120,1');
 
     // Auth (OTP without KTP + password login + partner registration) with strict rate limiting
     Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware('throttle:auth-otp-request');
@@ -39,8 +45,8 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:feedback');
 
-    // Authenticated endpoints (enforces active non-suspended account)
-    Route::middleware(['auth:sanctum', 'active_account'])->group(function () {
+    // Authenticated endpoints (enforces active non-suspended account + global authenticated ceiling)
+    Route::middleware(['auth:sanctum', 'active_account', 'throttle:api-authenticated'])->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::patch('/auth/me', [AuthController::class, 'updateProfile']);
         Route::post('/auth/consent', [AuthController::class, 'acceptConsent'])->middleware('throttle:auth-login');

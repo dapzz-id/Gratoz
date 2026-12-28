@@ -90,5 +90,11 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perHour(5)->by($key);
         });
+
+        RateLimiter::for('api-authenticated', function (Request $request) {
+            $key = $request->user()?->id ? 'auth-api:user:'.$request->user()->id : 'auth-api:ip:'.$request->ip();
+
+            return Limit::perMinute(90)->by($key);
+        });
     }
 }

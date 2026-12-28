@@ -11,6 +11,7 @@ use App\Models\PartnerBranch;
 use App\Models\PartnerStaff;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\TurnstileService;
 use App\Support\SafeUpload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,8 +24,10 @@ class AuthController extends Controller
 {
     public const LEGAL_POLICY_VERSION = '2026-12-v1';
 
-    public function requestOtp(Request $request): JsonResponse
+    public function requestOtp(Request $request, TurnstileService $turnstile): JsonResponse
     {
+        $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
+
         $validated = $request->validate([
             'identifier' => ['required', 'string', 'max:150'],
             'name' => ['nullable', 'string', 'max:120'],
@@ -175,8 +178,10 @@ class AuthController extends Controller
         ]);
     }
 
-    public function login(Request $request): JsonResponse
+    public function login(Request $request, TurnstileService $turnstile): JsonResponse
     {
+        $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
+
         $validated = $request->validate([
             'identifier' => ['required', 'string'],
             'password' => ['required', 'string'],
@@ -217,8 +222,10 @@ class AuthController extends Controller
         ]);
     }
 
-    public function register(Request $request): JsonResponse
+    public function register(Request $request, TurnstileService $turnstile): JsonResponse
     {
+        $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],

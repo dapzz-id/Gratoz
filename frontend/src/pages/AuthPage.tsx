@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CustomSelect } from '../components/CustomSelect';
+import { TurnstileWidget, useTurnstileConfig } from '../components/TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -238,14 +239,21 @@ export function AuthPage() {
   const [regAddress, setRegAddress] = useState('');
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const turnstileConfig = useTurnstileConfig();
 
   const [submitting, setSubmitting] = useState(false);
 
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi anti-bot Cloudflare Turnstile.', 'warning');
+      return;
+    }
     setSubmitting(true);
     try {
-      const loggedUser = await loginWithPassword(identifier, password);
+      const loggedUser = await loginWithPassword(identifier, password, turnstileToken);
       showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
       if (loggedUser.role === 'partner_owner' || loggedUser.role === 'partner_staff') {
         navigate('/business');
@@ -259,6 +267,7 @@ export function AuthPage() {
         navigate('/');
       }
     } catch (err) {
+      setTurnstileResetKey((k) => k + 1);
       showToast(err instanceof Error ? err.message : 'Login gagal', 'error');
     } finally {
       setSubmitting(false);
@@ -271,14 +280,19 @@ export function AuthPage() {
       showToast('Centang persetujuan Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) terlebih dahulu.', 'warning');
       return;
     }
+    if (turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi anti-bot Cloudflare Turnstile.', 'warning');
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await requestOtp(otpIdentifier, otpName);
+      const res = await requestOtp(otpIdentifier, otpName, undefined, turnstileToken);
       setOtpSent(true);
       setOtpCode('');
       setOtpCountdown(res.expires_in_seconds ?? 300);
       showToast(res.message, 'success');
     } catch (err) {
+      setTurnstileResetKey((k) => k + 1);
       showToast(err instanceof Error ? err.message : 'Gagal mengirim OTP', 'error');
     } finally {
       setSubmitting(false);
@@ -289,7 +303,7 @@ export function AuthPage() {
     if (!otpIdentifier.trim()) return;
     setSubmitting(true);
     try {
-      const res = await requestOtp(otpIdentifier, otpName);
+      const res = await requestOtp(otpIdentifier, otpName, undefined, turnstileToken);
       setOtpCode('');
       setOtpCountdown(res.expires_in_seconds ?? 300);
       showToast('Kode OTP baru telah dikirim.', 'success');
@@ -326,6 +340,10 @@ export function AuthPage() {
       showToast('Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).', 'warning');
       return;
     }
+    if (turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi anti-bot Cloudflare Turnstile.', 'warning');
+      return;
+    }
     setSubmitting(true);
     try {
       const created = await registerAccount({
@@ -340,10 +358,12 @@ export function AuthPage() {
         category_focus: regCategoryFocus,
         branch_address: regAddress,
         privacy_consent: regPrivacyConsent,
+        ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
       });
       showToast('Pendaftaran berhasil!', 'success');
       navigate(created.role === 'partner_owner' ? '/business' : '/');
     } catch (err) {
+      setTurnstileResetKey((k) => k + 1);
       showToast(err instanceof Error ? err.message : 'Pendaftaran gagal', 'error');
     } finally {
       setSubmitting(false);
@@ -458,25 +478,10 @@ export function AuthPage() {
             </button>
           </div>
 
-          <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 text-[11px] text-slate-700 leading-relaxed cursor-pointer">
-            <input
-              type="checkbox"
-              required
-              checked={regPrivacyConsent}
-              onChange={(e) => setRegPrivacyConsent(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-[#0B7A4B] focus:ring-[#0B7A4B]"
-            />
-            <span>
-              Saya telah membaca, menyetujui{' '}
-              <Link to="/terms" className="font-extrabold text-[#0B7A4B] hover:underline">
-                Syarat &amp; Ketentuan
-              </Link>
-              , serta memberikan persetujuan eksplisit atas pemrosesan data pribadi saya sesuai{' '}
-              <Link to="/privacy" className="font-extrabold text-[#0B7A4B] hover:underline">
-                Kebijakan Privasi (UU PDP)
-              </Link>.
-            </span>
-          </label>
+          <TurnstileWidget
+            onToken={setTurnstileToken}
+            resetKey={turnstileResetKey}
+          />
 
           <button
             type="submit"
@@ -586,6 +591,10 @@ export function AuthPage() {
                   </Link>.
                 </span>
               </label>
+              <TurnstileWidget
+                onToken={setTurnstileToken}
+                resetKey={turnstileResetKey}
+              />
               <button
                 type="submit"
                 disabled={submitting}
@@ -820,6 +829,11 @@ export function AuthPage() {
               </Link>.
             </span>
           </label>
+
+          <TurnstileWidget
+            onToken={setTurnstileToken}
+            resetKey={turnstileResetKey}
+          />
 
           <button
             type="submit"

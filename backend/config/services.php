@@ -46,4 +46,15 @@ return [
         'methods_cache_ttl' => (int) env('FLUXPAY_METHODS_CACHE_TTL', 300),
     ],
 
+    'turnstile' => [
+        'enabled' => filter_var(env('TURNSTILE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        'timeout' => (int) env('TURNSTILE_TIMEOUT', 5),
+        'allowed_hostnames' => array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TURNSTILE_ALLOWED_HOSTNAMES', ''))
+        )),
+    ],
+
 ];

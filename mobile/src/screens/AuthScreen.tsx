@@ -42,6 +42,10 @@ import {
   GratozSmileWordmark,
   OtpPhoneIllustration,
 } from '../components/CategoryIcon';
+import {
+  TurnstileWidget,
+  useMobileTurnstileConfig,
+} from '../components/TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -91,6 +95,9 @@ export function AuthScreen() {
   const [regAddress, setRegAddress] = useState('');
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const turnstileConfig = useMobileTurnstileConfig();
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -127,12 +134,17 @@ export function AuthScreen() {
       showToast('Isi nomor HP/email dan kata sandi.', 'error');
       return;
     }
+    if (turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'error');
+      return;
+    }
     setSubmitting(true);
     try {
-      const loggedUser = await loginWithPassword(identifier.trim(), password);
+      const loggedUser = await loginWithPassword(identifier.trim(), password, turnstileToken);
       showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
       navigateAfterLogin(loggedUser.role);
     } catch (err) {
+      setTurnstileResetKey((k) => k + 1);
       showToast(err instanceof Error ? err.message : 'Login gagal', 'error');
     } finally {
       setSubmitting(false);
@@ -148,15 +160,20 @@ export function AuthScreen() {
       showToast('Centang persetujuan Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) terlebih dahulu.', 'error');
       return;
     }
+    if (turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'error');
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await requestOtp(otpIdentifier.trim(), otpName.trim() || undefined);
+      const res = await requestOtp(otpIdentifier.trim(), otpName.trim() || undefined, undefined, turnstileToken);
       setOtpSent(true);
       setOtpCode('');
       setDemoOtp(res.demo_otp || null);
       setOtpCountdown(res.expires_in_seconds ?? 300);
       showToast(res.message, 'success');
     } catch (err) {
+      setTurnstileResetKey((k) => k + 1);
       showToast(err instanceof Error ? err.message : 'Gagal mengirim OTP', 'error');
     } finally {
       setSubmitting(false);
@@ -167,7 +184,7 @@ export function AuthScreen() {
     if (!otpIdentifier.trim()) return;
     setSubmitting(true);
     try {
-      const res = await requestOtp(otpIdentifier.trim(), otpName.trim() || undefined);
+      const res = await requestOtp(otpIdentifier.trim(), otpName.trim() || undefined, undefined, turnstileToken);
       setOtpCode('');
       setDemoOtp(res.demo_otp || null);
       setOtpCountdown(res.expires_in_seconds ?? 300);
@@ -211,6 +228,10 @@ export function AuthScreen() {
       showToast('Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).', 'error');
       return;
     }
+    if (turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'error');
+      return;
+    }
     if (regAccountType === 'partner' && !regBusinessName.trim()) {
       showToast('Masukkan nama usaha mitra.', 'error');
       return;
@@ -229,10 +250,12 @@ export function AuthScreen() {
         category_focus: regCategoryFocus,
         branch_address: regAddress,
         privacy_consent: regPrivacyConsent,
+        ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
       });
       showToast('Pendaftaran berhasil!', 'success');
       navigateAfterLogin(created.role);
     } catch (err) {
+      setTurnstileResetKey((k) => k + 1);
       showToast(err instanceof Error ? err.message : 'Pendaftaran gagal', 'error');
     } finally {
       setSubmitting(false);
@@ -613,6 +636,11 @@ export function AuthScreen() {
                   </TouchableOpacity>
                 </View>
 
+                <TurnstileWidget
+                  onToken={setTurnstileToken}
+                  resetKey={turnstileResetKey}
+                />
+
                 <TouchableOpacity
                   onPress={handlePasswordLogin}
                   disabled={submitting}
@@ -736,6 +764,11 @@ export function AuthScreen() {
                     .
                   </Text>
                 </TouchableOpacity>
+
+                <TurnstileWidget
+                  onToken={setTurnstileToken}
+                  resetKey={turnstileResetKey}
+                />
 
                 <TouchableOpacity
                   onPress={handleRequestOtp}
@@ -947,6 +980,11 @@ export function AuthScreen() {
                     .
                   </Text>
                 </TouchableOpacity>
+
+                <TurnstileWidget
+                  onToken={setTurnstileToken}
+                  resetKey={turnstileResetKey}
+                />
 
                 <TouchableOpacity
                   onPress={handleRegister}

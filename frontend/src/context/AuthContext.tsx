@@ -40,8 +40,8 @@ interface AuthContextValue {
   unreadNotifications: number;
   refreshUnreadNotifications: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  loginWithPassword: (identifier: string, password: string) => Promise<User>;
-  requestOtp: (identifier: string, name?: string, city?: string) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
+  loginWithPassword: (identifier: string, password: string, turnstileToken?: string | null) => Promise<User>;
+  requestOtp: (identifier: string, name?: string, city?: string, turnstileToken?: string | null) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
   verifyOtp: (identifier: string, code: string, name?: string, city?: string, privacyConsent?: boolean) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
   logout: () => Promise<void>;
@@ -418,20 +418,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(interval);
   }, [user, refreshUnreadNotifications]);
 
-  const loginWithPassword = async (identifier: string, password: string): Promise<User> => {
+  const loginWithPassword = async (identifier: string, password: string, turnstileToken?: string | null): Promise<User> => {
     const res = await apiRequest<{ token: string; user: User }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ identifier, password }),
+      body: JSON.stringify({
+        identifier,
+        password,
+        ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
+      }),
     });
     persistSession(res.token, res.user);
     await refreshUnreadNotifications();
     return res.user;
   };
 
-  const requestOtp = async (identifier: string, name?: string, targetCity?: string) => {
+  const requestOtp = async (identifier: string, name?: string, targetCity?: string, turnstileToken?: string | null) => {
     return apiRequest<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>('/auth/otp/request', {
       method: 'POST',
-      body: JSON.stringify({ identifier, name, city: targetCity || city }),
+      body: JSON.stringify({
+        identifier,
+        name,
+        city: targetCity || city,
+        ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
+      }),
     });
   };
 

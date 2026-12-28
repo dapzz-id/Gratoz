@@ -17,7 +17,7 @@ return [
 
     'default' => env('CACHE_STORE', 'file'),
 
-    'limiter' => env('CACHE_LIMITER_STORE', env('APP_ENV') === 'testing' ? 'array' : 'file'),
+    'limiter' => env('CACHE_LIMITER_STORE', env('APP_ENV') === 'testing' ? 'array' : env('CACHE_STORE', 'file')),
 
     /*
     |--------------------------------------------------------------------------

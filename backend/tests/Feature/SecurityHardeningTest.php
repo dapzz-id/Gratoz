@@ -12,6 +12,7 @@ use App\Models\Voucher;
 use Database\Seeders\GratozSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -335,5 +336,43 @@ class SecurityHardeningTest extends TestCase
             ->assertJsonPath('profile.email', 'dewi.pdp@example.test')
             ->assertJsonPath('legal_consent.privacy_consent_version', '2026-12-v1')
             ->assertJsonStructure(['exported_at', 'regulation_reference', 'profile', 'legal_consent', 'vouchers', 'wallet_topups', 'wallet_transactions', 'support_tickets']);
+    }
+
+    public function test_cloudflare_turnstile_verification_enforces_token_and_hostname_when_enabled(): void
+    {
+        config()->set('services.turnstile.enabled', true);
+        config()->set('services.turnstile.site_key', '0x4AAAAAABBBCCCDDD');
+        config()->set('services.turnstile.secret_key', '0x4AAAAAASecretKeyTest');
+        config()->set('services.turnstile.allowed_hostnames', ['gratoz.com', 'dev.gratoz.com']);
+
+        // Public config exposes site_key without leaking secret_key
+        $cfgRes = $this->getJson('/api/v1/security/config');
+        $cfgRes->assertOk()
+            ->assertJsonPath('turnstile.enabled', true)
+            ->assertJsonPath('turnstile.site_key', '0x4AAAAAABBBCCCDDD');
+        $this->assertStringNotContainsString('0x4AAAAAASecretKeyTest', $cfgRes->getContent());
+
+        // Missing token is blocked
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'secret123',
+        ])->assertStatus(422)->assertJsonValidationErrors(['cf_turnstile_token']);
+
+        // Hostname mismatch rejected even if success=true, then valid hostname succeeds
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::sequence()
+                ->push(['success' => true, 'hostname' => 'evil.example.com'], 200)
+                ->push(['success' => true, 'hostname' => 'gratoz.com'], 200),
+        ]);
+
+        $this->postJson('/api/v1/auth/otp/request', [
+            'identifier' => '081955554444',
+            'cf_turnstile_token' => 'fake-token-123',
+        ])->assertStatus(422)->assertJsonValidationErrors(['cf_turnstile_token']);
+
+        $this->postJson('/api/v1/auth/otp/request', [
+            'identifier' => '081955554444',
+            'cf_turnstile_token' => 'valid-token-456',
+        ])->assertOk()->assertJsonStructure(['demo_otp', 'identifier']);
     }
 }

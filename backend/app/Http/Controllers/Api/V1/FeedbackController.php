@@ -4,15 +4,20 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\AppFeedback;
+use App\Services\TurnstileService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class FeedbackController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, TurnstileService $turnstile): JsonResponse
     {
         $user = Auth::guard('sanctum')->user();
+
+        if (! $user) {
+            $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
+        }
 
         $validated = $request->validate([
             'category' => ['required', 'in:feature,ui_ux,bug,partner,suggestion'],

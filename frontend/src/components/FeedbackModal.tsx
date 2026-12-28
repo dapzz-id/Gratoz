@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import { TurnstileWidget, useTurnstileConfig } from './TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { AppFeedback } from '../types/gratoz';
@@ -61,6 +62,9 @@ export function FeedbackModal({ open, onClose, pageContext }: FeedbackModalProps
   const [senderName, setSenderName] = useState('');
   const [senderContact, setSenderContact] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const turnstileConfig = useTurnstileConfig();
 
   const [myFeedbacks, setMyFeedbacks] = useState<AppFeedback[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -94,6 +98,10 @@ export function FeedbackModal({ open, onClose, pageContext }: FeedbackModalProps
       showToast('Tuliskan masukan atau saran minimal 5 karakter.', 'error');
       return;
     }
+    if (!user && turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'warning');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await apiRequest<{ message: string; feedback: AppFeedback }>('/feedback', {
@@ -105,6 +113,7 @@ export function FeedbackModal({ open, onClose, pageContext }: FeedbackModalProps
           sender_name: !user ? senderName.trim() || null : null,
           sender_contact: !user ? senderContact.trim() || null : null,
           page_context: pageContext || window.location.pathname,
+          ...(!user && turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
         }),
       });
       if (user) {
@@ -116,6 +125,7 @@ export function FeedbackModal({ open, onClose, pageContext }: FeedbackModalProps
       setView('sent');
       showToast(res.message, 'success');
     } catch (err) {
+      setTurnstileResetKey((k) => k + 1);
       showToast(err instanceof Error ? err.message : 'Gagal mengirim masukan.', 'error');
     } finally {
       setSubmitting(false);
@@ -348,6 +358,13 @@ export function FeedbackModal({ open, onClose, pageContext }: FeedbackModalProps
                     />
                   </div>
                 </div>
+              )}
+
+              {!user && (
+                <TurnstileWidget
+                  onToken={setTurnstileToken}
+                  resetKey={turnstileResetKey}
+                />
               )}
 
               <button
