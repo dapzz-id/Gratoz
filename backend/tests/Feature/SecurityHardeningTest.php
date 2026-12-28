@@ -375,4 +375,55 @@ class SecurityHardeningTest extends TestCase
             'cf_turnstile_token' => 'valid-token-456',
         ])->assertOk()->assertJsonStructure(['demo_otp', 'identifier']);
     }
+
+    public function test_passwords_use_argon2id_and_models_generate_uuidv7_uid(): void
+    {
+        // Newly registered users hash passwords with Argon2id and receive UUIDv7 uid
+        $regRes = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Raka Argon',
+            'email' => 'raka.argon@example.test',
+            'password' => 'ArgonStrongPass99!',
+            'city' => 'Jakarta',
+            'privacy_consent' => true,
+        ]);
+
+        $regRes->assertCreated();
+        $uid = (string) $regRes->json('user.uid');
+        $this->assertMatchesRegularExpression(
+            '/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i',
+            $uid
+        );
+
+        $user = User::where('email', 'raka.argon@example.test')->firstOrFail();
+        $this->assertStringStartsWith('$argon2id$', (string) $user->password);
+
+        // Legacy bcrypt hash in DB is verified and transparently upgraded to Argon2id on login
+        $legacyBcrypt = password_hash('LegacyPass123!', PASSWORD_BCRYPT, ['cost' => 4]);
+        \Illuminate\Support\Facades\DB::table('users')
+            ->where('id', $user->id)
+            ->update(['password' => $legacyBcrypt]);
+        $this->assertStringStartsWith('$2y$', (string) $user->fresh()->password);
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'raka.argon@example.test',
+            'password' => 'LegacyPass123!',
+        ])->assertOk();
+
+        $this->assertStringStartsWith('$argon2id$', (string) $user->fresh()->password);
+
+        // Claimed voucher generates UUIDv7 uid and resolves via /api/v1/vouchers/{uid}
+        Sanctum::actingAs($user->fresh());
+        $offer = Offer::where('slug', 'nasi-ayam-geprek-spesial')->firstOrFail();
+        $claimRes = $this->postJson("/api/v1/offers/{$offer->id}/claim");
+        $claimRes->assertCreated();
+        $voucherUid = (string) $claimRes->json('voucher.uid');
+        $this->assertMatchesRegularExpression(
+            '/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i',
+            $voucherUid
+        );
+
+        $this->getJson("/api/v1/vouchers/{$voucherUid}")
+            ->assertOk()
+            ->assertJsonPath('voucher.uid', $voucherUid);
+    }
 }

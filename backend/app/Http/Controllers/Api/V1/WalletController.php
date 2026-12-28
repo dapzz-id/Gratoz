@@ -110,7 +110,7 @@ class WalletController extends Controller
         $returnUrl = $this->resolveSafeReturnUrl($validated['return_url'] ?? null);
 
         $referenceId = 'TOPUP-'.strtoupper((string) Str::ulid());
-        $idempotencyKey = (string) Str::uuid();
+        $idempotencyKey = (string) Str::uuid7();
         $methodType = $validated['method_type'];
         $methodCode = isset($validated['method_code']) ? strtoupper(trim((string) $validated['method_code'])) : null;
         $amount = (int) $validated['amount'];
@@ -128,6 +128,7 @@ class WalletController extends Controller
             'customer' => $customer,
             'metadata' => [
                 'user_id' => (string) $user->id,
+                'user_uid' => (string) $user->uid,
                 'purpose' => 'wallet_topup',
             ],
         ];

@@ -79,6 +79,7 @@ export interface StaffAssignment {
 
 export interface User {
   id: number;
+  uid?: string;
   name: string;
   email: string | null;
   phone: string | null;
@@ -113,6 +114,7 @@ export interface FluxPayPaymentMethod {
 
 export interface WalletTopup {
   id: number;
+  uid?: string;
   user_id: number;
   reference_id: string;
   fluxpay_transaction_id: string | null;
@@ -186,6 +188,7 @@ export interface OfferReview {
 
 export interface Offer {
   id: number;
+  uid?: string;
   partner_id: number;
   category_id: number;
   subcategory: string;

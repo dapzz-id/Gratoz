@@ -192,10 +192,14 @@ class AuthController extends Controller
             ->orWhere('phone', $identifier)
             ->first();
 
-        if (! $user || ! $user->password || ! Hash::check($validated['password'], $user->password)) {
+        if (! $user || ! $this->verifyPassword($user, $validated['password'])) {
             throw ValidationException::withMessages([
                 'identifier' => ['Email/nomor HP atau kata sandi tidak sesuai.'],
             ]);
+        }
+
+        if (Hash::needsRehash((string) $user->password)) {
+            $user->forceFill(['password' => Hash::make($validated['password'])])->saveQuietly();
         }
 
         if ($user->account_status === 'suspended') {
@@ -338,7 +342,7 @@ class AuthController extends Controller
 
         if (isset($validated['password'])) {
             if (! empty($user->password)) {
-                if (empty($validated['current_password']) || ! Hash::check($validated['current_password'], $user->password)) {
+                if (empty($validated['current_password']) || ! $this->verifyPassword($user, $validated['current_password'])) {
                     throw ValidationException::withMessages([
                         'current_password' => ['Kata sandi saat ini tidak sesuai.'],
                     ]);
@@ -448,6 +452,7 @@ class AuthController extends Controller
             'regulation_reference' => 'UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)',
             'profile' => [
                 'id' => $user->id,
+                'uid' => $user->uid,
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone' => $user->phone,
@@ -491,6 +496,21 @@ class AuthController extends Controller
             'avatar_url' => $publicUrl,
             'user' => $this->formatUser($user->fresh()),
         ]);
+    }
+
+    private function verifyPassword(User $user, string $plainPassword): bool
+    {
+        $stored = (string) ($user->password ?? '');
+        if ($stored === '') {
+            return false;
+        }
+
+        // Support legacy bcrypt hashes transparently so existing users upgrade to Argon2id on login
+        if (str_starts_with($stored, '$2y$') || str_starts_with($stored, '$2b$') || str_starts_with($stored, '$2a$')) {
+            return Hash::driver('bcrypt')->check($plainPassword, $stored);
+        }
+
+        return Hash::check($plainPassword, $stored);
     }
 
     private function hashOtpCode(string $code): string
@@ -540,7 +560,7 @@ class AuthController extends Controller
         }
 
         if (! empty($user->password)) {
-            if (empty($validated['password']) || ! Hash::check($validated['password'], $user->password)) {
+            if (empty($validated['password']) || ! $this->verifyPassword($user, $validated['password'])) {
                 throw ValidationException::withMessages([
                     'password' => ['Kata sandi tidak sesuai. Penghapusan akun dibatalkan.'],
                 ]);
@@ -604,6 +624,7 @@ class AuthController extends Controller
 
         return [
             'id' => $user->id,
+            'uid' => $user->uid,
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
