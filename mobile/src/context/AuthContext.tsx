@@ -56,7 +56,8 @@ interface AuthContextValue {
     identifier: string,
     code: string,
     name?: string,
-    city?: string
+    city?: string,
+    privacyConsent?: boolean
   ) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
   logout: () => Promise<void>;
@@ -275,11 +276,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     identifier: string,
     code: string,
     name?: string,
-    targetCity?: string
+    targetCity?: string,
+    privacyConsent?: boolean
   ): Promise<User> => {
     const res = await apiRequest<{ token: string; user: User }>('/auth/otp/verify', {
       method: 'POST',
-      body: JSON.stringify({ identifier, code, name, city: targetCity || city }),
+      body: JSON.stringify({
+        identifier,
+        code,
+        name,
+        city: targetCity || city,
+        privacy_consent: privacyConsent,
+      }),
     });
     await setAuthToken(res.token);
     setUser(res.user);

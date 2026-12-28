@@ -42,7 +42,7 @@ interface AuthContextValue {
   refreshUser: () => Promise<void>;
   loginWithPassword: (identifier: string, password: string) => Promise<User>;
   requestOtp: (identifier: string, name?: string, city?: string) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
-  verifyOtp: (identifier: string, code: string, name?: string, city?: string) => Promise<User>;
+  verifyOtp: (identifier: string, code: string, name?: string, city?: string, privacyConsent?: boolean) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
   logout: () => Promise<void>;
   mobilePreviewMode: boolean;
@@ -435,10 +435,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const verifyOtp = async (identifier: string, code: string, name?: string, targetCity?: string): Promise<User> => {
+  const verifyOtp = async (identifier: string, code: string, name?: string, targetCity?: string, privacyConsent?: boolean): Promise<User> => {
     const res = await apiRequest<{ token: string; user: User }>('/auth/otp/verify', {
       method: 'POST',
-      body: JSON.stringify({ identifier, code, name, city: targetCity || city }),
+      body: JSON.stringify({ identifier, code, name, city: targetCity || city, privacy_consent: privacyConsent }),
     });
     persistSession(res.token, res.user);
     await refreshUnreadNotifications();

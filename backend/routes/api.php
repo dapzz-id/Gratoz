@@ -43,6 +43,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'active_account'])->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::patch('/auth/me', [AuthController::class, 'updateProfile']);
+        Route::post('/auth/consent', [AuthController::class, 'acceptConsent'])->middleware('throttle:auth-login');
+        Route::get('/auth/export-data', [AuthController::class, 'exportPersonalData'])->middleware('throttle:pdp-export');
         Route::post('/auth/avatar', [AuthController::class, 'uploadAvatar'])->middleware('throttle:media-upload');
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::delete('/auth/me', [AuthController::class, 'deleteAccount'])->middleware('throttle:auth-login');

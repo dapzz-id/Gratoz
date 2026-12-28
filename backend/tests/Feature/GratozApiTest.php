@@ -54,6 +54,7 @@ class GratozApiTest extends TestCase
             'identifier' => '081900001111',
             'code' => $code,
             'name' => 'Andi Pratama',
+            'privacy_consent' => true,
         ]);
 
         $verifyRes->assertOk()

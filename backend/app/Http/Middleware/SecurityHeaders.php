@@ -19,9 +19,12 @@ class SecurityHeaders
         $response->headers->set('X-XSS-Protection', '0');
         $response->headers->set('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()');
         $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin');
+        // Allow cross-subdomain media/API reads between gratoz.com, api.gratoz.com, and native mobile clients
+        $response->headers->set('Cross-Origin-Resource-Policy', 'cross-origin');
 
         if ($request->is('api/*')) {
-            $response->headers->set('Cache-Control', 'no-store, private');
+            $response->headers->set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+            $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
             $response->headers->set('Pragma', 'no-cache');
         }
 

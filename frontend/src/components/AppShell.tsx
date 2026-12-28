@@ -718,7 +718,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <li><Link to="/management" className="hover:text-[#0B7A4B]">Executive Management Analytics</Link></li>
               <li><Link to="/admin" className="hover:text-[#0B7A4B]">Admin Operasional & Moderasi</Link></li>
               <li><Link to="/vouchers" className="hover:text-[#0B7A4B]">Voucher Saya & QR Dinamis</Link></li>
-              <li><Link to="/account" className="hover:text-[#0B7A4B]">Pusat Bantuan & Privasi</Link></li>
+              <li><Link to="/terms" className="hover:text-[#0B7A4B]">Syarat &amp; Ketentuan (Terms)</Link></li>
+              <li><Link to="/privacy" className="hover:text-[#0B7A4B]">Kebijakan Privasi &amp; UU PDP</Link></li>
+              <li><Link to="/account" className="hover:text-[#0B7A4B]">Pusat Bantuan &amp; Hak Data</Link></li>
             </ul>
           </div>
         </div>

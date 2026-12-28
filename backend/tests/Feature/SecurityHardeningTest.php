@@ -33,7 +33,9 @@ class SecurityHardeningTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'DENY')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-            ->assertHeader('Cross-Origin-Opener-Policy', 'same-origin');
+            ->assertHeader('Cross-Origin-Opener-Policy', 'same-origin')
+            ->assertHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+            ->assertHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
         $this->assertStringContainsString('no-store', (string) $res->headers->get('Cache-Control'));
     }
 
@@ -277,5 +279,61 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame('suspended', $fresh->account_status);
         $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $member->id]);
         $this->assertNull(User::where('email', $oldEmail)->first());
+    }
+
+    public function test_pdp_explicit_consent_is_enforced_and_data_export_and_password_update_work(): void
+    {
+        // Registration without UU PDP consent is rejected
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Tanpa Persetujuan',
+            'email' => 'noconsent@example.test',
+            'password' => 'StrongPass123!',
+            'city' => 'Jakarta',
+        ])->assertStatus(422)->assertJsonValidationErrors(['privacy_consent']);
+
+        // Registration with explicit UU PDP consent records timestamps & version
+        $regRes = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Dewi Lestari',
+            'email' => 'dewi.pdp@example.test',
+            'password' => 'StrongPass123!',
+            'city' => 'Jakarta',
+            'privacy_consent' => true,
+        ]);
+        $regRes->assertCreated()
+            ->assertJsonPath('user.privacy_consent_version', '2026-12-v1')
+            ->assertJsonPath('user.terms_version', '2026-12-v1');
+
+        $token1 = $regRes->json('token');
+        $user = User::where('email', 'dewi.pdp@example.test')->firstOrFail();
+        $token2 = $user->createToken('second-device')->plainTextToken;
+
+        // Password update requires current_password and revokes other sessions
+        $this->withHeader('Authorization', 'Bearer ' . $token1)
+            ->patchJson('/api/v1/auth/me', [
+                'current_password' => 'WrongPass123!',
+                'password' => 'NewStrongPass99!',
+                'password_confirmation' => 'NewStrongPass99!',
+            ])->assertStatus(422)->assertJsonValidationErrors(['current_password']);
+
+        $this->withHeader('Authorization', 'Bearer ' . $token1)
+            ->patchJson('/api/v1/auth/me', [
+                'current_password' => 'StrongPass123!',
+                'password' => 'NewStrongPass99!',
+                'password_confirmation' => 'NewStrongPass99!',
+            ])->assertOk();
+
+        // Other token was revoked; current token remains valid
+        $this->assertSame(1, $user->tokens()->count());
+        $this->assertDatabaseMissing('personal_access_tokens', [
+            'id' => explode('|', $token2)[0],
+        ]);
+
+        // UU PDP Subject Data Export returns structured user-scoped data
+        $exportRes = $this->withHeader('Authorization', 'Bearer ' . $token1)
+            ->getJson('/api/v1/auth/export-data');
+        $exportRes->assertOk()
+            ->assertJsonPath('profile.email', 'dewi.pdp@example.test')
+            ->assertJsonPath('legal_consent.privacy_consent_version', '2026-12-v1')
+            ->assertJsonStructure(['exported_at', 'regulation_reference', 'profile', 'legal_consent', 'vouchers', 'wallet_topups', 'wallet_transactions', 'support_tickets']);
     }
 }

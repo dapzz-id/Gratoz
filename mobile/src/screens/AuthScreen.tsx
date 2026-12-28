@@ -89,6 +89,8 @@ export function AuthScreen() {
   const [regBusinessType, setRegBusinessType] = useState('Restoran');
   const [regCategoryFocus, setRegCategoryFocus] = useState<'food' | 'fun' | 'both'>('food');
   const [regAddress, setRegAddress] = useState('');
+  const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
+  const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -142,6 +144,10 @@ export function AuthScreen() {
       showToast('Masukkan nomor HP atau email.', 'error');
       return;
     }
+    if (!otpPrivacyConsent) {
+      showToast('Centang persetujuan Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) terlebih dahulu.', 'error');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await requestOtp(otpIdentifier.trim(), otpName.trim() || undefined);
@@ -183,7 +189,9 @@ export function AuthScreen() {
       const logged = await verifyOtp(
         otpIdentifier.trim(),
         otpCode,
-        otpName.trim() || undefined
+        otpName.trim() || undefined,
+        undefined,
+        otpPrivacyConsent
       );
       showToast('Selamat datang di GRATOZ!', 'success');
       navigateAfterLogin(logged.role);
@@ -195,8 +203,12 @@ export function AuthScreen() {
   };
 
   const handleRegister = async () => {
-    if (!regName.trim() || (!regEmail.trim() && !regPhone.trim()) || regPassword.length < 6) {
-      showToast('Lengkapi nama, kontak, dan kata sandi min. 6 karakter.', 'error');
+    if (!regName.trim() || (!regEmail.trim() && !regPhone.trim()) || regPassword.length < 8) {
+      showToast('Lengkapi nama, kontak, dan kata sandi min. 8 karakter.', 'error');
+      return;
+    }
+    if (!regPrivacyConsent) {
+      showToast('Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).', 'error');
       return;
     }
     if (regAccountType === 'partner' && !regBusinessName.trim()) {
@@ -216,6 +228,7 @@ export function AuthScreen() {
         business_type: regBusinessType,
         category_focus: regCategoryFocus,
         branch_address: regAddress,
+        privacy_consent: regPrivacyConsent,
       });
       showToast('Pendaftaran berhasil!', 'success');
       navigateAfterLogin(created.role);
@@ -692,6 +705,39 @@ export function AuthScreen() {
                 </View>
 
                 <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => setOtpPrivacyConsent((v) => !v)}
+                  style={styles.consentBox}
+                >
+                  <View
+                    style={[
+                      styles.checkbox,
+                      otpPrivacyConsent && styles.checkboxChecked,
+                      { marginTop: 2 },
+                    ]}
+                  >
+                    {otpPrivacyConsent && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
+                  </View>
+                  <Text style={styles.consentText}>
+                    Saya menyetujui{' '}
+                    <Text
+                      onPress={() => navigation.navigate('Terms')}
+                      style={styles.consentLink}
+                    >
+                      Syarat &amp; Ketentuan
+                    </Text>{' '}
+                    dan pemrosesan data pribadi sesuai{' '}
+                    <Text
+                      onPress={() => navigation.navigate('PrivacyPolicy')}
+                      style={styles.consentLink}
+                    >
+                      Kebijakan Privasi (UU PDP)
+                    </Text>
+                    .
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   onPress={handleRequestOtp}
                   disabled={submitting}
                   style={styles.goldSubmitBtn}
@@ -855,7 +901,7 @@ export function AuthScreen() {
                   <TextInput
                     value={regPassword}
                     onChangeText={setRegPassword}
-                    placeholder="Buat kata sandi (min. 6 karakter)"
+                    placeholder="Buat kata sandi (min. 8 karakter)"
                     placeholderTextColor={COLORS.slate400}
                     secureTextEntry={!showPassword}
                     style={styles.pillInput}
@@ -868,6 +914,39 @@ export function AuthScreen() {
                     )}
                   </TouchableOpacity>
                 </View>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => setRegPrivacyConsent((v) => !v)}
+                  style={styles.consentBox}
+                >
+                  <View
+                    style={[
+                      styles.checkbox,
+                      regPrivacyConsent && styles.checkboxChecked,
+                      { marginTop: 2 },
+                    ]}
+                  >
+                    {regPrivacyConsent && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
+                  </View>
+                  <Text style={styles.consentText}>
+                    Saya telah membaca, menyetujui{' '}
+                    <Text
+                      onPress={() => navigation.navigate('Terms')}
+                      style={styles.consentLink}
+                    >
+                      Syarat &amp; Ketentuan
+                    </Text>
+                    , dan memberikan persetujuan eksplisit atas pemrosesan data pribadi saya sesuai{' '}
+                    <Text
+                      onPress={() => navigation.navigate('PrivacyPolicy')}
+                      style={styles.consentLink}
+                    >
+                      Kebijakan Privasi (UU PDP)
+                    </Text>
+                    .
+                  </Text>
+                </TouchableOpacity>
 
                 <TouchableOpacity
                   onPress={handleRegister}
@@ -1343,4 +1422,25 @@ const styles = StyleSheet.create({
   },
   otpSecTitle: { fontSize: 12, fontWeight: '800', color: COLORS.slate900 },
   otpSecSub: { fontSize: 10.5, color: COLORS.slate600, lineHeight: 14.5, marginTop: 2 },
+  consentBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#F4FAF6',
+    borderWidth: 1,
+    borderColor: COLORS.emerald200,
+    borderRadius: 14,
+    padding: 11,
+  },
+  consentText: {
+    flex: 1,
+    fontSize: 11.5,
+    color: COLORS.slate700,
+    lineHeight: 16.5,
+  },
+  consentLink: {
+    color: COLORS.green,
+    fontWeight: '800',
+    textDecorationLine: 'underline',
+  },
 });

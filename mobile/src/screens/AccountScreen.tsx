@@ -5,6 +5,7 @@ import {
   Image,
   Modal,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -31,6 +32,8 @@ import {
   ChevronRight,
   Coins,
   CreditCard,
+  Download,
+  FileText,
   Heart,
   HelpCircle,
   Info,
@@ -107,6 +110,7 @@ export function AccountScreen() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<AccountPanelKey | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
@@ -217,8 +221,8 @@ export function AccountScreen() {
       showToast('Masukkan kata sandi saat ini.', 'error');
       return;
     }
-    if (newPassword.length < 6) {
-      showToast('Kata sandi baru minimal 6 karakter.', 'error');
+    if (newPassword.length < 8) {
+      showToast('Kata sandi baru minimal 8 karakter.', 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -274,6 +278,25 @@ export function AccountScreen() {
       showToast(err instanceof Error ? err.message : 'Gagal menghapus akun', 'error');
     } finally {
       setDeletingAccount(false);
+    }
+  };
+
+  const handleExportPersonalData = async () => {
+    setExportingData(true);
+    try {
+      const data = await apiRequest<Record<string, unknown>>('/auth/export-data');
+      await Share.share({
+        title: 'Salinan Data Pribadi GRATOZ (UU PDP)',
+        message: JSON.stringify(data, null, 2),
+      });
+      showToast('Salinan data pribadi Anda (UU PDP) siap disimpan.', 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal mengekspor data pribadi.',
+        'error'
+      );
+    } finally {
+      setExportingData(false);
     }
   };
 
@@ -637,8 +660,29 @@ export function AccountScreen() {
               divider
               Icon={Info}
               title="Tentang GRATOZ"
-              subtitle="Informasi aplikasi, syarat & ketentuan, dan kebijakan privasi"
+              subtitle="Informasi aplikasi dan ekosistem layanan"
               onPress={() => navigation.navigate('HelpCenter', { topic: 'about' })}
+            />
+            <MenuRow
+              divider
+              Icon={FileText}
+              title="Syarat & Ketentuan"
+              subtitle="Ketentuan layanan & aturan penggunaan (ID / EN)"
+              onPress={() => navigation.navigate('Terms')}
+            />
+            <MenuRow
+              divider
+              Icon={ShieldCheck}
+              title="Kebijakan Privasi & UU PDP"
+              subtitle="Pelindungan data pribadi & izin aplikasi (ID / EN)"
+              onPress={() => navigation.navigate('PrivacyPolicy')}
+            />
+            <MenuRow
+              divider
+              Icon={Download}
+              title={exportingData ? 'Menyiapkan Data Pribadi...' : 'Unduh Salinan Data Pribadi'}
+              subtitle="Hak akses & portabilitas data UU PDP (JSON)"
+              onPress={handleExportPersonalData}
             />
           </View>
 
@@ -812,7 +856,7 @@ export function AccountScreen() {
                   <TextInput
                     value={newPassword}
                     onChangeText={setNewPassword}
-                    placeholder="Kata sandi baru (min. 6 karakter)"
+                    placeholder="Kata sandi baru (min. 8 karakter)"
                     placeholderTextColor={COLORS.slate400}
                     secureTextEntry
                     style={styles.sheetInput}
@@ -854,6 +898,16 @@ export function AccountScreen() {
                     <Text style={{ fontWeight: '800' }}>Tanpa KTP (Privacy by Design): </Text>
                     GRATOZ hanya meminta data minimal — nama tampilan, kontak aktif (HP/Email), dan kota utama.
                   </Text>
+                </View>
+                <View style={styles.secBox}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.secKey}>Persetujuan UU PDP</Text>
+                    <Text style={styles.secValGreen}>
+                      {user.privacy_consent_at
+                        ? `Tercatat (${user.privacy_consent_version || '2026-12-v1'})`
+                        : 'Aktif'}
+                    </Text>
+                  </View>
                 </View>
                 <TouchableOpacity
                   onPress={() => setMobileSheet('profile')}

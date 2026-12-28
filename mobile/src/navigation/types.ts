@@ -17,6 +17,8 @@ export type RootStackParamList = {
   Favorites: undefined;
   Notifications: undefined;
   HelpCenter: { topic?: string } | undefined;
+  Terms: undefined;
+  PrivacyPolicy: undefined;
   Auth: { initialMode?: 'login' | 'register'; redirectTo?: string } | undefined;
   StaffLogin: undefined;
   BusinessPortal: undefined;

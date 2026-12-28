@@ -27,12 +27,17 @@ class User extends Authenticatable
         'is_verified',
         'account_status',
         'privacy_consent_at',
+        'terms_accepted_at',
+        'privacy_consent_version',
+        'terms_version',
+        'privacy_consent_ip',
         'risk_note',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'privacy_consent_ip',
     ];
 
     protected function casts(): array
@@ -40,6 +45,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'privacy_consent_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
             'is_verified' => 'boolean',
             'wallet_balance' => 'integer',
             'password' => 'hashed',

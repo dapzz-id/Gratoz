@@ -11,6 +11,8 @@ import {
   ChevronRight,
   Coins,
   CreditCard,
+  Download,
+  FileText,
   Heart,
   HelpCircle,
   Info,
@@ -80,6 +82,7 @@ export function AccountPage() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -168,6 +171,27 @@ export function AccountPage() {
     await logout();
     showToast('Anda telah keluar.', 'info');
     navigate('/');
+  };
+
+  const handleExportPersonalData = async () => {
+    setExportingData(true);
+    try {
+      const data = await apiRequest<Record<string, unknown>>('/auth/export-data');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `gratoz-personal-data-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast('Salinan data pribadi Anda (UU PDP) berhasil diunduh.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengunduh salinan data pribadi.', 'error');
+    } finally {
+      setExportingData(false);
+    }
   };
 
   const handleDeleteAccount = async (e: React.FormEvent) => {
@@ -455,6 +479,14 @@ export function AccountPage() {
               <span className="text-slate-600">Kota Utama</span>
               <span className="font-bold text-[#0B7A4B]">{user.city || 'Belum diisi'}</span>
             </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-600">Persetujuan UU PDP</span>
+              <span className="font-bold text-[#0B7A4B]">
+                {user.privacy_consent_at
+                  ? `Tercatat (${user.privacy_consent_version || '2026-12-v1'})`
+                  : 'Aktif'}
+              </span>
+            </div>
           </div>
           <button
             type="button"
@@ -652,8 +684,26 @@ export function AccountPage() {
         <MenuRowLink
           icon={Info}
           title="Tentang GRATOZ"
-          subtitle="Informasi aplikasi, syarat & ketentuan, dan kebijakan privasi"
+          subtitle="Informasi aplikasi dan ekosistem layanan"
           to="/help?topic=about"
+        />
+        <MenuRowLink
+          icon={FileText}
+          title="Syarat & Ketentuan"
+          subtitle="Ketentuan penggunaan layanan (ID / EN)"
+          to="/terms"
+        />
+        <MenuRowLink
+          icon={ShieldCheck}
+          title="Kebijakan Privasi & UU PDP"
+          subtitle="Perlindungan data pribadi & izin aplikasi (ID / EN)"
+          to="/privacy"
+        />
+        <MenuRowButton
+          icon={Download}
+          title={exportingData ? 'Menyiapkan Data Pribadi...' : 'Unduh Salinan Data Pribadi'}
+          subtitle="Hak akses & portabilitas data sesuai UU PDP (JSON)"
+          onClick={handleExportPersonalData}
         />
       </div>
 

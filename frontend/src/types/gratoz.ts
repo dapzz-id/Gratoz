@@ -91,6 +91,9 @@ export interface User {
   account_status?: 'active' | 'restricted' | 'suspended';
   wallet_balance?: number;
   privacy_consent_at?: string | null;
+  terms_accepted_at?: string | null;
+  privacy_consent_version?: string | null;
+  terms_version?: string | null;
   owned_partners?: PartnerSummary[];
   staff_assignment?: StaffAssignment | null;
 }

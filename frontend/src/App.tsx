@@ -16,9 +16,11 @@ import { HelpCenterPage } from './pages/HelpCenterPage';
 import { HomePage } from './pages/HomePage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { OfferDetailPage } from './pages/OfferDetailPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { ManagementPortalPage } from './pages/operations/ManagementPortalPage';
 import { MarketingPortalPage } from './pages/operations/MarketingPortalPage';
 import { PublicPartnerPage } from './pages/PublicPartnerPage';
+import { TermsPage } from './pages/TermsPage';
 import { VoucherQrPage } from './pages/VoucherQrPage';
 import { VouchersPage } from './pages/VouchersPage';
 
@@ -49,6 +51,10 @@ export function App() {
               <Route path="/vouchers/:id" element={<VoucherQrPage />} />
               <Route path="/favorites" element={<FavoritesPage />} />
               <Route path="/help" element={<HelpCenterPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/terms-and-conditions" element={<TermsPage />} />
+              <Route path="/privacy" element={<PrivacyPolicyPage />} />
+              <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/login" element={<AuthPage />} />
               <Route path="/register" element={<AuthPage />} />

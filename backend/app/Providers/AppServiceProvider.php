@@ -84,5 +84,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('fluxpay-webhook', function (Request $request) {
             return Limit::perMinute(120)->by((string) $request->ip());
         });
+
+        RateLimiter::for('pdp-export', function (Request $request) {
+            $key = $request->user()?->id ? 'pdp-export:user:'.$request->user()->id : 'pdp-export:ip:'.$request->ip();
+
+            return Limit::perHour(5)->by($key);
+        });
     }
 }

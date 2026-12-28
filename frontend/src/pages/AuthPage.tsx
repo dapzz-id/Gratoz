@@ -18,7 +18,7 @@ import {
   UserPlus,
   Utensils,
 } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CustomSelect } from '../components/CustomSelect';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -236,6 +236,8 @@ export function AuthPage() {
   const [regBusinessType, setRegBusinessType] = useState('Restoran');
   const [regCategoryFocus, setRegCategoryFocus] = useState<'food' | 'fun' | 'both'>('food');
   const [regAddress, setRegAddress] = useState('');
+  const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
+  const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -265,6 +267,10 @@ export function AuthPage() {
 
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!otpPrivacyConsent) {
+      showToast('Centang persetujuan Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) terlebih dahulu.', 'warning');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await requestOtp(otpIdentifier, otpName);
@@ -304,7 +310,7 @@ export function AuthPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await verifyOtp(otpIdentifier, otpCode, otpName);
+      await verifyOtp(otpIdentifier, otpCode, otpName, undefined, otpPrivacyConsent);
       showToast('Selamat datang di GRATOZ!', 'success');
       navigate('/');
     } catch (err) {
@@ -316,6 +322,10 @@ export function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!regPrivacyConsent) {
+      showToast('Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).', 'warning');
+      return;
+    }
     setSubmitting(true);
     try {
       const created = await registerAccount({
@@ -329,6 +339,7 @@ export function AuthPage() {
         business_type: regBusinessType,
         category_focus: regCategoryFocus,
         branch_address: regAddress,
+        privacy_consent: regPrivacyConsent,
       });
       showToast('Pendaftaran berhasil!', 'success');
       navigate(created.role === 'partner_owner' ? '/business' : '/');
@@ -447,6 +458,26 @@ export function AuthPage() {
             </button>
           </div>
 
+          <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 text-[11px] text-slate-700 leading-relaxed cursor-pointer">
+            <input
+              type="checkbox"
+              required
+              checked={regPrivacyConsent}
+              onChange={(e) => setRegPrivacyConsent(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-[#0B7A4B] focus:ring-[#0B7A4B]"
+            />
+            <span>
+              Saya telah membaca, menyetujui{' '}
+              <Link to="/terms" className="font-extrabold text-[#0B7A4B] hover:underline">
+                Syarat &amp; Ketentuan
+              </Link>
+              , serta memberikan persetujuan eksplisit atas pemrosesan data pribadi saya sesuai{' '}
+              <Link to="/privacy" className="font-extrabold text-[#0B7A4B] hover:underline">
+                Kebijakan Privasi (UU PDP)
+              </Link>.
+            </span>
+          </label>
+
           <button
             type="submit"
             disabled={submitting}
@@ -537,6 +568,24 @@ export function AuthPage() {
                   className="w-full px-4 py-3 rounded-full border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:border-[#0B7A4B]"
                 />
               </div>
+              <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-700 leading-relaxed cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={otpPrivacyConsent}
+                  onChange={(e) => setOtpPrivacyConsent(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-[#0B7A4B] focus:ring-[#0B7A4B]"
+                />
+                <span>
+                  Saya menyetujui{' '}
+                  <Link to="/terms" className="font-extrabold text-[#0B7A4B] hover:underline">
+                    Syarat &amp; Ketentuan
+                  </Link>{' '}
+                  dan memberikan persetujuan pemrosesan data pribadi sesuai{' '}
+                  <Link to="/privacy" className="font-extrabold text-[#0B7A4B] hover:underline">
+                    Kebijakan Privasi (UU PDP)
+                  </Link>.
+                </span>
+              </label>
               <button
                 type="submit"
                 disabled={submitting}
@@ -751,6 +800,26 @@ export function AuthPage() {
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
+
+          <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 text-[11px] text-slate-700 leading-relaxed cursor-pointer">
+            <input
+              type="checkbox"
+              required
+              checked={regPrivacyConsent}
+              onChange={(e) => setRegPrivacyConsent(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-[#0B7A4B] focus:ring-[#0B7A4B]"
+            />
+            <span>
+              Saya telah membaca, menyetujui{' '}
+              <Link to="/terms" className="font-extrabold text-[#0B7A4B] hover:underline">
+                Syarat &amp; Ketentuan
+              </Link>
+              , serta memberikan persetujuan eksplisit atas pemrosesan data pribadi saya sesuai{' '}
+              <Link to="/privacy" className="font-extrabold text-[#0B7A4B] hover:underline">
+                Kebijakan Privasi (UU PDP)
+              </Link>.
+            </span>
+          </label>
 
           <button
             type="submit"

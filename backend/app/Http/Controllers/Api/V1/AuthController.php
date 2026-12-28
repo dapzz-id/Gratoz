@@ -21,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    public const LEGAL_POLICY_VERSION = '2026-12-v1';
+
     public function requestOtp(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -82,6 +84,7 @@ class AuthController extends Controller
             'code' => ['required', 'string', 'size:6'],
             'name' => ['nullable', 'string', 'max:120'],
             'city' => ['nullable', 'string', 'max:80'],
+            'privacy_consent' => ['nullable', 'boolean'],
         ]);
 
         $identifier = strtolower(trim($validated['identifier']));
@@ -126,6 +129,12 @@ class AuthController extends Controller
         }
 
         if (! $user) {
+            if (! $request->boolean('privacy_consent')) {
+                throw ValidationException::withMessages([
+                    'privacy_consent' => ['Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) untuk aktivasi akun baru.'],
+                ]);
+            }
+
             $user = User::create([
                 'name' => ($validated['name'] ?? null) ?: 'Member GRATOZ',
                 'email' => $isEmail ? $identifier : null,
@@ -134,7 +143,13 @@ class AuthController extends Controller
                 'city' => ($validated['city'] ?? null) ?: 'Bekasi',
                 'is_verified' => true,
                 'privacy_consent_at' => now(),
+                'terms_accepted_at' => now(),
+                'privacy_consent_version' => self::LEGAL_POLICY_VERSION,
+                'terms_version' => self::LEGAL_POLICY_VERSION,
+                'privacy_consent_ip' => $request->ip(),
             ]);
+
+            AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, 'Persetujuan UU PDP saat pendaftaran OTP');
 
             AppNotification::create([
                 'user_id' => $user->id,
@@ -215,6 +230,10 @@ class AuthController extends Controller
             'business_type' => ['nullable', 'string', 'max:80'],
             'category_focus' => ['nullable', 'in:food,fun,both'],
             'branch_address' => ['nullable', 'string', 'max:255'],
+            'privacy_consent' => ['required', 'accepted'],
+        ], [
+            'privacy_consent.required' => 'Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).',
+            'privacy_consent.accepted' => 'Anda wajib mencentang persetujuan Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).',
         ]);
 
         if (empty($validated['email']) && empty($validated['phone'])) {
@@ -234,7 +253,13 @@ class AuthController extends Controller
             'city' => $validated['city'] ?? 'Bekasi',
             'is_verified' => true,
             'privacy_consent_at' => now(),
+            'terms_accepted_at' => now(),
+            'privacy_consent_version' => self::LEGAL_POLICY_VERSION,
+            'terms_version' => self::LEGAL_POLICY_VERSION,
+            'privacy_consent_ip' => $request->ip(),
         ]);
+
+        AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, 'Persetujuan UU PDP saat registrasi akun');
 
         if ($isPartner) {
             $slug = Str::slug($validated['business_name']) . '-' . Str::lower(Str::random(4));
@@ -298,13 +323,146 @@ class AuthController extends Controller
             'name' => ['sometimes', 'string', 'max:120'],
             'city' => ['sometimes', 'string', 'max:80'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'unique:users,phone,' . $user->id],
+            'current_password' => ['nullable', 'string'],
+            'password' => ['sometimes', 'string', 'min:8', 'max:128', 'confirmed'],
         ]);
 
-        $user->update($validated);
+        $profileUpdates = array_intersect_key($validated, array_flip(['name', 'city', 'phone']));
+
+        if (isset($validated['password'])) {
+            if (! empty($user->password)) {
+                if (empty($validated['current_password']) || ! Hash::check($validated['current_password'], $user->password)) {
+                    throw ValidationException::withMessages([
+                        'current_password' => ['Kata sandi saat ini tidak sesuai.'],
+                    ]);
+                }
+            }
+
+            $profileUpdates['password'] = Hash::make($validated['password']);
+            $currentToken = $user->currentAccessToken();
+            $user->tokens()
+                ->when($currentToken, fn ($q) => $q->whereKeyNot($currentToken->id))
+                ->delete();
+
+            AuditLogger::log(
+                $user->id,
+                'user',
+                $user->id,
+                'password_updated',
+                null,
+                'updated',
+                'Pengguna memperbarui kata sandi akun dan mencabut sesi perangkat lain'
+            );
+        }
+
+        if (! empty($profileUpdates)) {
+            $user->update($profileUpdates);
+        }
 
         return response()->json([
-            'message' => 'Profil berhasil diperbarui.',
+            'message' => isset($validated['password'])
+                ? 'Kata sandi dan profil berhasil diperbarui.'
+                : 'Profil berhasil diperbarui.',
             'user' => $this->formatUser($user->fresh()),
+        ]);
+    }
+
+    public function acceptConsent(Request $request): JsonResponse
+    {
+        $request->validate([
+            'privacy_consent' => ['required', 'accepted'],
+        ], [
+            'privacy_consent.required' => 'Persetujuan Syarat & Ketentuan serta Kebijakan Privasi diperlukan.',
+            'privacy_consent.accepted' => 'Persetujuan Syarat & Ketentuan serta Kebijakan Privasi wajib dicentang.',
+        ]);
+
+        $user = $request->user();
+        $user->forceFill([
+            'privacy_consent_at' => now(),
+            'terms_accepted_at' => now(),
+            'privacy_consent_version' => self::LEGAL_POLICY_VERSION,
+            'terms_version' => self::LEGAL_POLICY_VERSION,
+            'privacy_consent_ip' => $request->ip(),
+        ])->save();
+
+        AuditLogger::log(
+            $user->id,
+            'user',
+            $user->id,
+            'pdp_consent_accepted',
+            null,
+            self::LEGAL_POLICY_VERSION,
+            'Pembaruan persetujuan UU PDP oleh pengguna'
+        );
+
+        return response()->json([
+            'message' => 'Persetujuan Kebijakan Privasi (UU PDP) dan Syarat & Ketentuan tercatat.',
+            'user' => $this->formatUser($user->fresh()),
+        ]);
+    }
+
+    public function exportPersonalData(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $vouchers = $user->vouchers()
+            ->with(['offer:id,title,slug,benefit_label', 'branch:id,name,city'])
+            ->latest('id')
+            ->limit(200)
+            ->get(['id', 'offer_id', 'branch_id', 'voucher_code', 'status', 'claimed_at', 'redeemed_at', 'expires_at', 'reservation_date', 'reservation_slot']);
+
+        $topups = $user->walletTopups()
+            ->latest('id')
+            ->limit(100)
+            ->get(['id', 'reference_id', 'amount', 'method_type', 'method_code', 'status', 'paid_at', 'created_at']);
+
+        $transactions = $user->walletTransactions()
+            ->latest('id')
+            ->limit(100)
+            ->get(['id', 'type', 'amount', 'balance_after', 'description', 'created_at']);
+
+        $tickets = $user->supportTickets()
+            ->latest('id')
+            ->limit(50)
+            ->get(['id', 'subject', 'status', 'created_at', 'updated_at']);
+
+        AuditLogger::log(
+            $user->id,
+            'user',
+            $user->id,
+            'pdp_data_exported',
+            null,
+            'exported',
+            'Subjek data mengakses/mengunduh salinan data pribadi (UU PDP Pasal 32)'
+        );
+
+        return response()->json([
+            'exported_at' => now()->toIso8601String(),
+            'regulation_reference' => 'UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)',
+            'profile' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'role' => $user->role,
+                'member_number' => $user->member_number,
+                'city' => $user->city,
+                'wallet_balance' => (int) $user->wallet_balance,
+                'is_verified' => (bool) $user->is_verified,
+                'account_status' => $user->account_status ?? 'active',
+                'created_at' => $user->created_at?->toIso8601String(),
+            ],
+            'legal_consent' => [
+                'privacy_consent_at' => $user->privacy_consent_at?->toIso8601String(),
+                'terms_accepted_at' => $user->terms_accepted_at?->toIso8601String(),
+                'privacy_consent_version' => $user->privacy_consent_version ?? self::LEGAL_POLICY_VERSION,
+                'terms_version' => $user->terms_version ?? self::LEGAL_POLICY_VERSION,
+            ],
+            'favorites_count' => $user->favorites()->count(),
+            'vouchers' => $vouchers,
+            'wallet_topups' => $topups,
+            'wallet_transactions' => $transactions,
+            'support_tickets' => $tickets,
         ]);
     }
 
@@ -450,6 +608,9 @@ class AuthController extends Controller
             'has_password' => ! empty($user->password),
             'account_status' => $user->account_status ?? 'active',
             'privacy_consent_at' => $user->privacy_consent_at,
+            'terms_accepted_at' => $user->terms_accepted_at,
+            'privacy_consent_version' => $user->privacy_consent_version,
+            'terms_version' => $user->terms_version,
             'owned_partners' => $user->ownedPartners,
             'staff_assignment' => $user->staffAssignment,
         ];

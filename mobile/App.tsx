@@ -23,8 +23,10 @@ import {
   ManagementPortalScreen,
   MarketingPortalScreen,
 } from './src/screens/OperationsPortalScreens';
+import { PrivacyPolicyScreen } from './src/screens/PrivacyPolicyScreen';
 import { PublicPartnerScreen } from './src/screens/PublicPartnerScreen';
 import { StaffLoginScreen } from './src/screens/StaffLoginScreen';
+import { TermsScreen } from './src/screens/TermsScreen';
 import { VoucherQrScreen } from './src/screens/VoucherQrScreen';
 import { VouchersScreen } from './src/screens/VouchersScreen';
 
@@ -62,6 +64,8 @@ export default function App() {
               <Stack.Screen name="Favorites" component={FavoritesScreen} />
               <Stack.Screen name="Notifications" component={NotificationsScreen} />
               <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+              <Stack.Screen name="Terms" component={TermsScreen} />
+              <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
               <Stack.Screen name="Auth" component={AuthScreen} />
               <Stack.Screen name="StaffLogin" component={StaffLoginScreen} />
               <Stack.Screen name="BusinessPortal" component={BusinessPortalScreen} />
