@@ -24,10 +24,12 @@ Route::prefix('v1')->group(function () {
         'turnstile' => $turnstile->publicConfig(),
     ]))->middleware('throttle:120,1');
 
-    // Auth (OTP without KTP + password login + partner registration) with strict rate limiting
+    // Auth (OTP without KTP + password login + anti-enumeration reset + partner registration) with strict rate limiting
     Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware('throttle:auth-otp-request');
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:auth-otp-verify');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
+    Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-otp-request');
+    Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-otp-verify');
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
 
     // Public Catalog (FOOD & FUN active; others Coming Soon)

@@ -36,7 +36,7 @@ import {
   UserPlus,
   Utensils,
 } from 'lucide-react-native';
-import { ApiError } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import {
   AppleIconSvg,
   GoogleIconSvg,
@@ -67,7 +67,7 @@ export function AuthScreen() {
   const [authTab, setAuthTab] = useState<'login' | 'register'>(
     route.params?.initialMode === 'register' ? 'register' : 'login'
   );
-  const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'otp' | 'reset'>('password');
 
   // Password login state
   const [identifier, setIdentifier] = useState('');
@@ -83,6 +83,13 @@ export function AuthScreen() {
   const [demoOtp, setDemoOtp] = useState<string | null>(null);
   const [otpCountdown, setOtpCountdown] = useState(0);
   const otpInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  // Anti-enumeration Reset Password state (no Terms/Privacy wall)
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [resetSent, setResetSent] = useState(false);
+  const [resetCode, setResetCode] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
 
   // Register state
   const [regAccountType, setRegAccountType] = useState<'member' | 'partner'>('member');
@@ -234,6 +241,75 @@ export function AuthScreen() {
         return;
       }
       showToast(err instanceof Error ? err.message : 'Verifikasi OTP gagal', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!resetIdentifier.trim()) {
+      showToast('Masukkan email atau nomor HP Anda.', 'error');
+      return;
+    }
+    if (turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'error');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/password/forgot', {
+        method: 'POST',
+        body: JSON.stringify({
+          identifier: resetIdentifier.trim(),
+          ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
+        }),
+      });
+      setResetSent(true);
+      setResetCode('');
+      setTurnstileResetKey((k) => k + 1);
+      showToast(res.message, 'success');
+    } catch (err) {
+      setTurnstileResetKey((k) => k + 1);
+      showToast(err instanceof Error ? err.message : 'Gagal mengirim permintaan reset.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async () => {
+    if (resetCode.length < 6) {
+      showToast('Masukkan 6 digit kode verifikasi.', 'error');
+      return;
+    }
+    if (resetNewPassword.length < 8) {
+      showToast('Kata sandi baru minimal 8 karakter.', 'error');
+      return;
+    }
+    if (resetNewPassword !== resetConfirmPassword) {
+      showToast('Konfirmasi kata sandi tidak cocok.', 'error');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/password/reset', {
+        method: 'POST',
+        body: JSON.stringify({
+          identifier: resetIdentifier.trim(),
+          code: resetCode,
+          password: resetNewPassword,
+          password_confirmation: resetConfirmPassword,
+        }),
+      });
+      showToast(res.message, 'success');
+      setIdentifier(resetIdentifier.trim());
+      setPassword('');
+      setResetSent(false);
+      setResetCode('');
+      setResetNewPassword('');
+      setResetConfirmPassword('');
+      setLoginMethod('password');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Reset kata sandi gagal.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -648,9 +724,10 @@ export function AuthScreen() {
 
                   <TouchableOpacity
                     onPress={() => {
-                      setOtpIdentifier(identifier);
-                      setOtpSent(false);
-                      setLoginMethod('otp');
+                      setResetIdentifier(identifier);
+                      setResetSent(false);
+                      setResetCode('');
+                      setLoginMethod('reset');
                     }}
                   >
                     <Text style={styles.forgotText}>Lupa kata sandi?</Text>
@@ -800,6 +877,111 @@ export function AuthScreen() {
                     <Text style={styles.goldSubmitText}>Kirim Kode OTP</Text>
                   )}
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setLoginMethod('password')}
+                  style={{ alignItems: 'center', paddingVertical: 4 }}
+                >
+                  <Text style={styles.backToPwdText}>
+                    ← Kembali ke Masuk dengan Kata Sandi
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* ANTI-ENUMERATION RESET PASSWORD (No Terms/Privacy wall) */}
+            {authTab === 'login' && loginMethod === 'reset' && (
+              <View style={{ gap: 12 }}>
+                <View style={styles.otpInfoBanner}>
+                  <ShieldCheck size={16} color={COLORS.green} />
+                  <Text style={styles.otpInfoText}>
+                    Masukkan email atau nomor HP Anda. Kami menampilkan konfirmasi yang sama tanpa membocorkan apakah akun terdaftar atau tidak.
+                  </Text>
+                </View>
+
+                {!resetSent ? (
+                  <>
+                    <View>
+                      <Text style={styles.fieldLabel}>Email atau Nomor HP Akun</Text>
+                      <View style={styles.pillInputRow}>
+                        <Phone size={16} color={COLORS.forest} />
+                        <TextInput
+                          value={resetIdentifier}
+                          onChangeText={setResetIdentifier}
+                          placeholder="Contoh: email@domain.com / 0812..."
+                          placeholderTextColor={COLORS.slate400}
+                          autoCapitalize="none"
+                          style={styles.pillInput}
+                        />
+                      </View>
+                    </View>
+                    <TurnstileWidget
+                      onToken={setTurnstileToken}
+                      resetKey={turnstileResetKey}
+                    />
+                    <TouchableOpacity
+                      onPress={handleForgotPassword}
+                      disabled={submitting}
+                      style={styles.goldSubmitBtn}
+                    >
+                      {submitting ? (
+                        <ActivityIndicator color={COLORS.slate950} />
+                      ) : (
+                        <Text style={styles.goldSubmitText}>Kirim Kode Reset Kata Sandi</Text>
+                      )}
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.consentText}>
+                      Jika <Text style={{ fontWeight: '800' }}>{resetIdentifier}</Text> terdaftar di GRATOZ, kode verifikasi 6 digit telah dikirimkan.
+                    </Text>
+                    <TextInput
+                      value={resetCode}
+                      onChangeText={(t) => setResetCode(t.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Kode verifikasi 6 digit"
+                      placeholderTextColor={COLORS.slate400}
+                      keyboardType="number-pad"
+                      maxLength={6}
+                      style={styles.regSmallInput}
+                    />
+                    <TextInput
+                      value={resetNewPassword}
+                      onChangeText={setResetNewPassword}
+                      placeholder="Kata sandi baru (min. 8 karakter)"
+                      placeholderTextColor={COLORS.slate400}
+                      secureTextEntry
+                      style={styles.regSmallInput}
+                    />
+                    <TextInput
+                      value={resetConfirmPassword}
+                      onChangeText={setResetConfirmPassword}
+                      placeholder="Ulangi kata sandi baru"
+                      placeholderTextColor={COLORS.slate400}
+                      secureTextEntry
+                      style={styles.regSmallInput}
+                    />
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TouchableOpacity
+                        onPress={() => setResetSent(false)}
+                        style={[styles.socialBtn, { flex: 0.45 }]}
+                      >
+                        <Text style={styles.socialBtnText}>Ubah</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={handleResetPasswordSubmit}
+                        disabled={submitting || resetCode.length < 6}
+                        style={[styles.goldSubmitBtn, { flex: 1 }]}
+                      >
+                        {submitting ? (
+                          <ActivityIndicator color={COLORS.slate950} />
+                        ) : (
+                          <Text style={styles.goldSubmitText}>Simpan Kata Sandi Baru</Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                )}
 
                 <TouchableOpacity
                   onPress={() => setLoginMethod('password')}

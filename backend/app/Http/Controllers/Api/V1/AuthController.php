@@ -34,24 +34,13 @@ class AuthController extends Controller
             'city' => ['nullable', 'string', 'max:80'],
         ]);
 
-        $identifier = strtolower(trim($validated['identifier']));
-        $channel = str_contains($identifier, '@') ? 'email' : 'phone';
-
-        if ($channel === 'email' && ! filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
-            throw ValidationException::withMessages([
-                'identifier' => ['Format alamat email tidak valid.'],
-            ]);
-        }
-        if ($channel === 'phone' && ! preg_match('/^\+?[0-9\-\s]{8,20}$/', $identifier)) {
-            throw ValidationException::withMessages([
-                'identifier' => ['Format nomor HP tidak valid (8–20 digit).'],
-            ]);
-        }
+        [$identifier, $channel] = $this->normalizeAndValidateIdentifier($validated['identifier']);
 
         $code = (string) random_int(100000, 999999);
         $hashedCode = $this->hashOtpCode($code);
 
         OtpCode::where('identifier', $identifier)
+            ->where('channel', $channel)
             ->whereNull('consumed_at')
             ->delete();
 
@@ -103,6 +92,7 @@ class AuthController extends Controller
         }
 
         $otp = OtpCode::where('identifier', $identifier)
+            ->whereIn('channel', ['email', 'phone'])
             ->whereNull('consumed_at')
             ->where('expires_at', '>', now())
             ->latest('id')
@@ -262,6 +252,120 @@ class AuthController extends Controller
             'message' => 'Berhasil masuk ke GRATOZ.',
             'token' => $token,
             'user' => $this->formatUser($user),
+        ]);
+    }
+
+    public function forgotPassword(Request $request, TurnstileService $turnstile): JsonResponse
+    {
+        $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
+
+        $validated = $request->validate([
+            'identifier' => ['required', 'string', 'max:150'],
+        ]);
+
+        [$identifier, $channel] = $this->normalizeAndValidateIdentifier($validated['identifier']);
+
+        $isEmail = $channel === 'email';
+        $user = User::where($isEmail ? 'email' : 'phone', $identifier)->first();
+
+        // Constant-work code generation so response timing does not leak account existence
+        $code = (string) random_int(100000, 999999);
+        $hashedCode = $this->hashOtpCode($code);
+        $resetChannel = 'password_reset:'.$channel;
+
+        if ($user && ($user->account_status ?? 'active') !== 'suspended') {
+            OtpCode::where('identifier', $identifier)
+                ->where('channel', $resetChannel)
+                ->whereNull('consumed_at')
+                ->delete();
+
+            OtpCode::create([
+                'identifier' => $identifier,
+                'channel' => $resetChannel,
+                'code' => $hashedCode,
+                'expires_at' => now()->addMinutes(10),
+            ]);
+
+            RateLimiter::clear($this->passwordResetAttemptKey($identifier));
+            AuditLogger::log($user->id, 'user', $user->id, 'password_reset_requested', null, $channel, 'Permintaan reset kata sandi');
+        }
+
+        // Always respond identically whether identifier is registered or not (anti-enumeration)
+        $payload = [
+            'message' => 'Jika email atau nomor HP tersebut terdaftar, kode verifikasi reset kata sandi telah dikirim.',
+            'channel' => $channel,
+            'identifier' => $identifier,
+            'expires_in_seconds' => 600,
+        ];
+
+        if (app()->environment('testing') && $user && ($user->account_status ?? 'active') !== 'suspended') {
+            $payload['demo_otp'] = $code;
+        }
+
+        return response()->json($payload);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'identifier' => ['required', 'string', 'max:150'],
+            'code' => ['required', 'string', 'size:6'],
+            'password' => ['required', 'string', 'min:8', 'max:128', 'confirmed'],
+        ]);
+
+        [$identifier, $channel] = $this->normalizeAndValidateIdentifier($validated['identifier']);
+        $attemptKey = $this->passwordResetAttemptKey($identifier);
+
+        if (RateLimiter::tooManyAttempts($attemptKey, 5)) {
+            OtpCode::where('identifier', $identifier)
+                ->where('channel', 'password_reset:'.$channel)
+                ->whereNull('consumed_at')
+                ->delete();
+            $seconds = RateLimiter::availableIn($attemptKey);
+
+            return response()->json([
+                'message' => "Terlalu banyak percobaan kode reset. Coba lagi dalam {$seconds} detik.",
+            ], 429);
+        }
+
+        $resetChannel = 'password_reset:'.$channel;
+        $otp = OtpCode::where('identifier', $identifier)
+            ->where('channel', $resetChannel)
+            ->whereNull('consumed_at')
+            ->where('expires_at', '>', now())
+            ->latest('id')
+            ->first();
+
+        $expectedHash = $this->hashOtpCode($validated['code']);
+        $isEmail = $channel === 'email';
+        $user = User::where($isEmail ? 'email' : 'phone', $identifier)->first();
+
+        $valid = $otp
+            && hash_equals((string) $otp->code, $expectedHash)
+            && $user
+            && ($user->account_status ?? 'active') !== 'suspended';
+
+        if (! $valid) {
+            RateLimiter::hit($attemptKey, 600);
+            throw ValidationException::withMessages([
+                'code' => ['Kode verifikasi reset kata sandi tidak valid atau sudah kedaluwarsa.'],
+            ]);
+        }
+
+        RateLimiter::clear($attemptKey);
+        $otp->update(['consumed_at' => now()]);
+
+        $user->forceFill([
+            'password' => Hash::make($validated['password']),
+        ])->save();
+
+        // Revoke all active sessions on password reset (OWASP Session Management)
+        $user->tokens()->delete();
+
+        AuditLogger::log($user->id, 'user', $user->id, 'password_reset_completed', null, 'reset', 'Pengguna berhasil mereset kata sandi dan seluruh sesi lama dicabut');
+
+        return response()->json([
+            'message' => 'Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru Anda.',
         ]);
     }
 
@@ -535,6 +639,34 @@ class AuthController extends Controller
             'avatar_url' => $publicUrl,
             'user' => $this->formatUser($user->fresh()),
         ]);
+    }
+
+    /**
+     * @return array{0: string, 1: 'email'|'phone'}
+     */
+    private function normalizeAndValidateIdentifier(string $raw): array
+    {
+        $identifier = strtolower(trim($raw));
+        $channel = str_contains($identifier, '@') ? 'email' : 'phone';
+
+        if ($channel === 'email' && ! filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+            throw ValidationException::withMessages([
+                'identifier' => ['Format alamat email tidak valid.'],
+            ]);
+        }
+
+        if ($channel === 'phone' && ! preg_match('/^\+?[0-9\-\s]{8,20}$/', $identifier)) {
+            throw ValidationException::withMessages([
+                'identifier' => ['Format nomor HP tidak valid (8–20 digit).'],
+            ]);
+        }
+
+        return [$identifier, $channel];
+    }
+
+    private function passwordResetAttemptKey(string $identifier): string
+    {
+        return 'gratoz-pwd-reset-attempts:' . hash('sha256', $identifier);
     }
 
     private function verifyPassword(User $user, string $plainPassword): bool

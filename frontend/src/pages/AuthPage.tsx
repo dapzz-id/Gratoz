@@ -19,7 +19,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ApiError } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import { CustomSelect } from '../components/CustomSelect';
 import { LegalConsentModal } from '../components/LegalConsentModal';
 import { TurnstileWidget, useTurnstileConfig } from '../components/TurnstileWidget';
@@ -197,7 +197,7 @@ export function AuthPage() {
   const [authTab, setAuthTab] = useState<'login' | 'register'>(
     isRegisterRoute ? 'register' : 'login'
   );
-  const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'otp' | 'reset'>('password');
 
   useEffect(() => {
     if (location.pathname === '/register') {
@@ -219,6 +219,13 @@ export function AuthPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpCountdown, setOtpCountdown] = useState(0);
+
+  // Anti-enumeration Reset Password state (no Terms/Privacy wall required)
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [resetSent, setResetSent] = useState(false);
+  const [resetCode, setResetCode] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
 
   useEffect(() => {
     if (!otpSent || otpCountdown <= 0) return;
@@ -349,6 +356,77 @@ export function AuthPage() {
         return;
       }
       showToast(err instanceof Error ? err.message : 'Verifikasi OTP gagal', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetIdentifier.trim()) {
+      showToast('Masukkan email atau nomor HP Anda.', 'warning');
+      return;
+    }
+    if (turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi anti-bot Cloudflare Turnstile.', 'warning');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/password/forgot', {
+        method: 'POST',
+        body: JSON.stringify({
+          identifier: resetIdentifier.trim(),
+          ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
+        }),
+      });
+      setResetSent(true);
+      setResetCode('');
+      setTurnstileResetKey((k) => k + 1);
+      showToast(res.message, 'success');
+    } catch (err) {
+      setTurnstileResetKey((k) => k + 1);
+      showToast(err instanceof Error ? err.message : 'Gagal mengirim permintaan reset.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (resetCode.length < 6) {
+      showToast('Masukkan 6 digit kode verifikasi.', 'warning');
+      return;
+    }
+    if (resetNewPassword.length < 8) {
+      showToast('Kata sandi baru minimal 8 karakter.', 'warning');
+      return;
+    }
+    if (resetNewPassword !== resetConfirmPassword) {
+      showToast('Konfirmasi kata sandi tidak cocok.', 'warning');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/password/reset', {
+        method: 'POST',
+        body: JSON.stringify({
+          identifier: resetIdentifier.trim(),
+          code: resetCode,
+          password: resetNewPassword,
+          password_confirmation: resetConfirmPassword,
+        }),
+      });
+      showToast(res.message, 'success');
+      setIdentifier(resetIdentifier.trim());
+      setPassword('');
+      setResetSent(false);
+      setResetCode('');
+      setResetNewPassword('');
+      setResetConfirmPassword('');
+      setLoginMethod('password');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Reset kata sandi gagal.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -489,9 +567,10 @@ export function AuthPage() {
             <button
               type="button"
               onClick={() => {
-                setOtpIdentifier(identifier);
-                setOtpSent(false);
-                setLoginMethod('otp');
+                setResetIdentifier(identifier);
+                setResetSent(false);
+                setResetCode('');
+                setLoginMethod('reset');
               }}
               className="font-bold text-[#044B2F] underline underline-offset-2 hover:text-[#0B7A4B] cursor-pointer"
             >
@@ -707,6 +786,123 @@ export function AuthPage() {
                   className="gratoz-press flex-1 py-3 rounded-full bg-[#F5B700] hover:bg-[#D99B00] disabled:opacity-50 text-slate-950 font-extrabold text-sm cursor-pointer"
                 >
                   {submitting ? 'Memverifikasi...' : 'Verifikasi & Masuk'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setLoginMethod('password')}
+            className="w-full py-1.5 text-[11px] font-bold text-slate-600 hover:text-[#044B2F] cursor-pointer"
+          >
+            ← Kembali ke Masuk dengan Kata Sandi
+          </button>
+        </div>
+      )}
+
+      {/* ANTI-ENUMERATION RESET PASSWORD (No Terms/Privacy wall) */}
+      {authTab === 'login' && loginMethod === 'reset' && (
+        <div key="login-reset" className="gratoz-page-enter space-y-3.5">
+          <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-start gap-2 text-[11px] text-[#065F3B] font-medium">
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#0B7A4B]" />
+            <span>
+              Masukkan email atau nomor HP Anda. Untuk keamanan, kami menampilkan konfirmasi yang sama tanpa membocorkan status pendaftaran akun.
+            </span>
+          </div>
+
+          {!resetSent ? (
+            <form onSubmit={handleForgotPassword} className="space-y-3">
+              <div>
+                <label className="block text-xs font-extrabold text-slate-900 mb-1.5">
+                  Email atau Nomor HP Akun
+                </label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-[#044B2F] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    required
+                    value={resetIdentifier}
+                    onChange={(e) => setResetIdentifier(e.target.value)}
+                    placeholder="Contoh: email@domain.com / 0812..."
+                    className="w-full pl-11 pr-4 py-3 rounded-full border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:border-[#0B7A4B]"
+                  />
+                </div>
+              </div>
+              <TurnstileWidget
+                onToken={setTurnstileToken}
+                resetKey={turnstileResetKey}
+              />
+              <button
+                type="submit"
+                disabled={submitting}
+                className="gratoz-press w-full py-3.5 rounded-full bg-[#F5B700] hover:bg-[#D99B00] text-slate-950 font-extrabold text-sm cursor-pointer transition"
+              >
+                {submitting ? 'Memproses...' : 'Kirim Kode Reset Kata Sandi'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleResetPasswordSubmit} className="space-y-3">
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 leading-relaxed">
+                Jika <strong className="text-slate-900">{resetIdentifier}</strong> terdaftar di GRATOZ, kode verifikasi 6 digit telah dikirimkan. Masukkan kode tersebut dan kata sandi baru Anda.
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold text-slate-900 mb-1">
+                  Kode Verifikasi (6 Digit)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  maxLength={6}
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="6 digit kode verifikasi"
+                  className="w-full px-4 py-2.5 rounded-full border border-slate-200 bg-white text-xs sm:text-sm font-mono tracking-widest focus:outline-none focus:border-[#0B7A4B]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold text-slate-900 mb-1">
+                  Kata Sandi Baru (Min. 8 Karakter)
+                </label>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={resetNewPassword}
+                  onChange={(e) => setResetNewPassword(e.target.value)}
+                  placeholder="Buat kata sandi baru"
+                  className="w-full px-4 py-2.5 rounded-full border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:border-[#0B7A4B]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold text-slate-900 mb-1">
+                  Ulangi Kata Sandi Baru
+                </label>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={resetConfirmPassword}
+                  onChange={(e) => setResetConfirmPassword(e.target.value)}
+                  placeholder="Ulangi kata sandi baru"
+                  className="w-full px-4 py-2.5 rounded-full border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:border-[#0B7A4B]"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResetSent(false)}
+                  className="px-4 py-3 rounded-full border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+                >
+                  Ubah
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || resetCode.length < 6}
+                  className="gratoz-press flex-1 py-3 rounded-full bg-[#F5B700] hover:bg-[#D99B00] disabled:opacity-50 text-slate-950 font-extrabold text-sm cursor-pointer"
+                >
+                  {submitting ? 'Menyimpan...' : 'Simpan Kata Sandi Baru'}
                 </button>
               </div>
             </form>

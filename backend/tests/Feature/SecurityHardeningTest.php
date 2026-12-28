@@ -453,4 +453,49 @@ class SecurityHardeningTest extends TestCase
             ->assertJsonStructure(['token', 'user'])
             ->assertJsonPath('user.privacy_consent_version', '2026-12-v1');
     }
+
+    public function test_password_reset_prevents_account_enumeration_and_revokes_old_sessions(): void
+    {
+        // Unregistered email receives the exact same 200 OK generic message (no enumeration leak)
+        $unknownRes = $this->postJson('/api/v1/auth/password/forgot', [
+            'identifier' => 'tidak.terdaftar@example.test',
+        ]);
+        $unknownRes->assertOk()
+            ->assertJsonPath('message', 'Jika email atau nomor HP tersebut terdaftar, kode verifikasi reset kata sandi telah dikirim.')
+            ->assertJsonMissingPath('demo_otp');
+
+        // Registered user receives reset code without reading Terms/Privacy
+        $member = User::where('email', 'budi@gmail.com')->firstOrFail();
+        $oldToken = $member->createToken('old-device')->plainTextToken;
+
+        $knownRes = $this->postJson('/api/v1/auth/password/forgot', [
+            'identifier' => 'budi@gmail.com',
+        ]);
+        $knownRes->assertOk()
+            ->assertJsonPath('message', $unknownRes->json('message'));
+
+        $code = (string) $knownRes->json('demo_otp');
+        $this->assertSame(6, strlen($code));
+
+        // Reset with invalid code for unknown user returns generic error (no enumeration)
+        $this->postJson('/api/v1/auth/password/reset', [
+            'identifier' => 'tidak.terdaftar@example.test',
+            'code' => '123456',
+            'password' => 'ResetStrong99!',
+            'password_confirmation' => 'ResetStrong99!',
+        ])->assertStatus(422)->assertJsonValidationErrors(['code']);
+
+        // Valid reset updates password to Argon2id and revokes all prior tokens
+        $this->postJson('/api/v1/auth/password/reset', [
+            'identifier' => 'budi@gmail.com',
+            'code' => $code,
+            'password' => 'ResetStrong99!',
+            'password_confirmation' => 'ResetStrong99!',
+        ])->assertOk();
+
+        $this->assertStringStartsWith('$argon2id$', (string) $member->fresh()->password);
+        $this->assertDatabaseMissing('personal_access_tokens', [
+            'id' => explode('|', $oldToken)[0],
+        ]);
+    }
 }
