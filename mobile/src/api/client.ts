@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const API_BASE =
-  process.env.EXPO_PUBLIC_API_URL || 'https://api-gratos-dev.kreavana.com/api/v1';
+  process.env.EXPO_PUBLIC_API_URL || 'https://api-dev.gratoz.com/api/v1';
 
 export const WEB_ORIGIN = API_BASE.replace(/\/api\/v1\/?$/, '');
 

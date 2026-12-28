@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       deploy_backend:
-        description: 'Deploy Laravel Backend (api-gratos-dev.kreavana.com)'
+        description: 'Deploy Laravel Backend (api-dev.gratoz.com)'
         type: boolean
         required: false
         default: true
       deploy_frontend:
-        description: 'Build & deploy React Vite Frontend (gratos-dev.kreavana.com)'
+        description: 'Build & deploy React Vite Frontend (dev.gratoz.com)'
         type: boolean
         required: false
         default: true
@@ -100,7 +100,7 @@ jobs:
           echo "============================================================"
 
   # ============================================================
-  # JOB 2: BUILD & DEPLOY FRONTEND REACT + VITE (gratos-dev.kreavana.com)
+  # JOB 2: BUILD & DEPLOY FRONTEND REACT + VITE (dev.gratoz.com)
   # ============================================================
   deploy-frontend:
     name: Build & Deploy Frontend (VPS 24/7)
@@ -125,7 +125,7 @@ jobs:
       - name: Install & Build Frontend (Vite)
         working-directory: frontend
         env:
-          VITE_API_URL: https://api-gratos-dev.kreavana.com/api/v1
+          VITE_API_URL: https://api-dev.gratoz.com/api/v1
         run: |
           set -euo pipefail
           npm ci

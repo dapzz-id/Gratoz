@@ -10,7 +10,7 @@ Versi mobile native dari aplikasi **GRATOZ** yang mengikuti desain, palet warna,
 ## Konfigurasi API
 Secara default aplikasi terhubung ke:
 ```
-https://api-gratos-dev.kreavana.com/api/v1
+https://api-dev.gratoz.com/api/v1
 ```
 Untuk menggunakan backend lokal/kustom, salin `.env.example` menjadi `.env` lalu ubah `EXPO_PUBLIC_API_URL`.
 
