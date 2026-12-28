@@ -29,7 +29,7 @@ interface AuthContextValue {
   loading: boolean;
   city: string;
   setCity: (city: string) => void;
-  locationMode: 'realtime' | 'manual';
+  locationMode: 'realtime' | 'manual' | 'custom';
   gpsStatus: GpsLocationStatus;
   userCoords: GeoCoords | null;
   realtimeArea: string | null;
@@ -37,6 +37,7 @@ interface AuthContextValue {
   locationLabel: string;
   effectiveCity: string;
   enableRealtimeLocation: () => void;
+  setCustomLocation: (lat: number, lng: number, label: string) => void;
   unreadNotifications: number;
   refreshUnreadNotifications: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -68,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [fallbackCity, setFallbackCity] = useState<string>('Bekasi');
-  const [locationMode, setLocationMode] = useState<'realtime' | 'manual'>('realtime');
+  const [locationMode, setLocationMode] = useState<'realtime' | 'manual' | 'custom'>('realtime');
   const [gpsStatus, setGpsStatus] = useState<GpsLocationStatus>('idle');
   const [userCoords, setUserCoords] = useState<GeoCoords | null>(null);
   const [realtimeArea, setRealtimeArea] = useState<string | null>(null);
@@ -187,7 +188,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     startLocationWatch(true);
   }, [startLocationWatch]);
 
-  const isRealtimeActive = locationMode === 'realtime' && userCoords !== null;
+  const setCustomLocation = useCallback(
+    (lat: number, lng: number, label: string) => {
+      stopLocationWatch();
+      const next: GeoCoords = {
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+      };
+      lastCoordsRef.current = next;
+      lastGeocodeCoordsRef.current = next;
+      setUserCoords(next);
+      setRealtimeArea(label.trim() || 'Lokasi Peta');
+      setLocationMode('custom');
+      setGpsStatus('ready');
+    },
+    [stopLocationWatch]
+  );
+
+  const isRealtimeActive =
+    (locationMode === 'realtime' || locationMode === 'custom') && userCoords !== null;
   const locationLabel = isRealtimeActive ? realtimeArea || 'Sekitar Anda' : fallbackCity;
   const effectiveCity = isRealtimeActive ? 'Semua Kota' : fallbackCity;
   const city = fallbackCity;
@@ -308,6 +327,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         locationLabel,
         effectiveCity,
         enableRealtimeLocation,
+        setCustomLocation,
         unreadNotifications,
         refreshUnreadNotifications,
         refreshUser,

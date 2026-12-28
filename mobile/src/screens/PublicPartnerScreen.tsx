@@ -36,6 +36,7 @@ import {
 import { apiRequest, WEB_ORIGIN } from '../api/client';
 import { GratozLogo } from '../components/GratozLogo';
 import { OfferCard } from '../components/OfferCard';
+import { PartnerMapCard } from '../components/PartnerMapCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -61,6 +62,7 @@ export function PublicPartnerScreen() {
   const [menuFilter, setMenuFilter] = useState<'all' | 'free' | 'paid'>('all');
   const [catFilter, setCatFilter] = useState('Semua');
   const [search, setSearch] = useState('');
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [savingQr, setSavingQr] = useState(false);
 
@@ -399,56 +401,86 @@ export function PublicPartnerScreen() {
           </View>
         )}
 
-        {subTab === 'branches' && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Cabang & Lokasi Mitra</Text>
-            {(partner.branches || []).length === 0 ? (
-              <Text style={styles.desc}>Data cabang belum tersedia.</Text>
-            ) : (
-              partner.branches!.map((b) => (
-                <View key={b.id} style={styles.branchRow}>
-                  <MapPin size={16} color={COLORS.green} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.branchName}>{b.name}</Text>
-                    <Text style={styles.branchAddr}>{b.address}</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <Clock size={11} color={COLORS.slate400} />
-                      <Text style={styles.branchHours}>{b.operating_hours}</Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+        {subTab === 'branches' && (() => {
+          const branches = partner.branches || [];
+          const activeBranch =
+            branches.find((b) => b.id === selectedBranchId) || branches[0] || null;
+          return (
+            <View style={{ gap: 12 }}>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Cabang & Lokasi Mitra</Text>
+                {branches.length === 0 ? (
+                  <Text style={styles.desc}>Data cabang belum tersedia.</Text>
+                ) : (
+                  branches.map((b) => {
+                    const isSelected = activeBranch?.id === b.id;
+                    return (
                       <TouchableOpacity
-                        onPress={() => {
-                          const q =
-                            b.latitude && b.longitude
-                              ? `${b.latitude},${b.longitude}`
-                              : encodeURIComponent(`${b.name} ${b.address}`);
-                          Linking.openURL(
-                            `https://www.google.com/maps/search/?api=1&query=${q}`
-                          );
-                        }}
-                        style={styles.mapBtn}
+                        key={b.id}
+                        activeOpacity={0.8}
+                        onPress={() => setSelectedBranchId(b.id)}
+                        style={[
+                          styles.branchRow,
+                          isSelected && {
+                            backgroundColor: COLORS.emerald50,
+                            borderRadius: 12,
+                            paddingHorizontal: 10,
+                          },
+                        ]}
                       >
-                        <ExternalLink size={12} color={COLORS.forest} />
-                        <Text style={styles.mapBtnText}>Buka Peta</Text>
+                        <MapPin size={16} color={COLORS.green} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text style={styles.branchName}>{b.name}</Text>
+                          <Text style={styles.branchAddr}>{b.address}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <Clock size={11} color={COLORS.slate400} />
+                            <Text style={styles.branchHours}>{b.operating_hours}</Text>
+                          </View>
+                          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                            <TouchableOpacity
+                              onPress={() => {
+                                const q =
+                                  b.latitude && b.longitude
+                                    ? `${b.latitude},${b.longitude}`
+                                    : encodeURIComponent(`${b.name} ${b.address}`);
+                                Linking.openURL(
+                                  `https://www.google.com/maps/search/?api=1&query=${q}`
+                                );
+                              }}
+                              style={styles.mapBtn}
+                            >
+                              <ExternalLink size={12} color={COLORS.forest} />
+                              <Text style={styles.mapBtnText}>Buka Peta</Text>
+                            </TouchableOpacity>
+                            {!!(b.phone || partner.phone) && (
+                              <TouchableOpacity
+                                onPress={() =>
+                                  Linking.openURL(`tel:${b.phone || partner.phone}`)
+                                }
+                                style={styles.mapBtn}
+                              >
+                                <Phone size={12} color={COLORS.forest} />
+                                <Text style={styles.mapBtnText}>Hubungi</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        </View>
                       </TouchableOpacity>
-                      {!!(b.phone || partner.phone) && (
-                        <TouchableOpacity
-                          onPress={() =>
-                            Linking.openURL(`tel:${b.phone || partner.phone}`)
-                          }
-                          style={styles.mapBtn}
-                        >
-                          <Phone size={12} color={COLORS.forest} />
-                          <Text style={styles.mapBtnText}>Hubungi</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                </View>
-              ))
-            )}
-          </View>
-        )}
+                    );
+                  })
+                )}
+              </View>
+              {activeBranch && (
+                <PartnerMapCard
+                  partnerName={partner.name}
+                  branch={activeBranch}
+                  rating={partner.rating}
+                  reviewCount={partner.review_count}
+                />
+              )}
+            </View>
+          );
+        })()}
 
         {subTab === 'info' && (
           <View style={styles.card}>

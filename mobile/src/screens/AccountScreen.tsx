@@ -14,6 +14,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Defs,
@@ -33,6 +34,7 @@ import {
   Heart,
   HelpCircle,
   Info,
+  KeyRound,
   Layers,
   LogOut,
   MapPin,
@@ -43,6 +45,7 @@ import {
   Shield,
   ShieldCheck,
   Star,
+  Trash2,
   Ticket,
   User as UserIcon,
   Wallet,
@@ -95,6 +98,15 @@ export function AccountScreen() {
   const [name, setName] = useState(user?.name || '');
   const [city, setCity] = useState(user?.city || 'Bekasi');
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<AccountPanelKey | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
@@ -159,6 +171,109 @@ export function AccountScreen() {
       showToast(err instanceof Error ? err.message : 'Gagal memperbarui profil', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleAvatarUpload = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        showToast('Izin galeri diperlukan untuk mengganti foto profil.', 'error');
+        return;
+      }
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      const asset = picked.assets[0];
+      const ext = asset.uri.split('.').pop()?.toLowerCase() || 'jpg';
+      const mimeType = asset.mimeType || (ext === 'png' ? 'image/png' : 'image/jpeg');
+      const formData = new FormData();
+      formData.append('avatar', {
+        uri: asset.uri,
+        name: asset.fileName || `avatar.${ext}`,
+        type: mimeType,
+      } as unknown as Blob);
+
+      setUploadingAvatar(true);
+      await apiRequest('/auth/avatar', {
+        method: 'POST',
+        body: formData,
+      });
+      await refreshUser();
+      showToast('Foto profil berhasil diperbarui!', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengunggah foto profil', 'error');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleSavePassword = async () => {
+    if (user?.has_password && !currentPassword.trim()) {
+      showToast('Masukkan kata sandi saat ini.', 'error');
+      return;
+    }
+    if (newPassword.length < 6) {
+      showToast('Kata sandi baru minimal 6 karakter.', 'error');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showToast('Konfirmasi kata sandi tidak cocok.', 'error');
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await apiRequest('/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...(user?.has_password ? { current_password: currentPassword } : {}),
+          password: newPassword,
+          password_confirmation: confirmPassword,
+        }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      await refreshUser();
+      showToast('Kata sandi berhasil diperbarui.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui kata sandi', 'error');
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'HAPUS') {
+      showToast('Ketik HAPUS untuk mengonfirmasi penghapusan akun.', 'error');
+      return;
+    }
+    if (user?.has_password && !deletePassword.trim()) {
+      showToast('Masukkan kata sandi akun Anda untuk konfirmasi.', 'error');
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      await apiRequest('/auth/me', {
+        method: 'DELETE',
+        body: JSON.stringify({
+          confirmation: 'HAPUS',
+          ...(user?.has_password ? { password: deletePassword } : {}),
+        }),
+      });
+      setDeleteOpen(false);
+      setDeleteConfirmText('');
+      setDeletePassword('');
+      await logout();
+      showToast('Akun Anda berhasil dihapus permanen.', 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghapus akun', 'error');
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -333,10 +448,15 @@ export function AccountScreen() {
                 )}
               </View>
               <TouchableOpacity
-                onPress={() => setMobileSheet('profile')}
+                onPress={handleAvatarUpload}
+                disabled={uploadingAvatar}
                 style={styles.cameraBtn}
               >
-                <Camera size={13} color="#FFFFFF" />
+                {uploadingAvatar ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Camera size={13} color="#FFFFFF" />
+                )}
               </TouchableOpacity>
             </View>
 
@@ -569,6 +689,18 @@ export function AccountScreen() {
             <LogOut size={16} color={COLORS.rose600} strokeWidth={2.3} />
             <Text style={styles.logoutText}>Keluar dari Akun</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              setDeleteConfirmText('');
+              setDeletePassword('');
+              setDeleteOpen(true);
+            }}
+            style={styles.deleteAccountBtn}
+          >
+            <Trash2 size={15} color={COLORS.rose600} strokeWidth={2.2} />
+            <Text style={styles.deleteAccountText}>Hapus Akun Permanen</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
 
@@ -659,6 +791,55 @@ export function AccountScreen() {
                     </View>
                   )}
                 </View>
+
+                <View style={styles.secBox}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    <KeyRound size={14} color={COLORS.forest} />
+                    <Text style={[styles.inputLabel, { marginBottom: 0 }]}>
+                      {user.has_password ? 'Ubah Kata Sandi' : 'Buat Kata Sandi Akun'}
+                    </Text>
+                  </View>
+                  {user.has_password && (
+                    <TextInput
+                      value={currentPassword}
+                      onChangeText={setCurrentPassword}
+                      placeholder="Kata sandi saat ini"
+                      placeholderTextColor={COLORS.slate400}
+                      secureTextEntry
+                      style={styles.sheetInput}
+                    />
+                  )}
+                  <TextInput
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    placeholder="Kata sandi baru (min. 6 karakter)"
+                    placeholderTextColor={COLORS.slate400}
+                    secureTextEntry
+                    style={styles.sheetInput}
+                  />
+                  <TextInput
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    placeholder="Ulangi kata sandi baru"
+                    placeholderTextColor={COLORS.slate400}
+                    secureTextEntry
+                    style={styles.sheetInput}
+                  />
+                  <TouchableOpacity
+                    onPress={handleSavePassword}
+                    disabled={savingPassword}
+                    style={[styles.sheetPrimaryBtn, savingPassword && { opacity: 0.6 }]}
+                  >
+                    {savingPassword ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.sheetPrimaryBtnText}>
+                        {user.has_password ? 'Simpan Kata Sandi Baru' : 'Aktifkan Kata Sandi'}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+
                 <Text style={styles.secNote}>
                   GRATOZ mendukung masuk aman menggunakan kode OTP sekali pakai (berlaku 10 menit) serta QR dinamis anti-screenshot saat penukaran voucher.
                 </Text>
@@ -716,6 +897,76 @@ export function AccountScreen() {
                 </Text>
               </View>
             )}
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={deleteOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteOpen(false)}
+      >
+        <View style={styles.dangerBackdrop}>
+          <View style={styles.dangerModalCard}>
+            <View style={styles.sheetHeader}>
+              <Text style={[styles.sheetTitle, { color: COLORS.rose600 }]}>
+                Hapus Akun Permanen
+              </Text>
+              <TouchableOpacity onPress={() => setDeleteOpen(false)}>
+                <X size={20} color={COLORS.slate500} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.secNote}>
+              Tindakan ini akan menghapus akun, riwayat klaim, saldo dompet, dan data profil Anda secara permanen dan tidak dapat dibatalkan.
+            </Text>
+            <View>
+              <Text style={styles.inputLabel}>Ketik HAPUS untuk konfirmasi</Text>
+              <TextInput
+                value={deleteConfirmText}
+                onChangeText={setDeleteConfirmText}
+                placeholder="HAPUS"
+                placeholderTextColor={COLORS.slate400}
+                autoCapitalize="characters"
+                style={styles.sheetInput}
+              />
+            </View>
+            {user.has_password && (
+              <View>
+                <Text style={styles.inputLabel}>Kata Sandi Akun</Text>
+                <TextInput
+                  value={deletePassword}
+                  onChangeText={setDeletePassword}
+                  placeholder="Masukkan kata sandi Anda"
+                  placeholderTextColor={COLORS.slate400}
+                  secureTextEntry
+                  style={styles.sheetInput}
+                />
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+              <TouchableOpacity
+                onPress={() => setDeleteOpen(false)}
+                style={[styles.logoutBtn, { flex: 1, marginTop: 0, borderColor: COLORS.slate200 }]}
+              >
+                <Text style={[styles.logoutText, { color: COLORS.slate700 }]}>Batal</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleDeleteAccount}
+                disabled={deletingAccount}
+                style={[
+                  styles.sheetPrimaryBtn,
+                  { flex: 1, backgroundColor: COLORS.rose600 },
+                  deletingAccount && { opacity: 0.6 },
+                ]}
+              >
+                {deletingAccount ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.sheetPrimaryBtnText}>Hapus Permanen</Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1012,5 +1263,31 @@ const styles = StyleSheet.create({
     borderColor: '#FFD23F',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  deleteAccountBtn: {
+    marginTop: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+    backgroundColor: '#FFF1F2',
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  deleteAccountText: { fontSize: 13, fontWeight: '800', color: COLORS.rose600 },
+  dangerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  dangerModalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 18,
+    gap: 12,
+    ...SHADOWS.lg,
   },
 });

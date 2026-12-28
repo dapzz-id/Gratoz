@@ -30,6 +30,7 @@ import {
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
+import { PartnerMapCard } from '../components/PartnerMapCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -534,6 +535,15 @@ export function OfferDetailScreen() {
               </View>
             )}
           </View>
+
+          {activeBranch && (
+            <PartnerMapCard
+              partnerName={offer.partner?.name || 'Mitra GRATOZ'}
+              branch={activeBranch}
+              rating={offer.partner?.rating}
+              reviewCount={offer.partner?.review_count}
+            />
+          )}
 
           {/* Offer Details Body Card */}
           <View style={styles.card}>

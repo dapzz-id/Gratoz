@@ -87,6 +87,7 @@ export interface User {
   city: string;
   avatar_url?: string | null;
   is_verified: boolean;
+  has_password?: boolean;
   account_status?: 'active' | 'restricted' | 'suspended';
   wallet_balance?: number;
   privacy_consent_at?: string | null;

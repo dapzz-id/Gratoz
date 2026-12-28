@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   RefreshControl,
   ScrollView,
   Share,
@@ -12,11 +13,13 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import {
   ArrowLeft,
+  Camera,
   CheckCircle2,
   Plus,
   QrCode,
@@ -84,6 +87,9 @@ export function BusinessPortalScreen() {
   const [upsell, setUpsell] = useState('');
   const [verifyNote, setVerifyNote] = useState('');
   const [redeeming, setRedeeming] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannedOnce, setScannedOnce] = useState(false);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
 
   // Quick Add Offer
   const [showAddOffer, setShowAddOffer] = useState(false);
@@ -174,8 +180,9 @@ export function BusinessPortalScreen() {
   const activePartner = data?.partners?.[0] || null;
 
   // 1. Lookup Voucher (/business/verify/lookup)
-  const handleLookup = async () => {
-    if (!code.trim()) {
+  const handleLookup = async (overrideCode?: string) => {
+    const targetCode = (overrideCode ?? code).trim();
+    if (!targetCode) {
       showToast('Masukkan kode voucher atau token QR.', 'error');
       return;
     }
@@ -183,7 +190,7 @@ export function BusinessPortalScreen() {
     try {
       const res = await apiRequest<LookupResponse>('/business/verify/lookup', {
         method: 'POST',
-        body: JSON.stringify({ code: code.trim() }),
+        body: JSON.stringify({ code: targetCode }),
       });
       setLookupResult(res);
       showToast(
@@ -196,6 +203,18 @@ export function BusinessPortalScreen() {
     } finally {
       setLookingUp(false);
     }
+  };
+
+  const openQrScanner = async () => {
+    if (!cameraPermission?.granted) {
+      const res = await requestCameraPermission();
+      if (!res.granted) {
+        showToast('Izin kamera diperlukan untuk memindai QR voucher.', 'error');
+        return;
+      }
+    }
+    setScannedOnce(false);
+    setScannerOpen(true);
   };
 
   // 2. Redeem Voucher (/business/verify/redeem)
@@ -596,7 +615,14 @@ export function BusinessPortalScreen() {
                         style={[styles.input, { flex: 1 }]}
                       />
                       <TouchableOpacity
-                        onPress={handleLookup}
+                        onPress={openQrScanner}
+                        style={[styles.lookupBtn, { backgroundColor: COLORS.forest }]}
+                      >
+                        <Camera size={14} color="#FFFFFF" />
+                        <Text style={styles.verifyBtnText}>Scan</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleLookup()}
                         disabled={lookingUp}
                         style={styles.lookupBtn}
                       >
@@ -1157,6 +1183,45 @@ export function BusinessPortalScreen() {
           )}
         </>
       )}
+
+      <Modal
+        visible={scannerOpen}
+        animationType="slide"
+        onRequestClose={() => setScannerOpen(false)}
+      >
+        <View style={styles.scannerRoot}>
+          <View style={[styles.scannerHeader, { paddingTop: Math.max(insets.top + 8, 16) }]}>
+            <TouchableOpacity
+              onPress={() => setScannerOpen(false)}
+              style={styles.backBtn}
+            >
+              <ArrowLeft size={18} color="#FFFFFF" />
+            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerTitle}>Scan QR Voucher Member</Text>
+              <Text style={styles.headerSub}>
+                Arahkan kamera ke QR dinamis pada layar member GRATOZ
+              </Text>
+            </View>
+          </View>
+          <View style={styles.scannerCameraWrap}>
+            <CameraView
+              style={StyleSheet.absoluteFill}
+              facing="back"
+              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+              onBarcodeScanned={({ data: scannedData }) => {
+                if (scannedOnce || !scannedData) return;
+                setScannedOnce(true);
+                const cleaned = scannedData.trim();
+                setCode(cleaned);
+                setScannerOpen(false);
+                handleLookup(cleaned);
+              }}
+            />
+            <View style={styles.scannerFrame} />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1325,5 +1390,28 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: COLORS.slate200,
+  },
+  scannerRoot: { flex: 1, backgroundColor: '#020617' },
+  scannerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    backgroundColor: COLORS.forest,
+  },
+  scannerCameraWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  scannerFrame: {
+    width: 240,
+    height: 240,
+    borderRadius: 24,
+    borderWidth: 3,
+    borderColor: '#4ADE80',
+    backgroundColor: 'transparent',
   },
 });

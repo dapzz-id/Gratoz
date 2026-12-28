@@ -1,9 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Check, LocateFixed, MapPin, X } from 'lucide-react-native';
+import {
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Check, LocateFixed, Map as MapIcon, MapPin, Search, X } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { CITIES, COLORS, SHADOWS } from '../theme';
+import { MapLocationPickerModal } from './MapLocationPickerModal';
 
 export function CityPickerModal({
   visible,
@@ -14,8 +23,18 @@ export function CityPickerModal({
   onClose: () => void;
   accent?: 'emerald' | 'violet';
 }) {
-  const { city, setCity, isRealtimeActive, enableRealtimeLocation } = useAuth();
+  const {
+    city,
+    setCity,
+    isRealtimeActive,
+    enableRealtimeLocation,
+    setCustomLocation,
+    userCoords,
+    locationLabel,
+  } = useAuth();
   const [cityList, setCityList] = useState<string[]>(CITIES);
+  const [search, setSearch] = useState('');
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -35,6 +54,9 @@ export function CityPickerModal({
 
   const primaryColor = accent === 'violet' ? COLORS.violet700 : COLORS.green;
   const lightBg = accent === 'violet' ? COLORS.violet50 : COLORS.greenLight;
+  const filteredCities = cityList.filter((item) =>
+    item.toLowerCase().includes(search.trim().toLowerCase())
+  );
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -66,8 +88,30 @@ export function CityPickerModal({
               {isRealtimeActive && <Check size={18} color={primaryColor} />}
             </TouchableOpacity>
 
-            <Text style={styles.sectionLabel}>ATAU PILIH KOTA</Text>
-            {cityList.map((item) => {
+            <TouchableOpacity
+              onPress={() => setMapPickerOpen(true)}
+              style={styles.mapBtn}
+            >
+              <MapIcon size={18} color={primaryColor} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.gpsTitle}>Pilih Titik di Peta (Leaflet)</Text>
+                <Text style={styles.gpsSub}>Cari alamat bebas atau geser pin di peta</Text>
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.searchBox}>
+              <Search size={14} color={COLORS.slate400} />
+              <TextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Cari dari 58 kota..."
+                placeholderTextColor={COLORS.slate400}
+                style={styles.searchInput}
+              />
+            </View>
+
+            <Text style={styles.sectionLabel}>ATAU PILIH KOTA ({filteredCities.length})</Text>
+            {filteredCities.map((item) => {
               const active = !isRealtimeActive && city === item;
               return (
                 <TouchableOpacity
@@ -94,6 +138,18 @@ export function CityPickerModal({
           </ScrollView>
         </View>
       </View>
+
+      <MapLocationPickerModal
+        visible={mapPickerOpen}
+        onClose={() => setMapPickerOpen(false)}
+        initialCoords={userCoords}
+        initialLabel={locationLabel}
+        accent={accent}
+        onConfirm={(lat, lng, label) => {
+          setCustomLocation(lat, lng, label);
+          onClose();
+        }}
+      />
     </Modal>
   );
 }
@@ -104,7 +160,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '78%',
+    maxHeight: '82%',
     ...SHADOWS.lg,
   },
   header: {
@@ -135,14 +191,37 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.slate200,
   },
+  mapBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: COLORS.slate200,
+  },
   gpsTitle: { fontSize: 13.5, fontWeight: '800', color: COLORS.slate900 },
   gpsSub: { fontSize: 11.5, color: COLORS.slate500, marginTop: 2 },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.slate50,
+    borderWidth: 1,
+    borderColor: COLORS.slate200,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 40,
+    marginTop: 4,
+  },
+  searchInput: { flex: 1, fontSize: 13, color: COLORS.slate900 },
   sectionLabel: {
     fontSize: 10.5,
     fontWeight: '800',
     color: COLORS.slate400,
     letterSpacing: 0.6,
-    marginTop: 10,
+    marginTop: 8,
     marginBottom: 2,
     paddingHorizontal: 4,
   },
