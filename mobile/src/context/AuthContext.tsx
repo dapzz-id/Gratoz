@@ -44,7 +44,8 @@ interface AuthContextValue {
   loginWithPassword: (
     identifier: string,
     password: string,
-    turnstileToken?: string | null
+    turnstileToken?: string | null,
+    privacyConsent?: boolean
   ) => Promise<User>;
   requestOtp: (
     identifier: string,
@@ -257,7 +258,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loginWithPassword = async (
     identifier: string,
     password: string,
-    turnstileToken?: string | null
+    turnstileToken?: string | null,
+    privacyConsent?: boolean
   ): Promise<User> => {
     const res = await apiRequest<{ token: string; user: User }>('/auth/login', {
       method: 'POST',
@@ -265,6 +267,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         identifier,
         password,
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
+        ...(privacyConsent ? { privacy_consent: true } : {}),
       }),
     });
     await setAuthToken(res.token);

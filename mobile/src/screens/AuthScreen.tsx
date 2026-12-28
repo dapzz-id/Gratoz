@@ -36,6 +36,7 @@ import {
   UserPlus,
   Utensils,
 } from 'lucide-react-native';
+import { ApiError } from '../api/client';
 import {
   AppleIconSvg,
   GoogleIconSvg,
@@ -46,6 +47,7 @@ import {
   TurnstileWidget,
   useMobileTurnstileConfig,
 } from '../components/TurnstileWidget';
+import { LegalConsentModal } from '../components/LegalConsentModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -95,6 +97,8 @@ export function AuthScreen() {
   const [regAddress, setRegAddress] = useState('');
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
+  const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useMobileTurnstileConfig();
@@ -129,7 +133,7 @@ export function AuthScreen() {
     }
   };
 
-  const handlePasswordLogin = async () => {
+  const handlePasswordLogin = async (forceConsent?: boolean) => {
     if (!identifier.trim() || !password) {
       showToast('Isi nomor HP/email dan kata sandi.', 'error');
       return;
@@ -140,11 +144,21 @@ export function AuthScreen() {
     }
     setSubmitting(true);
     try {
-      const loggedUser = await loginWithPassword(identifier.trim(), password, turnstileToken);
+      const loggedUser = await loginWithPassword(
+        identifier.trim(),
+        password,
+        turnstileToken,
+        forceConsent ?? loginPrivacyConsent
+      );
       showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
       navigateAfterLogin(loggedUser.role);
     } catch (err) {
       setTurnstileResetKey((k) => k + 1);
+      if (err instanceof ApiError && err.requiresConsent) {
+        setConsentModalTarget('login');
+        showToast(err.message, 'error');
+        return;
+      }
       showToast(err instanceof Error ? err.message : 'Login gagal', 'error');
     } finally {
       setSubmitting(false);
@@ -157,7 +171,8 @@ export function AuthScreen() {
       return;
     }
     if (!otpPrivacyConsent) {
-      showToast('Centang persetujuan Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) terlebih dahulu.', 'error');
+      setConsentModalTarget('otp');
+      showToast('Baca hingga bawah & setujui Syarat & Ketentuan serta Kebijakan Privasi terlebih dahulu.', 'error');
       return;
     }
     if (turnstileConfig.enabled && !turnstileToken) {
@@ -196,7 +211,7 @@ export function AuthScreen() {
     }
   };
 
-  const handleVerifyOtp = async () => {
+  const handleVerifyOtp = async (forceConsent?: boolean) => {
     if (otpCode.length < 6) {
       showToast('Masukkan 6 digit kode OTP.', 'error');
       return;
@@ -208,11 +223,16 @@ export function AuthScreen() {
         otpCode,
         otpName.trim() || undefined,
         undefined,
-        otpPrivacyConsent
+        forceConsent ?? otpPrivacyConsent
       );
       showToast('Selamat datang di GRATOZ!', 'success');
       navigateAfterLogin(logged.role);
     } catch (err) {
+      if (err instanceof ApiError && err.requiresConsent) {
+        setConsentModalTarget('otp-verify');
+        showToast(err.message, 'error');
+        return;
+      }
       showToast(err instanceof Error ? err.message : 'Verifikasi OTP gagal', 'error');
     } finally {
       setSubmitting(false);
@@ -225,7 +245,8 @@ export function AuthScreen() {
       return;
     }
     if (!regPrivacyConsent) {
-      showToast('Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).', 'error');
+      setConsentModalTarget('register');
+      showToast('Baca hingga bawah & setujui Syarat & Ketentuan serta Kebijakan Privasi terlebih dahulu.', 'error');
       return;
     }
     if (turnstileConfig.enabled && !turnstileToken) {
@@ -384,7 +405,7 @@ export function AuthScreen() {
             </View>
 
             <TouchableOpacity
-              onPress={handleVerifyOtp}
+              onPress={() => handleVerifyOtp()}
               disabled={submitting || otpCode.length < 6}
               style={[
                 styles.goldSubmitBtn,
@@ -642,7 +663,7 @@ export function AuthScreen() {
                 />
 
                 <TouchableOpacity
-                  onPress={handlePasswordLogin}
+                  onPress={() => handlePasswordLogin()}
                   disabled={submitting}
                   style={styles.goldSubmitBtn}
                 >
@@ -734,8 +755,11 @@ export function AuthScreen() {
 
                 <TouchableOpacity
                   activeOpacity={0.85}
-                  onPress={() => setOtpPrivacyConsent((v) => !v)}
-                  style={styles.consentBox}
+                  onPress={() => setConsentModalTarget('otp')}
+                  style={[
+                    styles.consentBox,
+                    !otpPrivacyConsent && { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+                  ]}
                 >
                   <View
                     style={[
@@ -747,21 +771,16 @@ export function AuthScreen() {
                     {otpPrivacyConsent && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
                   </View>
                   <Text style={styles.consentText}>
-                    Saya menyetujui{' '}
-                    <Text
-                      onPress={() => navigation.navigate('Terms')}
-                      style={styles.consentLink}
-                    >
-                      Syarat &amp; Ketentuan
-                    </Text>{' '}
-                    dan pemrosesan data pribadi sesuai{' '}
-                    <Text
-                      onPress={() => navigation.navigate('PrivacyPolicy')}
-                      style={styles.consentLink}
-                    >
-                      Kebijakan Privasi (UU PDP)
-                    </Text>
-                    .
+                    {otpPrivacyConsent ? (
+                      'Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) telah dibaca & disetujui.'
+                    ) : (
+                      <>
+                        <Text style={styles.consentLink}>
+                          Ketuk untuk baca &amp; setujui Syarat &amp; Ketentuan + Kebijakan Privasi (UU PDP)
+                        </Text>{' '}
+                        (wajib gulir hingga selesai).
+                      </>
+                    )}
                   </Text>
                 </TouchableOpacity>
 
@@ -950,8 +969,11 @@ export function AuthScreen() {
 
                 <TouchableOpacity
                   activeOpacity={0.85}
-                  onPress={() => setRegPrivacyConsent((v) => !v)}
-                  style={styles.consentBox}
+                  onPress={() => setConsentModalTarget('register')}
+                  style={[
+                    styles.consentBox,
+                    !regPrivacyConsent && { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+                  ]}
                 >
                   <View
                     style={[
@@ -963,21 +985,16 @@ export function AuthScreen() {
                     {regPrivacyConsent && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
                   </View>
                   <Text style={styles.consentText}>
-                    Saya telah membaca, menyetujui{' '}
-                    <Text
-                      onPress={() => navigation.navigate('Terms')}
-                      style={styles.consentLink}
-                    >
-                      Syarat &amp; Ketentuan
-                    </Text>
-                    , dan memberikan persetujuan eksplisit atas pemrosesan data pribadi saya sesuai{' '}
-                    <Text
-                      onPress={() => navigation.navigate('PrivacyPolicy')}
-                      style={styles.consentLink}
-                    >
-                      Kebijakan Privasi (UU PDP)
-                    </Text>
-                    .
+                    {regPrivacyConsent ? (
+                      'Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) telah dibaca & disetujui.'
+                    ) : (
+                      <>
+                        <Text style={styles.consentLink}>
+                          Ketuk untuk baca &amp; setujui Syarat &amp; Ketentuan + Kebijakan Privasi (UU PDP)
+                        </Text>{' '}
+                        (wajib gulir hingga selesai).
+                      </>
+                    )}
                   </Text>
                 </TouchableOpacity>
 
@@ -1035,6 +1052,32 @@ export function AuthScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <LegalConsentModal
+        visible={consentModalTarget !== null}
+        onClose={() => setConsentModalTarget(null)}
+        onAgreed={() => {
+          const target = consentModalTarget;
+          setConsentModalTarget(null);
+          if (target === 'register') {
+            setRegPrivacyConsent(true);
+            showToast('Persetujuan S&K dan Kebijakan Privasi (UU PDP) tercatat.', 'success');
+          } else if (target === 'otp') {
+            setOtpPrivacyConsent(true);
+            showToast('Persetujuan S&K dan Kebijakan Privasi (UU PDP) tercatat.', 'success');
+          } else if (target === 'login') {
+            setLoginPrivacyConsent(true);
+            if (!turnstileConfig.enabled || turnstileToken) {
+              void handlePasswordLogin(true);
+            } else {
+              showToast('Persetujuan tercatat. Ketuk Masuk untuk melanjutkan.', 'success');
+            }
+          } else if (target === 'otp-verify') {
+            setOtpPrivacyConsent(true);
+            void handleVerifyOtp(true);
+          }
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

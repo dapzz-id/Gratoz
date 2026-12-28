@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { apiRequest } from './src/api/client';
 import { CustomTabBar } from './src/components/CustomTabBar';
-import { AuthProvider } from './src/context/AuthContext';
+import { LegalConsentModal } from './src/components/LegalConsentModal';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { ToastProvider } from './src/context/ToastContext';
 import type { MainTabParamList, RootStackParamList } from './src/navigation/types';
 import { AccountScreen } from './src/screens/AccountScreen';
@@ -48,6 +50,33 @@ function MainTabs() {
   );
 }
 
+function MandatoryConsentGate() {
+  const { user, refreshUser } = useAuth();
+  const [saving, setSaving] = useState(false);
+
+  const handleAgreed = async () => {
+    setSaving(true);
+    try {
+      await apiRequest('/auth/consent', {
+        method: 'POST',
+        body: JSON.stringify({ privacy_consent: true }),
+      });
+      await refreshUser();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <LegalConsentModal
+      visible={Boolean(user && !user.privacy_consent_at)}
+      mandatory
+      submitting={saving}
+      onAgreed={handleAgreed}
+    />
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -73,6 +102,7 @@ export default function App() {
               <Stack.Screen name="MarketingPortal" component={MarketingPortalScreen} />
               <Stack.Screen name="ManagementPortal" component={ManagementPortalScreen} />
             </Stack.Navigator>
+            <MandatoryConsentGate />
           </NavigationContainer>
         </AuthProvider>
       </ToastProvider>

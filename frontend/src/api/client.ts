@@ -54,11 +54,18 @@ export function setCachedUser(user: User | null): void {
 export class ApiError extends Error {
   status: number;
   errors?: Record<string, string[]>;
+  requiresConsent?: boolean;
 
-  constructor(message: string, status: number, errors?: Record<string, string[]>) {
+  constructor(
+    message: string,
+    status: number,
+    errors?: Record<string, string[]>,
+    requiresConsent?: boolean
+  ) {
     super(message);
     this.status = status;
     this.errors = errors;
+    this.requiresConsent = requiresConsent;
   }
 }
 
@@ -92,7 +99,8 @@ export async function apiRequest<T>(
     throw new ApiError(
       firstFieldError || data?.message || 'Terjadi kesalahan pada server GRATOZ.',
       response.status,
-      data?.errors
+      data?.errors,
+      Boolean(data?.requires_consent)
     );
   }
 

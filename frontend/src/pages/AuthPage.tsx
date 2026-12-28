@@ -19,7 +19,9 @@ import {
   Utensils,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ApiError } from '../api/client';
 import { CustomSelect } from '../components/CustomSelect';
+import { LegalConsentModal } from '../components/LegalConsentModal';
 import { TurnstileWidget, useTurnstileConfig } from '../components/TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -239,21 +241,28 @@ export function AuthPage() {
   const [regAddress, setRegAddress] = useState('');
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
+  const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useTurnstileConfig();
 
   const [submitting, setSubmitting] = useState(false);
 
-  const handlePasswordLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePasswordLogin = async (e?: React.FormEvent, forceConsent?: boolean) => {
+    e?.preventDefault();
     if (turnstileConfig.enabled && !turnstileToken) {
       showToast('Selesaikan verifikasi anti-bot Cloudflare Turnstile.', 'warning');
       return;
     }
     setSubmitting(true);
     try {
-      const loggedUser = await loginWithPassword(identifier, password, turnstileToken);
+      const loggedUser = await loginWithPassword(
+        identifier,
+        password,
+        turnstileToken,
+        forceConsent ?? loginPrivacyConsent
+      );
       showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
       if (loggedUser.role === 'partner_owner' || loggedUser.role === 'partner_staff') {
         navigate('/business');
@@ -268,6 +277,11 @@ export function AuthPage() {
       }
     } catch (err) {
       setTurnstileResetKey((k) => k + 1);
+      if (err instanceof ApiError && err.requiresConsent) {
+        setConsentModalTarget('login');
+        showToast(err.message, 'warning');
+        return;
+      }
       showToast(err instanceof Error ? err.message : 'Login gagal', 'error');
     } finally {
       setSubmitting(false);
@@ -277,7 +291,8 @@ export function AuthPage() {
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!otpPrivacyConsent) {
-      showToast('Centang persetujuan Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) terlebih dahulu.', 'warning');
+      setConsentModalTarget('otp');
+      showToast('Baca hingga bawah & setujui Syarat & Ketentuan serta Kebijakan Privasi terlebih dahulu.', 'warning');
       return;
     }
     if (turnstileConfig.enabled && !turnstileToken) {
@@ -320,14 +335,19 @@ export function AuthPage() {
     return `${m}:${s}`;
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleVerifyOtp = async (e?: React.FormEvent, forceConsent?: boolean) => {
+    e?.preventDefault();
     setSubmitting(true);
     try {
-      await verifyOtp(otpIdentifier, otpCode, otpName, undefined, otpPrivacyConsent);
+      await verifyOtp(otpIdentifier, otpCode, otpName, undefined, forceConsent ?? otpPrivacyConsent);
       showToast('Selamat datang di GRATOZ!', 'success');
       navigate('/');
     } catch (err) {
+      if (err instanceof ApiError && err.requiresConsent) {
+        setConsentModalTarget('otp-verify');
+        showToast(err.message, 'warning');
+        return;
+      }
       showToast(err instanceof Error ? err.message : 'Verifikasi OTP gagal', 'error');
     } finally {
       setSubmitting(false);
@@ -337,7 +357,8 @@ export function AuthPage() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!regPrivacyConsent) {
-      showToast('Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).', 'warning');
+      setConsentModalTarget('register');
+      showToast('Baca hingga bawah & setujui Syarat & Ketentuan serta Kebijakan Privasi terlebih dahulu.', 'warning');
       return;
     }
     if (turnstileConfig.enabled && !turnstileToken) {
@@ -491,6 +512,18 @@ export function AuthPage() {
             {submitting ? 'Memverifikasi...' : 'Masuk'}
           </button>
 
+          <p className="text-[10.5px] text-slate-500 text-center leading-relaxed px-2">
+            Dengan masuk, Anda menyetujui{' '}
+            <Link to="/terms" className="font-bold text-[#0B7A4B] hover:underline">
+              Syarat &amp; Ketentuan
+            </Link>{' '}
+            dan{' '}
+            <Link to="/privacy" className="font-bold text-[#0B7A4B] hover:underline">
+              Kebijakan Privasi (UU PDP)
+            </Link>
+            .
+          </p>
+
           {/* Divider */}
           <div className="flex items-center gap-3 py-0.5">
             <div className="h-px flex-1 bg-slate-200" />
@@ -573,24 +606,35 @@ export function AuthPage() {
                   className="w-full px-4 py-3 rounded-full border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:border-[#0B7A4B]"
                 />
               </div>
-              <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-700 leading-relaxed cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={otpPrivacyConsent}
-                  onChange={(e) => setOtpPrivacyConsent(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-[#0B7A4B] focus:ring-[#0B7A4B]"
-                />
-                <span>
-                  Saya menyetujui{' '}
-                  <Link to="/terms" className="font-extrabold text-[#0B7A4B] hover:underline">
-                    Syarat &amp; Ketentuan
-                  </Link>{' '}
-                  dan memberikan persetujuan pemrosesan data pribadi sesuai{' '}
-                  <Link to="/privacy" className="font-extrabold text-[#0B7A4B] hover:underline">
-                    Kebijakan Privasi (UU PDP)
-                  </Link>.
+              <button
+                type="button"
+                onClick={() => setConsentModalTarget('otp')}
+                className={`w-full text-left flex items-start gap-2.5 p-3 rounded-2xl border text-[11px] leading-relaxed cursor-pointer transition ${
+                  otpPrivacyConsent
+                    ? 'bg-emerald-50 border-emerald-300 text-[#044B2F]'
+                    : 'bg-amber-50/70 border-amber-200 text-slate-700 hover:bg-amber-50'
+                }`}
+              >
+                <span
+                  className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                    otpPrivacyConsent
+                      ? 'bg-[#0B7A4B] border-[#0B7A4B] text-white'
+                      : 'bg-white border-slate-300'
+                  }`}
+                >
+                  {otpPrivacyConsent ? '✓' : ''}
                 </span>
-              </label>
+                <span>
+                  {otpPrivacyConsent ? (
+                    <strong>Syarat &amp; Ketentuan serta Kebijakan Privasi (UU PDP) telah dibaca &amp; disetujui.</strong>
+                  ) : (
+                    <>
+                      <strong className="text-[#044B2F] underline">Klik untuk baca &amp; setujui Syarat &amp; Ketentuan serta Kebijakan Privasi (UU PDP)</strong>{' '}
+                      (wajib digulir hingga selesai).
+                    </>
+                  )}
+                </span>
+              </button>
               <TurnstileWidget
                 onToken={setTurnstileToken}
                 resetKey={turnstileResetKey}
@@ -810,25 +854,35 @@ export function AuthPage() {
             </button>
           </div>
 
-          <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 text-[11px] text-slate-700 leading-relaxed cursor-pointer">
-            <input
-              type="checkbox"
-              required
-              checked={regPrivacyConsent}
-              onChange={(e) => setRegPrivacyConsent(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-[#0B7A4B] focus:ring-[#0B7A4B]"
-            />
-            <span>
-              Saya telah membaca, menyetujui{' '}
-              <Link to="/terms" className="font-extrabold text-[#0B7A4B] hover:underline">
-                Syarat &amp; Ketentuan
-              </Link>
-              , serta memberikan persetujuan eksplisit atas pemrosesan data pribadi saya sesuai{' '}
-              <Link to="/privacy" className="font-extrabold text-[#0B7A4B] hover:underline">
-                Kebijakan Privasi (UU PDP)
-              </Link>.
+          <button
+            type="button"
+            onClick={() => setConsentModalTarget('register')}
+            className={`w-full text-left flex items-start gap-2.5 p-3 rounded-2xl border text-[11px] leading-relaxed cursor-pointer transition ${
+              regPrivacyConsent
+                ? 'bg-emerald-50 border-emerald-300 text-[#044B2F]'
+                : 'bg-amber-50/70 border-amber-200 text-slate-700 hover:bg-amber-50'
+            }`}
+          >
+            <span
+              className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                regPrivacyConsent
+                  ? 'bg-[#0B7A4B] border-[#0B7A4B] text-white'
+                  : 'bg-white border-slate-300'
+              }`}
+            >
+              {regPrivacyConsent ? '✓' : ''}
             </span>
-          </label>
+            <span>
+              {regPrivacyConsent ? (
+                <strong>Syarat &amp; Ketentuan serta Kebijakan Privasi (UU PDP) telah dibaca &amp; disetujui.</strong>
+              ) : (
+                <>
+                  <strong className="text-[#044B2F] underline">Klik untuk baca &amp; setujui Syarat &amp; Ketentuan serta Kebijakan Privasi (UU PDP)</strong>{' '}
+                  (wajib digulir hingga selesai).
+                </>
+              )}
+            </span>
+          </button>
 
           <TurnstileWidget
             onToken={setTurnstileToken}
@@ -844,6 +898,32 @@ export function AuthPage() {
           </button>
         </form>
       )}
+
+      <LegalConsentModal
+        open={consentModalTarget !== null}
+        onClose={() => setConsentModalTarget(null)}
+        onAgreed={() => {
+          const target = consentModalTarget;
+          setConsentModalTarget(null);
+          if (target === 'register') {
+            setRegPrivacyConsent(true);
+            showToast('Persetujuan S&K dan Kebijakan Privasi (UU PDP) tercatat.', 'success');
+          } else if (target === 'otp') {
+            setOtpPrivacyConsent(true);
+            showToast('Persetujuan S&K dan Kebijakan Privasi (UU PDP) tercatat.', 'success');
+          } else if (target === 'login') {
+            setLoginPrivacyConsent(true);
+            if (!turnstileConfig.enabled || turnstileToken) {
+              void handlePasswordLogin(undefined, true);
+            } else {
+              showToast('Persetujuan tercatat. Klik Masuk untuk melanjutkan.', 'success');
+            }
+          } else if (target === 'otp-verify') {
+            setOtpPrivacyConsent(true);
+            void handleVerifyOtp(undefined, true);
+          }
+        }}
+      />
 
       {/* Bottom Promo Strip matching reference image */}
       <div className="rounded-2xl bg-[#EEF7F2] border border-emerald-100/90 px-3.5 py-2.5 flex items-center gap-3">

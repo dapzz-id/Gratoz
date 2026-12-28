@@ -40,7 +40,7 @@ interface AuthContextValue {
   unreadNotifications: number;
   refreshUnreadNotifications: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  loginWithPassword: (identifier: string, password: string, turnstileToken?: string | null) => Promise<User>;
+  loginWithPassword: (identifier: string, password: string, turnstileToken?: string | null, privacyConsent?: boolean) => Promise<User>;
   requestOtp: (identifier: string, name?: string, city?: string, turnstileToken?: string | null) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
   verifyOtp: (identifier: string, code: string, name?: string, city?: string, privacyConsent?: boolean) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
@@ -418,13 +418,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(interval);
   }, [user, refreshUnreadNotifications]);
 
-  const loginWithPassword = async (identifier: string, password: string, turnstileToken?: string | null): Promise<User> => {
+  const loginWithPassword = async (identifier: string, password: string, turnstileToken?: string | null, privacyConsent?: boolean): Promise<User> => {
     const res = await apiRequest<{ token: string; user: User }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({
         identifier,
         password,
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
+        ...(privacyConsent ? { privacy_consent: true } : {}),
       }),
     });
     persistSession(res.token, res.user);

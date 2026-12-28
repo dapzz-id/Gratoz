@@ -19,10 +19,12 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { FoodGlyph, FunTicketsGlyph } from './CategoryIcon';
 import { CityDropdown } from './CustomSelect';
 import { GratozLogo } from './GratozLogo';
+import { LegalConsentModal } from './LegalConsentModal';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
@@ -31,8 +33,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     mobilePreviewMode,
     setMobilePreviewMode,
     isMobileView,
+    refreshUser,
     logout,
   } = useAuth();
+  const [savingConsent, setSavingConsent] = useState(false);
+
+  const handleMandatoryConsent = async () => {
+    setSavingConsent(true);
+    try {
+      await apiRequest('/auth/consent', {
+        method: 'POST',
+        body: JSON.stringify({ privacy_consent: true }),
+      });
+      await refreshUser();
+    } finally {
+      setSavingConsent(false);
+    }
+  };
   const location = useLocation();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
@@ -725,6 +742,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </footer>
+
+      <LegalConsentModal
+        open={Boolean(user && !user.privacy_consent_at)}
+        mandatory
+        submitting={savingConsent}
+        onAgreed={handleMandatoryConsent}
+      />
     </div>
   );
 }
