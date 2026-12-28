@@ -169,6 +169,25 @@ class AuthController extends Controller
             ]);
         }
 
+        if (! $user->privacy_consent_at && ! $request->boolean('privacy_consent')) {
+            return response()->json([
+                'message' => 'Anda wajib membaca & menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) sebelum masuk.',
+                'requires_consent' => true,
+            ], 428);
+        }
+
+        if ($request->boolean('privacy_consent') && (! $user->privacy_consent_at || $user->privacy_consent_version !== self::LEGAL_POLICY_VERSION)) {
+            $user->forceFill([
+                'privacy_consent_at' => now(),
+                'terms_accepted_at' => now(),
+                'privacy_consent_version' => self::LEGAL_POLICY_VERSION,
+                'terms_version' => self::LEGAL_POLICY_VERSION,
+                'privacy_consent_ip' => $request->ip(),
+            ])->save();
+
+            AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, 'Persetujuan UU PDP saat masuk OTP');
+        }
+
         $token = $user->createToken('gratoz-spa')->plainTextToken;
 
         return response()->json([
@@ -185,6 +204,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'identifier' => ['required', 'string'],
             'password' => ['required', 'string'],
+            'privacy_consent' => ['nullable', 'boolean'],
         ]);
 
         $identifier = trim($validated['identifier']);
@@ -215,6 +235,25 @@ class AuthController extends Controller
                     'identifier' => ['Akses akun petugas/kasir Anda sedang dinonaktifkan oleh pemilik mitra.'],
                 ]);
             }
+        }
+
+        if (! $user->privacy_consent_at && ! $request->boolean('privacy_consent')) {
+            return response()->json([
+                'message' => 'Anda wajib membaca & menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) sebelum masuk.',
+                'requires_consent' => true,
+            ], 428);
+        }
+
+        if ($request->boolean('privacy_consent') && (! $user->privacy_consent_at || $user->privacy_consent_version !== self::LEGAL_POLICY_VERSION)) {
+            $user->forceFill([
+                'privacy_consent_at' => now(),
+                'terms_accepted_at' => now(),
+                'privacy_consent_version' => self::LEGAL_POLICY_VERSION,
+                'terms_version' => self::LEGAL_POLICY_VERSION,
+                'privacy_consent_ip' => $request->ip(),
+            ])->save();
+
+            AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, 'Persetujuan UU PDP saat masuk dengan kata sandi');
         }
 
         $token = $user->createToken('gratoz-spa')->plainTextToken;

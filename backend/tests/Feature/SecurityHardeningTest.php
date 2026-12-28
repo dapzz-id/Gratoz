@@ -425,5 +425,32 @@ class SecurityHardeningTest extends TestCase
         $this->getJson("/api/v1/vouchers/{$voucherUid}")
             ->assertOk()
             ->assertJsonPath('voucher.uid', $voucherUid);
+
+        // User without privacy_consent_at is blocked from receiving a token until consenting
+        $noConsentUser = User::create([
+            'name' => 'Belum Setuju UU PDP',
+            'email' => 'belum.setuju@example.test',
+            'password' => \Illuminate\Support\Facades\Hash::make('StrongPass123!'),
+            'role' => 'member',
+            'city' => 'Jakarta',
+            'is_verified' => true,
+            'privacy_consent_at' => null,
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'belum.setuju@example.test',
+            'password' => 'StrongPass123!',
+        ])->assertStatus(428)
+            ->assertJsonPath('requires_consent', true)
+            ->assertJsonMissingPath('token');
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $noConsentUser->id]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'belum.setuju@example.test',
+            'password' => 'StrongPass123!',
+            'privacy_consent' => true,
+        ])->assertOk()
+            ->assertJsonStructure(['token', 'user'])
+            ->assertJsonPath('user.privacy_consent_version', '2026-12-v1');
     }
 }
