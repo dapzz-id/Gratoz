@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Animated,
-  Dimensions,
   Easing,
   Image,
   Linking,
@@ -13,6 +12,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -402,7 +402,7 @@ export function HomeScreen() {
     logout,
   } = useAuth();
 
-  const screenW = Dimensions.get('window').width;
+  const { width: screenW } = useWindowDimensions();
   const guestBannerW = screenW - 28;
   const memberBannerW = screenW - 28;
 
