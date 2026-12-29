@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">GRATOZ</string>
     <string name="title_activity_main">GRATOZ</string>
-    <string name="package_name">id.gratoz.app</string>
-    <string name="custom_url_scheme">id.gratoz.app</string>
+    <string name="package_name">ncs.transkreasi.gratoz</string>
+    <string name="custom_url_scheme">ncs.transkreasi.gratoz</string>
 </resources>

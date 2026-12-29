@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "id.gratoz.app"
+    namespace = "ncs.transkreasi.gratoz"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "id.gratoz.app"
+        applicationId "ncs.transkreasi.gratoz"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

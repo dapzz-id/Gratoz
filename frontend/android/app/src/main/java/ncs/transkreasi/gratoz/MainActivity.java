@@ -1,4 +1,4 @@
-package id.gratoz.app;
+package ncs.transkreasi.gratoz;
 
 import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
