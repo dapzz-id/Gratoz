@@ -126,8 +126,12 @@ jobs:
         working-directory: frontend
         env:
           VITE_API_URL: https://api-dev.gratoz.com/api/v1
+          VITE_SITE_URL: https://dev.gratoz.com
         run: |
           set -euo pipefail
+          if [ -f /etc/nginx/sites-available/dev.gratoz.com ] && grep -q "location /__/auth/" /etc/nginx/sites-available/dev.gratoz.com; then
+            export VITE_FIREBASE_AUTH_DOMAIN="dev.gratoz.com"
+          fi
           npm ci
           npm run build
           test -f dist/index.html
