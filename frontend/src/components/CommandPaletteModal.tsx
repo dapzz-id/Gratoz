@@ -197,7 +197,7 @@ export function CommandPaletteModal() {
       },
       {
         id: 'cmd-vouchers',
-        title: 'Voucher Saya & QR Dinamis',
+        title: 'Voucher Saya & QR',
         subtitle: 'Tunjukkan QR saat datang ke gerai mitra',
         keywords: 'voucher qr klaim tiket kupon',
         path: '/vouchers',

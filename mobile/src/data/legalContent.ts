@@ -52,13 +52,14 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
       },
       {
         id: 'klaim-voucher',
-        heading: '3. Klaim Penawaran, Reservasi Slot & Penukaran QR Dinamis',
+        heading: '3. Klaim Penawaran, Reservasi Slot & Penukaran QR',
         paragraphs: [
           'Setiap penawaran di GRATOZ memiliki rincian transparansi manfaat (GRATIS murni atau syarat pembelian tertentu jika dicantumkan secara eksplisit), batas kuota harian/total, serta batas klaim per member.',
         ],
         bullets: [
           'Untuk penawaran kategori GRATOZ FUN yang membutuhkan reservasi slot waktu, persetujuan mitra dan kehadiran sesuai jadwal bersifat wajib.',
-          'Voucher menggunakan QR dinamis anti-screenshot dengan pembaruan berkala (sekitar setiap 5 menit). QR yang telah ditebus otomatis hangus dan tidak dapat digunakan kembali.',
+          'Voucher berlaku 24 jam sejak diklaim, atau sampai penawaran berakhir jika lebih cepat. Voucher reservasi berlaku sampai akhir hari reservasi. Voucher yang lewat masa berlakunya hangus dan biaya klaim tidak dikembalikan.',
+          'Setiap voucher memiliki satu QR yang tetap sama selama masa berlakunya dan hanya dapat ditukar satu kali. Jangan membagikan QR atau kode voucher Anda kepada orang lain.',
           'Mitra usaha berhak menolak penukaran apabila kode tidak valid, sudah kedaluwarsa, melewati kuota periode, atau terindikasi penyalahgunaan.',
         ],
       },
@@ -124,13 +125,14 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
       },
       {
         id: 'vouchers',
-        heading: '3. Offer Claims, Slot Reservations & Dynamic QR',
+        heading: '3. Offer Claims, Slot Reservations & QR Redemption',
         paragraphs: [
           'Every GRATOZ offer clearly discloses whether the benefit is purely free or requires an accompanying purchase, along with remaining quota and per-member claim limits.',
         ],
         bullets: [
           'For GRATOZ FUN offers requiring time-slot reservations, timely attendance and partner confirmation rules apply.',
-          'Member vouchers generate anti-screenshot dynamic QR tokens that refresh periodically (approximately every 5 minutes). Once redeemed, QR tokens are immediately invalidated.',
+          'Vouchers are valid for 24 hours after claiming, or until the offer ends if sooner. Reservation vouchers are valid until the end of the reserved day. Expired vouchers are forfeited and the claim fee is not refunded.',
+          'Each voucher has a single QR code that stays the same while the voucher is valid and can be redeemed only once. Do not share your QR or voucher code with others.',
           'Partner cashiers may decline redemption if a voucher is expired, already used, outside valid branch hours, or flagged for fraud.',
         ],
       },

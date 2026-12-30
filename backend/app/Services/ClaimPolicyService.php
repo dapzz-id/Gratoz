@@ -6,6 +6,7 @@ use App\Models\AppNotification;
 use App\Models\Offer;
 use App\Models\User;
 use App\Models\Voucher;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -120,6 +121,8 @@ class ClaimPolicyService
             ];
         }
 
+        Voucher::expireOverdue(fn ($q) => $q->where('user_id', $user->id));
+
         $offerClaimsByMember = Voucher::where('user_id', $user->id)
             ->where('offer_id', $offer->id)
             ->whereIn('status', ['pending', 'active', 'used'])
@@ -153,6 +156,21 @@ class ClaimPolicyService
             'customer_segment' => $segment,
             'requires_login' => false,
         ];
+    }
+
+    /**
+     * Reservations stay valid through the end of the reserved day (WIB); other vouchers for
+     * 24 hours after claiming, or until the offer ends if that comes first.
+     */
+    private function voucherExpiry(Offer $offer, ?string $reservationDate): Carbon
+    {
+        if ($offer->reservation_mode !== 'none' && $reservationDate) {
+            return Carbon::parse($reservationDate, 'Asia/Jakarta')->endOfDay()->utc();
+        }
+
+        $expiresAt = now()->addHours(24);
+
+        return $offer->ends_at && $offer->ends_at->lt($expiresAt) ? $offer->ends_at : $expiresAt;
     }
 
     /**
@@ -286,9 +304,7 @@ class ClaimPolicyService
             }
 
             $status = $lockedOffer->reservation_mode === 'approval' ? 'pending' : 'active';
-            $expiresAt = $lockedOffer->ends_at && $lockedOffer->ends_at->isFuture()
-                ? $lockedOffer->ends_at
-                : now()->addDays(14);
+            $expiresAt = $this->voucherExpiry($lockedOffer, $reservationDate);
 
             $voucher = Voucher::create([
                 'offer_id' => $lockedOffer->id,
@@ -297,7 +313,7 @@ class ClaimPolicyService
                 'branch_id' => $branchId,
                 'voucher_code' => $voucherCode,
                 'qr_token' => 'QR-' . Str::upper(Str::random(16)),
-                'qr_expires_at' => now()->addMinutes(5),
+                'qr_expires_at' => $expiresAt,
                 'customer_segment' => $segment,
                 'status' => $status,
                 'reservation_date' => $reservationDate,

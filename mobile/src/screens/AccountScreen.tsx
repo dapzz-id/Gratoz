@@ -908,7 +908,7 @@ export function AccountScreen() {
                 </View>
 
                 <Text style={styles.secNote}>
-                  GRATOZ mendukung masuk aman menggunakan kode OTP sekali pakai (berlaku 10 menit) serta QR dinamis anti-screenshot saat penukaran voucher.
+                  GRATOZ mendukung masuk aman menggunakan kode OTP sekali pakai (berlaku 10 menit) serta QR sekali pakai saat penukaran voucher.
                 </Text>
               </View>
             )}

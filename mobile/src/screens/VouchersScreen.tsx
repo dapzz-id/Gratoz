@@ -20,7 +20,7 @@ import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
 import type { Voucher } from '../types/gratoz';
-import { formatDateId, resolveImageSource } from '../utils/format';
+import { formatDateId, formatDateTimeId, resolveImageSource } from '../utils/format';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -144,7 +144,7 @@ export function VouchersScreen() {
         <View style={{ gap: 2 }}>
           <Text style={styles.pageTitle}>Voucher Saya</Text>
           <Text style={styles.pageSub}>
-            Tunjukkan QR dinamis ke petugas mitra saat menukarkan manfaat di lokasi.
+            Tunjukkan QR ke petugas mitra saat menukarkan manfaat di lokasi.
           </Text>
         </View>
 
@@ -261,7 +261,7 @@ export function VouchersScreen() {
                       </View>
                     ) : (
                       <Text numberOfLines={1} style={styles.expiryText}>
-                        Berlaku hingga {formatDateId(v.expires_at)}
+                        Berlaku hingga {formatDateTimeId(v.expires_at)}
                       </Text>
                     )}
                   </View>

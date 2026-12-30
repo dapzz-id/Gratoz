@@ -10,7 +10,6 @@ import {
   MapPin,
   MoreVertical,
   Navigation,
-  RefreshCw,
   Star,
   Ticket,
   User as UserIcon,
@@ -26,7 +25,7 @@ import { PartnerMapCard } from '../components/PartnerMapCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Voucher } from '../types/gratoz';
-import { formatDateId, formatDateTimeId, getOfferFallbackSvg } from '../utils/format';
+import { formatCountdown, formatDateId, formatDateTimeId, getOfferFallbackSvg } from '../utils/format';
 
 export function VoucherQrPage() {
   const { id } = useParams<{ id: string }>();
@@ -39,7 +38,6 @@ export function VoucherQrPage() {
   const [voucher, setVoucher] = useState<Voucher | null>(null);
   const [loading, setLoading] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState<number>(300);
-  const [refreshingQr, setRefreshingQr] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [rating, setRating] = useState(5);
@@ -82,37 +80,17 @@ export function VoucherQrPage() {
     };
   }, [id]);
 
-  // Countdown timer for dynamic QR (Blueprint Section 8: anti-screenshot dynamic QR)
+  // The QR stays the same until the voucher is used or expires.
   useEffect(() => {
-    if (!voucher?.qr_expires_at) return;
+    if (!voucher?.expires_at) return;
     const updateTimer = () => {
-      const diff = Math.max(0, Math.floor((new Date(voucher.qr_expires_at).getTime() - Date.now()) / 1000));
+      const diff = Math.max(0, Math.floor((new Date(voucher.expires_at).getTime() - Date.now()) / 1000));
       setSecondsLeft(diff);
     };
     updateTimer();
     const timer = setInterval(updateTimer, 1000);
     return () => clearInterval(timer);
-  }, [voucher?.qr_expires_at]);
-
-  const handleRefreshQr = async () => {
-    if (!voucher) return;
-    setRefreshingQr(true);
-    try {
-      const voucherKey = voucher.uid || voucher.id;
-      const res = await apiRequest<{ qr_token: string; qr_expires_at: string; message: string }>(
-        `/vouchers/${voucherKey}/refresh-qr`,
-        { method: 'POST' }
-      );
-      setVoucher((prev) =>
-        prev ? { ...prev, qr_token: res.qr_token, qr_expires_at: res.qr_expires_at } : prev
-      );
-      showToast(res.message, 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal memperbarui QR', 'error');
-    } finally {
-      setRefreshingQr(false);
-    }
-  };
+  }, [voucher?.expires_at]);
 
   const handleCancel = async () => {
     if (!voucher) return;
@@ -173,12 +151,6 @@ export function VoucherQrPage() {
     });
   };
 
-  const formatTimer = (sec: number) => {
-    const m = Math.floor(sec / 60).toString().padStart(2, '0');
-    const s = (sec % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
-  };
-
   if (loading) {
     return (
       <div className="max-w-lg mx-auto px-4 py-8">
@@ -205,8 +177,6 @@ export function VoucherQrPage() {
       <ClaimSuccessView
         voucher={voucher}
         secondsLeft={isActiveOrPending ? secondsLeft : undefined}
-        refreshingQr={refreshingQr}
-        onRefreshQr={isActiveOrPending ? handleRefreshQr : undefined}
         onBack={() => navigate(-1)}
         onCopyCode={handleCopyCode}
         compactHeader={isMobileView}
@@ -310,7 +280,7 @@ export function VoucherQrPage() {
           </p>
           <p className="flex items-center gap-1 text-[10px] text-slate-600">
             <Calendar className="w-3 h-3 text-[#0B7A4B] shrink-0" />
-            <span>s.d. {formatDateId(voucher.expires_at)}</span>
+            <span>s.d. {formatDateTimeId(voucher.expires_at)}</span>
           </p>
           <p className="flex items-center gap-1 text-[10px] text-slate-600">
             <Clock className="w-3 h-3 text-[#0B7A4B] shrink-0" />
@@ -365,28 +335,19 @@ export function VoucherQrPage() {
             </svg>
           </div>
 
-          {/* Dynamic QR Countdown & Refresh */}
+          {/* Voucher validity countdown */}
           <div className="flex items-center gap-2 text-[11px]">
             <Clock className="w-3.5 h-3.5 text-[#0B7A4B]" />
             <span className="text-slate-500">
-              {secondsLeft === 0 ? 'QR kedaluwarsa' : 'QR berlaku'}
+              {secondsLeft === 0 ? 'Voucher kedaluwarsa' : 'Berlaku'}
             </span>
             <span
               className={`font-mono font-extrabold ${
-                secondsLeft === 0 ? 'text-rose-600' : secondsLeft < 60 ? 'text-amber-600' : 'text-[#044B2F]'
+                secondsLeft === 0 ? 'text-rose-600' : secondsLeft < 3600 ? 'text-amber-600' : 'text-[#044B2F]'
               }`}
             >
-              {formatTimer(secondsLeft)}
+              {formatCountdown(secondsLeft)}
             </span>
-            <button
-              type="button"
-              onClick={handleRefreshQr}
-              disabled={refreshingQr}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] font-bold cursor-pointer transition"
-            >
-              <RefreshCw className={`w-3 h-3 ${refreshingQr ? 'animate-spin' : ''}`} />
-              <span>Perbarui</span>
-            </button>
           </div>
 
           {/* Centered Mint Kode Voucher Pill */}
@@ -532,17 +493,6 @@ export function VoucherQrPage() {
                 </button>
                 {isActiveOrPending && (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        handleRefreshQr();
-                      }}
-                      className="w-full px-3.5 py-2 hover:bg-slate-50 text-left font-semibold text-slate-700 flex items-center gap-2 cursor-pointer"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5 text-[#0B7A4B]" />
-                      Perbarui QR Dinamis
-                    </button>
                     <div className="my-1 border-t border-slate-100" />
                     <button
                       type="button"
@@ -623,7 +573,7 @@ export function VoucherQrPage() {
                   </p>
                   <p className="flex items-center gap-2 text-[14.5px] text-slate-700">
                     <Calendar className="w-4 h-4 text-[#0B7A4B] shrink-0" />
-                    <span>s.d. {formatDateId(voucher.expires_at)}</span>
+                    <span>s.d. {formatDateTimeId(voucher.expires_at)}</span>
                   </p>
                   <p className="flex items-center gap-2 text-[14.5px] text-slate-700">
                     <Clock className="w-4 h-4 text-[#0B7A4B] shrink-0" />
@@ -728,28 +678,19 @@ export function VoucherQrPage() {
                     Tunjukkan QR ini kepada petugas di mitra untuk mendapatkan menu gratis.
                   </p>
 
-                  {/* Dynamic QR Countdown & Refresh */}
+                  {/* Voucher validity countdown */}
                   <div className="flex items-center gap-2 text-xs">
                     <Clock className="w-3.5 h-3.5 text-[#0B7A4B]" />
                     <span className="text-slate-500">
-                      {secondsLeft === 0 ? 'QR kedaluwarsa' : 'QR berlaku'}
+                      {secondsLeft === 0 ? 'Voucher kedaluwarsa' : 'Berlaku'}
                     </span>
                     <span
                       className={`font-mono font-extrabold ${
-                        secondsLeft === 0 ? 'text-rose-600' : secondsLeft < 60 ? 'text-amber-600' : 'text-[#044B2F]'
+                        secondsLeft === 0 ? 'text-rose-600' : secondsLeft < 3600 ? 'text-amber-600' : 'text-[#044B2F]'
                       }`}
                     >
-                      {formatTimer(secondsLeft)}
+                      {formatCountdown(secondsLeft)}
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleRefreshQr}
-                      disabled={refreshingQr}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] font-bold cursor-pointer transition"
-                    >
-                      <RefreshCw className={`w-3 h-3 ${refreshingQr ? 'animate-spin' : ''}`} />
-                      <span>Perbarui</span>
-                    </button>
                   </div>
                 </>
               ) : (
@@ -919,17 +860,6 @@ export function VoucherQrPage() {
                 </button>
                 {isActiveOrPending && (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        handleRefreshQr();
-                      }}
-                      className="w-full px-3.5 py-2 hover:bg-slate-50 text-left font-semibold text-slate-700 flex items-center gap-2 cursor-pointer"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5 text-[#0B7A4B]" />
-                      Perbarui QR Dinamis
-                    </button>
                     <div className="my-1 border-t border-slate-100" />
                     <button
                       type="button"

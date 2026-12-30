@@ -937,7 +937,7 @@ export function BusinessHelpSection({
                   <p>Bagi kuota (misal 70% pelanggan baru dan 30% pelanggan lama) pada langkah Detail &amp; Kuota untuk menjaga keseimbangan akuisisi dan loyalitas.</p>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                  <p className="font-extrabold text-slate-900">3. Verifikasi QR Dinamis di Kasir</p>
+                  <p className="font-extrabold text-slate-900">3. Verifikasi QR di Kasir</p>
                   <p>Pindai QR voucher member atau ketik Kode Voucher manual melalui tab Verifikasi QR / Kasir. Setiap voucher hanya berlaku sekali pakai.</p>
                 </div>
               </div>

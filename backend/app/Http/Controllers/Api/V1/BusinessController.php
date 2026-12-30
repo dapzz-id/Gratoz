@@ -29,6 +29,8 @@ class BusinessController extends Controller
     {
         [$partners, $scopedPartnerIds, $scopedBranchId, $staff] = $this->resolveScopedFilters($request);
 
+        Voucher::expireOverdue(fn ($q) => $q->whereIn('partner_id', $scopedPartnerIds));
+
         $voucherQuery = Voucher::whereIn('partner_id', $scopedPartnerIds);
         if ($scopedBranchId) {
             $voucherQuery->where('branch_id', $scopedBranchId);
@@ -238,7 +240,7 @@ class BusinessController extends Controller
             'min_purchase_label' => $isFreeBenefit ? 'Min. pembelian: Rp 0' : 'Sesuai syarat program',
             'description' => $validated['description'],
             'terms' => $validated['terms'] ?? [
-                'Tunjukkan kode voucher/QR dinamis ke petugas mitra.',
+                'Tunjukkan kode voucher/QR ke petugas mitra.',
                 'Berlaku pada jam operasional dan cabang terpilih.',
             ],
             'image_url' => ($validated['image_url'] ?? null) ?: $defaultImage,
@@ -401,6 +403,8 @@ class BusinessController extends Controller
     {
         [, $scopedPartnerIds, $scopedBranchId] = $this->resolveScopedFilters($request);
 
+        Voucher::expireOverdue(fn ($q) => $q->whereIn('partner_id', $scopedPartnerIds));
+
         $query = Voucher::with([
             'offer:id,title,benefit_label,category_id,image_url',
             'offer.category:id,slug,name',
@@ -436,6 +440,8 @@ class BusinessController extends Controller
         ]);
 
         $code = trim($validated['code']);
+        Voucher::expireOverdue(fn ($q) => $q->where(fn ($w) => $w->where('voucher_code', $code)->orWhere('qr_token', $code)));
+
         $voucher = Voucher::with([
             'offer.category',
             'user:id,name',
@@ -460,13 +466,10 @@ class BusinessController extends Controller
             abort(403, 'Voucher ini ditujukan untuk cabang lain, bukan cabang tempat Anda bertugas.');
         }
 
-        $isQrTokenLookup = hash_equals((string) $voucher->qr_token, $code);
-        $qrExpired = $isQrTokenLookup && $voucher->qr_expires_at && $voucher->qr_expires_at->isPast();
-
         return response()->json([
             'voucher' => $this->formatPartnerVoucher($voucher),
-            'qr_expired' => $qrExpired,
-            'can_redeem' => $voucher->status === 'active' && ! $qrExpired && (! $voucher->expires_at || $voucher->expires_at->isFuture()),
+            'qr_expired' => $voucher->status === 'expired',
+            'can_redeem' => $voucher->status === 'active',
         ]);
     }
 
@@ -483,6 +486,9 @@ class BusinessController extends Controller
             'verification_note' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // Outside the transaction: the rejection below would roll the status change back.
+        Voucher::expireOverdue(fn ($q) => $q->whereKey($validated['voucher_id']));
+
         $voucher = DB::transaction(function () use ($validated, $partners, $scopedBranchId, $request) {
             /** @var Voucher $locked */
             $locked = Voucher::with(['offer', 'partner', 'branch', 'user:id,name'])
@@ -497,16 +503,15 @@ class BusinessController extends Controller
                 abort(403, 'Cabang tidak sesuai dengan kewenangan petugas.');
             }
 
-            if ($locked->status !== 'active') {
+            if ($locked->status === 'expired' || $locked->expires_at?->isPast()) {
                 throw ValidationException::withMessages([
-                    'voucher_id' => ["Voucher berstatus '{$locked->status}' sehingga tidak dapat ditebus."],
+                    'voucher_id' => ['Masa berlaku voucher ini telah habis.'],
                 ]);
             }
 
-            if ($locked->expires_at && $locked->expires_at->isPast()) {
-                $locked->update(['status' => 'expired']);
+            if ($locked->status !== 'active') {
                 throw ValidationException::withMessages([
-                    'voucher_id' => ['Masa berlaku voucher ini telah habis.'],
+                    'voucher_id' => ["Voucher berstatus '{$locked->status}' sehingga tidak dapat ditebus."],
                 ]);
             }
 
@@ -569,6 +574,8 @@ class BusinessController extends Controller
             'decision' => ['required', 'in:approve,reject,no_show'],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
+
+        Voucher::expireOverdue(fn ($q) => $q->whereKey($voucher->id));
 
         DB::transaction(function () use ($voucher, $validated, $request, $walletService) {
             // Same lock order as claiming (User -> Offer -> Voucher); a rejection also refunds the user's wallet.

@@ -478,9 +478,10 @@ export function OfferDetailScreen() {
 
             {claimFee > 0 && (
               <Text style={styles.bodyText}>
-                Biaya klaim {formatRupiah(claimFee)} per voucher dipotong dari saldo. Kembali
-                otomatis jika ditolak mitra, tidak kembali jika Anda membatalkan atau voucher
-                kedaluwarsa.
+                Biaya klaim {formatRupiah(claimFee)} per voucher dipotong dari saldo. Voucher berlaku{' '}
+                {offer.reservation_mode !== 'none' ? 'sampai akhir hari reservasi' : 'maksimal 24 jam'}.
+                Biaya kembali otomatis jika ditolak mitra, tidak kembali jika Anda membatalkan atau
+                voucher kedaluwarsa.
               </Text>
             )}
 

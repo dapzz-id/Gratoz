@@ -27,7 +27,6 @@ import {
   Info,
   MapPin,
   Navigation,
-  RefreshCw,
   Star,
   XCircle,
 } from 'lucide-react-native';
@@ -37,7 +36,7 @@ import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
 import type { Voucher } from '../types/gratoz';
-import { formatDateId, formatDateTimeId, resolveImageSource } from '../utils/format';
+import { formatCountdown, formatDateId, formatDateTimeId, resolveImageSource } from '../utils/format';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Rt = RouteProp<RootStackParamList, 'VoucherQr'>;
@@ -55,7 +54,6 @@ export function VoucherQrScreen() {
   const [voucher, setVoucher] = useState<Voucher | null>(null);
   const [loading, setLoading] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState<number>(300);
-  const [refreshingQr, setRefreshingQr] = useState(false);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
@@ -76,50 +74,18 @@ export function VoucherQrScreen() {
   }, [loadVoucher]);
 
   useEffect(() => {
-    if (!voucher?.qr_expires_at) return;
+    if (!voucher?.expires_at) return;
     const updateTimer = () => {
       const diff = Math.max(
         0,
-        Math.floor((new Date(voucher.qr_expires_at).getTime() - Date.now()) / 1000)
+        Math.floor((new Date(voucher.expires_at).getTime() - Date.now()) / 1000)
       );
       setSecondsLeft(diff);
     };
     updateTimer();
     const timer = setInterval(updateTimer, 1000);
     return () => clearInterval(timer);
-  }, [voucher?.qr_expires_at]);
-
-  const handleRefreshQr = async () => {
-    if (!voucher) return;
-    setRefreshingQr(true);
-    try {
-      const voucherKey = voucher.uid || voucher.id;
-      const res = await apiRequest<{
-        qr_token?: string;
-        qr_expires_at?: string;
-        voucher?: Voucher;
-        message?: string;
-      }>(`/vouchers/${voucherKey}/refresh-qr`, { method: 'POST' });
-      if (res.voucher) {
-        setVoucher(res.voucher);
-      } else if (res.qr_token && res.qr_expires_at) {
-        setVoucher((prev) =>
-          prev
-            ? {
-                ...prev,
-                qr_token: res.qr_token!,
-                qr_expires_at: res.qr_expires_at!,
-              }
-            : prev
-        );
-      }
-      showToast(res.message || 'QR diperbarui!', 'success');
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Gagal memperbarui QR', 'error');
-    } finally {
-      setRefreshingQr(false);
-    }
-  };
+  }, [voucher?.expires_at]);
 
   const handleCopyCode = async () => {
     if (!voucher) return;
@@ -183,12 +149,6 @@ export function VoucherQrScreen() {
     } finally {
       setSubmittingReview(false);
     }
-  };
-
-  const formatTimer = (sec: number) => {
-    const m = Math.floor(sec / 60).toString().padStart(2, '0');
-    const s = (sec % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
   };
 
   if (loading) {
@@ -295,7 +255,7 @@ export function VoucherQrScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.claimBannerTitle}>Klaim Berhasil!</Text>
               <Text style={styles.claimBannerSub}>
-                Tunjukkan QR Dinamis di bawah kepada petugas kasir mitra saat penukaran.
+                Tunjukkan QR di bawah kepada petugas kasir mitra saat penukaran.
               </Text>
             </View>
           </LinearGradient>
@@ -364,7 +324,7 @@ export function VoucherQrScreen() {
                 <Text numberOfLines={1} style={styles.inlineMetaText}>
                   {voucher.reservation_date
                     ? `${formatDateId(voucher.reservation_date)} • ${voucher.reservation_slot || ''}`
-                    : `s.d. ${formatDateId(voucher.expires_at)}`}
+                    : `s.d. ${formatDateTimeId(voucher.expires_at)}`}
                 </Text>
               </View>
             </View>
@@ -372,7 +332,7 @@ export function VoucherQrScreen() {
 
           <View style={styles.dashedLine} />
 
-          {/* QR Code Box + Countdown + Refresh */}
+          {/* QR Code Box + Countdown */}
           <View style={styles.qrCenter}>
             {isActive ? (
               <>
@@ -388,32 +348,17 @@ export function VoucherQrScreen() {
                 <View style={styles.timerBar}>
                   <Clock
                     size={14}
-                    color={secondsLeft < 60 ? COLORS.rose600 : COLORS.green}
+                    color={secondsLeft < 3600 ? COLORS.rose600 : COLORS.green}
                   />
                   <Text
                     style={[
                       styles.timerText,
-                      secondsLeft < 60 && { color: COLORS.rose600 },
+                      secondsLeft < 3600 && { color: COLORS.rose600 },
                     ]}
                   >
-                    QR Dinamis berlaku {formatTimer(secondsLeft)}
+                    {secondsLeft === 0 ? 'Voucher kedaluwarsa' : `Berlaku ${formatCountdown(secondsLeft)}`}
                   </Text>
                 </View>
-
-                <TouchableOpacity
-                  onPress={handleRefreshQr}
-                  disabled={refreshingQr}
-                  style={styles.refreshBtn}
-                >
-                  {refreshingQr ? (
-                    <ActivityIndicator size="small" color={COLORS.forest} />
-                  ) : (
-                    <>
-                      <RefreshCw size={14} color={COLORS.forest} />
-                      <Text style={styles.refreshBtnText}>Perbarui Kode QR</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
               </>
             ) : (
               <View style={styles.inactiveBox}>
@@ -658,18 +603,6 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   timerText: { fontSize: 12, fontWeight: '800', color: COLORS.forest },
-  refreshBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 99,
-    borderWidth: 1,
-    borderColor: 'rgba(11,122,75,0.4)',
-    backgroundColor: '#FFFFFF',
-  },
-  refreshBtnText: { fontSize: 12, fontWeight: '800', color: COLORS.forest },
   inactiveBox: { paddingVertical: 18, alignItems: 'center', gap: 8 },
   inactiveTitle: { fontSize: 13, fontWeight: '700', color: COLORS.slate700, textAlign: 'center' },
 
