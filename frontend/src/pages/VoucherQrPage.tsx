@@ -64,7 +64,12 @@ export function VoucherQrPage() {
       setLoading(true);
       try {
         const res = await apiRequest<{ voucher: Voucher }>(`/vouchers/${id}`);
-        if (active) setVoucher(res.voucher);
+        if (active) {
+          setVoucher(res.voucher);
+          if (res.voucher.uid && id !== res.voucher.uid) {
+            navigate(`/vouchers/${res.voucher.uid}`, { replace: true, state: location.state });
+          }
+        }
       } catch (err) {
         showToast(err instanceof Error ? err.message : 'Voucher tidak ditemukan', 'error');
       } finally {
@@ -93,8 +98,9 @@ export function VoucherQrPage() {
     if (!voucher) return;
     setRefreshingQr(true);
     try {
+      const voucherKey = voucher.uid || voucher.id;
       const res = await apiRequest<{ qr_token: string; qr_expires_at: string; message: string }>(
-        `/vouchers/${voucher.id}/refresh-qr`,
+        `/vouchers/${voucherKey}/refresh-qr`,
         { method: 'POST' }
       );
       setVoucher((prev) =>
@@ -112,8 +118,9 @@ export function VoucherQrPage() {
     if (!voucher) return;
     setMenuOpen(false);
     try {
+      const voucherKey = voucher.uid || voucher.id;
       const res = await apiRequest<{ message: string; voucher: Voucher }>(
-        `/vouchers/${voucher.id}/cancel`,
+        `/vouchers/${voucherKey}/cancel`,
         {
           method: 'POST',
           body: JSON.stringify({ reason: 'Dibatalkan oleh member melalui aplikasi.' }),
@@ -131,8 +138,9 @@ export function VoucherQrPage() {
     if (!voucher) return;
     setSubmittingReview(true);
     try {
+      const voucherKey = voucher.uid || voucher.id;
       const res = await apiRequest<{ message: string; review: { id: number; rating: number; comment: string | null } }>(
-        `/vouchers/${voucher.id}/review`,
+        `/vouchers/${voucherKey}/review`,
         {
           method: 'POST',
           body: JSON.stringify({ rating, comment }),

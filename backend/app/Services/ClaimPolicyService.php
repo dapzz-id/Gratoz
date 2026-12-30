@@ -278,6 +278,7 @@ class ClaimPolicyService
                     : "{$lockedOffer->title} ({$voucherCode}) siap digunakan di {$lockedOffer->partner->name}.",
                 'data' => [
                     'voucher_id' => $voucher->id,
+                    'voucher_uid' => $voucher->uid,
                     'offer_id' => $lockedOffer->id,
                     'voucher_code' => $voucherCode,
                 ],

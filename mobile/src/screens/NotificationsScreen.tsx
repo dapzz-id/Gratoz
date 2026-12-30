@@ -234,10 +234,13 @@ export function NotificationsScreen() {
         // ignore
       }
     }
-    const voucherId = Number(n.data?.voucher_id || 0);
+    const voucherRef =
+      typeof n.data?.voucher_uid === 'string' && n.data.voucher_uid
+        ? n.data.voucher_uid
+        : Number(n.data?.voucher_id || 0);
     const offerSlug = n.data?.offer_slug;
-    if (voucherId > 0) {
-      navigation.navigate('VoucherQr', { id: voucherId });
+    if (voucherRef) {
+      navigation.navigate('VoucherQr', { id: voucherRef });
     } else if (typeof offerSlug === 'string' && offerSlug) {
       navigation.navigate('OfferDetail', { slug: offerSlug });
     }
@@ -405,7 +408,9 @@ export function NotificationsScreen() {
             <View style={{ gap: 10 }}>
               {filtered.map(({ item: n, tab }) => {
                 const st = getCardStyle(n, tab);
-                const hasLink = Boolean(n.data?.voucher_id || n.data?.offer_slug);
+                const hasLink = Boolean(
+                  n.data?.voucher_uid || n.data?.voucher_id || n.data?.offer_slug
+                );
                 return (
                   <TouchableOpacity
                     key={n.id}

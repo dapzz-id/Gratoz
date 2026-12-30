@@ -177,7 +177,7 @@ export function OfferDetailPage() {
         }
       );
       showToast(res.message, 'success');
-      navigate(`/vouchers/${res.voucher.id}`, { state: { justClaimed: true }, replace: true });
+      navigate(`/vouchers/${res.voucher.uid || res.voucher.id}`, { state: { justClaimed: true }, replace: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Klaim voucher gagal.', 'error');
     } finally {

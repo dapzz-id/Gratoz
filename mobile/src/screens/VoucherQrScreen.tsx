@@ -93,12 +93,13 @@ export function VoucherQrScreen() {
     if (!voucher) return;
     setRefreshingQr(true);
     try {
+      const voucherKey = voucher.uid || voucher.id;
       const res = await apiRequest<{
         qr_token?: string;
         qr_expires_at?: string;
         voucher?: Voucher;
         message?: string;
-      }>(`/vouchers/${voucher.id}/refresh-qr`, { method: 'POST' });
+      }>(`/vouchers/${voucherKey}/refresh-qr`, { method: 'POST' });
       if (res.voucher) {
         setVoucher(res.voucher);
       } else if (res.qr_token && res.qr_expires_at) {
@@ -138,8 +139,9 @@ export function VoucherQrScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              const voucherKey = voucher.uid || voucher.id;
               const res = await apiRequest<{ message: string; voucher: Voucher }>(
-                `/vouchers/${voucher.id}/cancel`,
+                `/vouchers/${voucherKey}/cancel`,
                 {
                   method: 'POST',
                   body: JSON.stringify({
@@ -166,10 +168,11 @@ export function VoucherQrScreen() {
     if (!voucher) return;
     setSubmittingReview(true);
     try {
+      const voucherKey = voucher.uid || voucher.id;
       const res = await apiRequest<{
         message: string;
         review: { id: number; rating: number; comment: string | null };
-      }>(`/vouchers/${voucher.id}/review`, {
+      }>(`/vouchers/${voucherKey}/review`, {
         method: 'POST',
         body: JSON.stringify({ rating, comment }),
       });

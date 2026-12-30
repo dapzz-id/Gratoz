@@ -525,7 +525,10 @@ class BusinessController extends Controller
                 'type' => 'transaction',
                 'title' => 'Manfaat voucher telah diserahkan',
                 'body' => "Voucher {$locked->voucher_code} untuk {$locked->offer->title} berhasil diverifikasi di {$locked->branch->name}.",
-                'data' => ['voucher_id' => $locked->id],
+                'data' => [
+                    'voucher_id' => $locked->id,
+                    'voucher_uid' => $locked->uid,
+                ],
             ]);
 
             AuditLogger::log(
@@ -606,7 +609,10 @@ class BusinessController extends Controller
                 'type' => 'transaction',
                 'title' => $notifTitle,
                 'body' => $notifBody,
-                'data' => ['voucher_id' => $voucher->id],
+                'data' => [
+                    'voucher_id' => $voucher->id,
+                    'voucher_uid' => $voucher->uid,
+                ],
             ]);
 
             AuditLogger::log(

@@ -13,7 +13,7 @@ export type RootStackParamList = {
   CategoryOffers: { slug: string; query?: string };
   OfferDetail: { slug: string };
   PublicPartner: { slug: string };
-  VoucherQr: { id: number; justClaimed?: boolean };
+  VoucherQr: { id: number | string; justClaimed?: boolean };
   Favorites: undefined;
   Notifications: undefined;
   HelpCenter: { topic?: string } | undefined;

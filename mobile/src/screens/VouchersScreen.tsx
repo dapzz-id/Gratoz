@@ -189,7 +189,7 @@ export function VouchersScreen() {
                 <TouchableOpacity
                   key={v.id}
                   activeOpacity={0.9}
-                  onPress={() => navigation.navigate('VoucherQr', { id: v.id })}
+                  onPress={() => navigation.navigate('VoucherQr', { id: v.uid || v.id })}
                   style={styles.voucherCard}
                 >
                   <Image

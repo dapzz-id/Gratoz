@@ -313,12 +313,13 @@ export function NotificationsPage() {
       }
     }
 
-    const voucherId = n.data?.voucher_id;
+    const voucherRef =
+      (typeof n.data?.voucher_uid === 'string' && n.data.voucher_uid) || n.data?.voucher_id;
     const offerSlug = n.data?.offer_slug;
     if (n.data?.kind === 'app_update') {
       setSelectedUpdate(n);
-    } else if (voucherId) {
-      navigate(`/vouchers/${voucherId}`);
+    } else if (voucherRef) {
+      navigate(`/vouchers/${voucherRef}`);
     } else if (typeof offerSlug === 'string' && offerSlug) {
       navigate(`/offers/${offerSlug}`);
     }

@@ -148,7 +148,7 @@ export function OfferDetailScreen() {
         }
       );
       showToast(res.message, 'success');
-      navigation.replace('VoucherQr', { id: res.voucher.id, justClaimed: true });
+      navigation.replace('VoucherQr', { id: res.voucher.uid || res.voucher.id, justClaimed: true });
     } catch (e: unknown) {
       showToast(e instanceof Error ? e.message : 'Klaim voucher gagal.', 'error');
     } finally {

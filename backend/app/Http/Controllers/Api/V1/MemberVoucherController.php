@@ -96,7 +96,7 @@ class MemberVoucherController extends Controller
     public function show(Request $request, Voucher $voucher): JsonResponse
     {
         if ($voucher->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
-            abort(403, 'Anda tidak memiliki akses ke voucher ini.');
+            abort(404, 'Voucher tidak ditemukan.');
         }
 
         return response()->json([
@@ -112,7 +112,7 @@ class MemberVoucherController extends Controller
     public function refreshQr(Request $request, Voucher $voucher): JsonResponse
     {
         if ($voucher->user_id !== $request->user()->id) {
-            abort(403, 'Voucher ini bukan milik akun Anda.');
+            abort(404, 'Voucher tidak ditemukan.');
         }
 
         if (! in_array($voucher->status, ['active', 'pending'], true)) {
@@ -136,7 +136,7 @@ class MemberVoucherController extends Controller
     public function cancel(Request $request, Voucher $voucher): JsonResponse
     {
         if ($voucher->user_id !== $request->user()->id) {
-            abort(403, 'Voucher ini bukan milik akun Anda.');
+            abort(404, 'Voucher tidak ditemukan.');
         }
 
         if (! in_array($voucher->status, ['pending', 'active'], true)) {
@@ -190,7 +190,7 @@ class MemberVoucherController extends Controller
     public function review(Request $request, Voucher $voucher): JsonResponse
     {
         if ($voucher->user_id !== $request->user()->id) {
-            abort(403, 'Anda hanya dapat menilai voucher milik sendiri.');
+            abort(404, 'Voucher tidak ditemukan.');
         }
 
         if ($voucher->status !== 'used') {
@@ -287,13 +287,42 @@ class MemberVoucherController extends Controller
     public function notifications(Request $request): JsonResponse
     {
         $type = $request->query('type');
-        $query = AppNotification::where('user_id', $request->user()->id)->latest();
+        $query = AppNotification::where('user_id', $request->user()->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
         if ($type && $type !== 'all') {
             $query->where('type', $type);
         }
 
+        $notifications = $query->get();
+
+        // Backfill UUIDv7 voucher_uid on historical notifications that only stored numeric voucher_id
+        $missingVoucherIds = $notifications
+            ->filter(fn (AppNotification $n) => empty($n->data['voucher_uid']) && ! empty($n->data['voucher_id']))
+            ->map(fn (AppNotification $n) => (int) $n->data['voucher_id'])
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values();
+
+        if ($missingVoucherIds->isNotEmpty()) {
+            $uidMap = Voucher::whereIn('id', $missingVoucherIds)
+                ->where('user_id', $request->user()->id)
+                ->pluck('uid', 'id');
+
+            $notifications->transform(function (AppNotification $n) use ($uidMap) {
+                $vid = isset($n->data['voucher_id']) ? (int) $n->data['voucher_id'] : 0;
+                if ($vid > 0 && empty($n->data['voucher_uid']) && isset($uidMap[$vid])) {
+                    $data = $n->data;
+                    $data['voucher_uid'] = $uidMap[$vid];
+                    $n->data = $data;
+                }
+
+                return $n;
+            });
+        }
+
         return response()->json([
-            'notifications' => $query->get(),
+            'notifications' => $notifications,
             'unread_count' => AppNotification::where('user_id', $request->user()->id)->whereNull('read_at')->count(),
         ]);
     }

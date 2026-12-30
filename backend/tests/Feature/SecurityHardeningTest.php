@@ -426,6 +426,24 @@ class SecurityHardeningTest extends TestCase
             ->assertOk()
             ->assertJsonPath('voucher.uid', $voucherUid);
 
+        // Other members cannot access or probe another member's voucher by integer id or uid (returns 404 anti-enumeration)
+        $otherMember = User::where('email', 'siti@gratoz.id')->firstOrFail();
+        Sanctum::actingAs($otherMember);
+        $claimedId = (int) $claimRes->json('voucher.id');
+        $this->getJson("/api/v1/vouchers/{$claimedId}")->assertNotFound();
+        $this->getJson("/api/v1/vouchers/{$voucherUid}")->assertNotFound();
+        $this->postJson("/api/v1/vouchers/{$claimedId}/refresh-qr")->assertNotFound();
+        $this->postJson("/api/v1/vouchers/{$voucherUid}/cancel")->assertNotFound();
+
+        // Owner's notifications expose UUIDv7 voucher_uid for safe navigation
+        Sanctum::actingAs($user->fresh());
+        $notifRes = $this->getJson('/api/v1/notifications');
+        $notifRes->assertOk();
+        $claimNotif = collect($notifRes->json('notifications'))
+            ->first(fn (array $n) => ($n['data']['voucher_id'] ?? null) === $claimedId);
+        $this->assertNotNull($claimNotif);
+        $this->assertSame($voucherUid, $claimNotif['data']['voucher_uid'] ?? null);
+
         // User without privacy_consent_at is blocked from receiving a token until consenting
         $noConsentUser = User::create([
             'name' => 'Belum Setuju UU PDP',

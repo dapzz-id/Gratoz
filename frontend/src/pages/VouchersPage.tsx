@@ -370,7 +370,7 @@ export function VouchersPage() {
                     return (
                       <Link
                         key={v.id}
-                        to={`/vouchers/${v.id}`}
+                        to={`/vouchers/${v.uid || v.id}`}
                         className={`group relative bg-white rounded-[20px] border transition flex items-stretch overflow-hidden ${
                           isActiveVoucher
                             ? 'border-emerald-200/90 hover:border-[#0B7A4B] shadow-[0_4px_16px_-10px_rgba(4,75,47,0.22)] hover:shadow-[0_10px_24px_-12px_rgba(4,75,47,0.3)]'
@@ -807,7 +807,7 @@ export function VouchersPage() {
               return (
                 <Link
                   key={v.id}
-                  to={`/vouchers/${v.id}`}
+                  to={`/vouchers/${v.uid || v.id}`}
                   className={`group relative bg-white rounded-[18px] border transition flex items-stretch overflow-hidden ${
                     isActiveVoucher
                       ? 'border-emerald-200/90 hover:border-[#0B7A4B] shadow-[0_4px_14px_-10px_rgba(4,75,47,0.24)]'

@@ -260,6 +260,7 @@ export interface SlotAvailability {
 
 export interface Voucher {
   id: number;
+  uid?: string;
   offer_id: number;
   user_id: number;
   partner_id: number;
