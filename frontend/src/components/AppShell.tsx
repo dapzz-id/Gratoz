@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Bell,
+  BookOpen,
   Building2,
   ChevronDown,
   Grid2x2,
@@ -25,8 +26,10 @@ import { FoodGlyph, FunTicketsGlyph } from './CategoryIcon';
 import { CityDropdown } from './CustomSelect';
 import { GratozLogo } from './GratozLogo';
 import { LegalConsentModal } from './LegalConsentModal';
+import { useUserGuide } from './UserGuideModal';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const { openGuide } = useUserGuide();
   const {
     user,
     unreadNotifications,
@@ -232,13 +235,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <GratozLogo mini subtitle="Gratis untuk Semua" />
             </Link>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center justify-end gap-2 min-w-0 flex-1">
               <CityDropdown compact />
 
               <Link
                 to="/notifications"
                 aria-label="Notifikasi"
-                className="relative w-9 h-9 rounded-full bg-white hover:bg-slate-50 border border-slate-200/80 shadow-2xs text-slate-800 flex items-center justify-center transition"
+                className="relative w-9 h-9 rounded-full bg-white hover:bg-slate-50 border border-slate-200/80 shadow-2xs text-slate-800 flex items-center justify-center transition shrink-0"
               >
                 <Bell className="w-[18px] h-[18px] stroke-[2]" />
                 {unreadNotifications > 0 && (
@@ -616,6 +619,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <UserIcon className="w-3.5 h-3.5 text-slate-400" />
                     Profil & Pusat Bantuan
                   </Link>
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        openGuide(user.role);
+                      }}
+                      className="w-full px-4 py-2 hover:bg-emerald-50 flex items-center gap-2.5 text-[#0B7A4B] font-bold cursor-pointer text-left"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      Panduan Pengguna (PDF)
+                    </button>
+                  )}
                   <Link
                     to="/favorites"
                     onClick={() => setMenuOpen(false)}

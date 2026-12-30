@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BarChart3,
   Bell,
+  BookOpen,
   Building2,
   Calendar,
   Camera,
@@ -35,6 +36,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { FeedbackModal } from '../components/FeedbackModal';
+import { useUserGuide } from '../components/UserGuideModal';
 import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -60,6 +62,7 @@ function getRolePillLabel(role?: string): string {
 
 export function AccountPage() {
   const { user, logout, refreshUser, unreadNotifications, isMobileView, mobilePreviewMode } = useAuth();
+  const { openGuide } = useUserGuide();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -674,6 +677,12 @@ export function AccountPage() {
           title="Pusat Bantuan"
           subtitle="Panduan, pertanyaan umum, dan hubungi kami"
           to="/help"
+        />
+        <MenuRowButton
+          icon={BookOpen}
+          title="Panduan Pengguna (Pop-up & PDF)"
+          subtitle={`Panduan lengkap khusus ${getRolePillLabel(user.role)}`}
+          onClick={() => openGuide(user.role)}
         />
         <MenuRowButton
           icon={MessageSquareHeart}
@@ -1325,20 +1334,28 @@ export function AccountPage() {
                     subtitle="Panduan, pertanyaan umum, dan hubungi kami"
                     to="/help"
                   />
+                  <DesktopMenuButton
+                    icon={BookOpen}
+                    title="Panduan Pengguna (PDF)"
+                    subtitle={`Pop-up & unduh PDF khusus ${getRolePillLabel(user.role)}`}
+                    onClick={() => openGuide(user.role)}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 divide-x divide-slate-100">
                   <DesktopMenuLink
                     icon={Info}
                     title="Tentang GRATOZ"
                     subtitle="Informasi aplikasi, syarat & ketentuan, dan kebijakan privasi"
                     to="/help?topic=about"
                   />
+                  <DesktopMenuButton
+                    icon={MessageSquareHeart}
+                    title="Masukan & Saran"
+                    subtitle="Kirim saran fitur atau masukan untuk meningkatkan aplikasi GRATOZ"
+                    onClick={() => setFeedbackOpen(true)}
+                  />
                 </div>
-
-                <DesktopMenuButton
-                  icon={MessageSquareHeart}
-                  title="Masukan & Saran"
-                  subtitle="Kirim saran fitur atau masukan untuk meningkatkan aplikasi GRATOZ"
-                  onClick={() => setFeedbackOpen(true)}
-                />
               </div>
 
               {/* Conditional Portal Access */}

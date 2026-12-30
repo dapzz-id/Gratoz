@@ -30,6 +30,7 @@ import {
   FunTicketsGlyph,
 } from '../components/CategoryIcon';
 import { ComingSoonModal } from '../components/ComingSoonModal';
+import { CityDropdown } from '../components/CustomSelect';
 import { GratozLogo } from '../components/GratozLogo';
 import { OfferCard } from '../components/OfferCard';
 import { useAuth } from '../context/AuthContext';
@@ -526,7 +527,7 @@ function BlendedHeroBanner({
         className={`absolute inset-y-0 right-0 h-full object-cover ${
           isMobile
             ? 'w-[66%] object-center'
-            : 'w-[54%] max-w-[560px] object-[center_35%]'
+            : 'w-[56%] max-w-[620px] object-[center_35%]'
         }`}
         style={
           isMobile
@@ -1150,38 +1151,40 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
 
       return (
         <div className="flex-1 bg-[#F7FAF8] pb-4">
-          {/* Sticky Top Bar: Hamburger + Left-Aligned GRATOZ Smile Logo | Bell + Avatar */}
-          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md px-3 pt-2.5 pb-1.5 border-b border-slate-100/80 shadow-[0_3px_12px_-10px_rgba(15,23,42,0.22)] flex items-start justify-between gap-2">
-            <div className="flex items-start gap-2 min-w-0">
+          {/* Sticky Top Bar: Hamburger + Left-Aligned GRATOZ Smile Logo | Location Pill + Bell + Avatar */}
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md px-2.5 sm:px-3 pt-2.5 pb-1.5 border-b border-slate-100/80 shadow-[0_3px_12px_-10px_rgba(15,23,42,0.22)] flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setMemberDrawerOpen((v) => !v)}
                 aria-label="Menu cepat"
-                className="w-8 h-8 mt-0.5 rounded-full hover:bg-slate-100/80 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
+                className="w-8 h-8 rounded-full hover:bg-slate-100/80 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
               >
-                {memberDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-[21px] h-[21px] stroke-[2.2]" />}
+                {memberDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-[20px] h-[20px] stroke-[2.2]" />}
               </button>
 
               <Link to="/" className="inline-flex flex-col items-start leading-none select-none shrink-0">
                 <div className="inline-flex flex-col items-center leading-none">
-                  <span className="font-black text-[23px] tracking-tight text-[#044B2F]">GRATOZ</span>
-                  <svg width="76" height="9" viewBox="0 0 110 14" fill="none" className="-mt-1" aria-hidden="true">
+                  <span className="font-black text-[19px] sm:text-[22px] tracking-tight text-[#044B2F]">GRATOZ</span>
+                  <svg viewBox="0 0 110 14" fill="none" className="w-[62px] sm:w-[74px] h-[8px] sm:h-[9px] -mt-0.5" aria-hidden="true">
                     <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.4" strokeLinecap="round" />
                   </svg>
                 </div>
-                <span className="text-[8.5px] font-bold text-slate-800 mt-0.5 pl-0.5 tracking-tight">
+                <span className="text-[7px] sm:text-[8.5px] font-bold text-slate-800 mt-0.5 pl-0.5 tracking-tight whitespace-nowrap">
                   Pengen Gratis, buka Gratoz
                 </span>
               </Link>
             </div>
 
-            <div className="flex items-center gap-1.5 pt-0.5 shrink-0">
+            <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0 flex-1">
+              <CityDropdown compact />
+
               <Link
                 to="/notifications"
                 aria-label="Notifikasi"
-                className="relative w-8 h-8 rounded-full hover:bg-slate-100/80 flex items-center justify-center text-[#044B2F] transition"
+                className="relative w-8 h-8 rounded-full hover:bg-slate-100/80 flex items-center justify-center text-[#044B2F] transition shrink-0"
               >
-                <Bell className="w-[19px] h-[19px] stroke-[2.1]" />
+                <Bell className="w-[18px] h-[18px] stroke-[2.1]" />
                 {unreadNotifications > 0 && (
                   <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
                 )}
@@ -1192,7 +1195,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                 className="w-8 h-8 rounded-full bg-[#0B7A4B] text-white font-extrabold text-xs flex items-center justify-center overflow-hidden ring-2 ring-emerald-100 shadow-2xs shrink-0"
               >
                 {user.avatar_url ? (
-                  <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
+                  <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover object-top" />
                 ) : (
                   user.name.charAt(0).toUpperCase()
                 )}
@@ -1347,9 +1350,21 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
 
                   {/* Location Quick Toggle */}
                   <div className="p-3 border-b border-slate-100 space-y-1.5 shrink-0">
-                    <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Lokasi Penawaran
-                    </p>
+                    <div className="flex items-center justify-between gap-2 px-1">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Lokasi Penawaran
+                      </p>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#0B7A4B] truncate max-w-[130px]">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span className="truncate">
+                          {isRealtimeActive
+                            ? locationLabel
+                            : city === 'Semua Kota'
+                            ? 'Semua Tempat'
+                            : city}
+                        </span>
+                      </span>
+                    </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
@@ -1682,9 +1697,21 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
             {/* Penawaran Terdekat — 2-Column Progress Bar Cards matching Reference */}
             <section className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[14.5px] font-extrabold text-slate-900 truncate">
-                  {isRealtimeActive ? `Penawaran Terdekat` : 'Penawaran Terdekat'}
-                </h2>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <h2 className="text-[14.5px] font-extrabold text-slate-900 truncate shrink-0">
+                    Penawaran Terdekat
+                  </h2>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[#0B7A4B] text-[10px] font-bold truncate max-w-[116px]">
+                    <MapPin className="w-2.5 h-2.5 shrink-0" />
+                    <span className="truncate">
+                      {isRealtimeActive
+                        ? locationLabel
+                        : city === 'Semua Kota'
+                        ? 'Semua'
+                        : city}
+                    </span>
+                  </span>
+                </div>
                 <Link
                   to="/category/food"
                   className="text-xs font-bold text-[#0B7A4B] inline-flex items-center gap-0.5 shrink-0"
@@ -2731,24 +2758,23 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
         onMouseLeave={() => setDesktopBannerPaused(false)}
       >
         <div className="relative group/hero">
-          <div className="overflow-hidden rounded-3xl">
+          <div className="overflow-hidden rounded-3xl shadow-[0_14px_34px_-14px_rgba(4,75,47,0.45)]">
             <div
               className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{ transform: `translateX(-${activeSlideIdx * 100}%)` }}
             >
-              <div className="w-full shrink-0">
+              <div className="w-full shrink-0 [&>*]:!h-[312px] [&>*]:!rounded-none [&>*]:!shadow-none">
                 <DesktopMainHeroBanner />
               </div>
               {extraDesktopSlides.map((slide) => (
-                <div key={slide.id} className="w-full shrink-0">
+                <div
+                  key={slide.id}
+                  className="w-full shrink-0 [&>*]:!h-[312px] [&>*]:!rounded-none [&>*]:!shadow-none"
+                >
                   {slide.display_mode === 'image' && slide.image_url ? (
-                    <div className="h-[278px] rounded-3xl overflow-hidden">
-                      <UploadedImageBanner banner={slide} variant="desktop" />
-                    </div>
+                    <UploadedImageBanner banner={slide} variant="desktop" />
                   ) : (
-                    <div className="[&>*]:!h-[278px]">
-                      <BlendedHeroBanner banner={dbBannerToHeroItem(slide)} variant="desktop" />
-                    </div>
+                    <BlendedHeroBanner banner={dbBannerToHeroItem(slide)} variant="desktop" />
                   )}
                 </div>
               ))}

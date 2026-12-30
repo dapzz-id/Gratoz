@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  Check,
   CheckCircle2,
   Copy,
   ExternalLink,
@@ -15,6 +16,7 @@ import {
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { PaymentMethodLogo } from './PaymentMethodLogo';
 import type {
   FluxPayMethodType,
   FluxPayPaymentMethod,
@@ -42,6 +44,39 @@ const FALLBACK_METHODS: FluxPayPaymentMethod[] = [
 
 function formatIdr(value: number): string {
   return `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
+}
+
+const METHOD_TYPE_LABELS: Record<string, string> = {
+  qris: 'QRIS Instan',
+  va: 'Virtual Account',
+  ewallet: 'E-Wallet',
+  retail: 'Gerai Ritel',
+  payment_link: 'Payment Link',
+};
+
+function getMethodDisplay(m: FluxPayPaymentMethod): { title: string; subtitle: string } {
+  if (m.type === 'qris') {
+    return {
+      title: 'QRIS',
+      subtitle: 'Semua E-Wallet & M-Banking',
+    };
+  }
+  const cleanName = m.name.replace(/\s+Virtual Account$/i, ' VA');
+  return {
+    title: cleanName,
+    subtitle: METHOD_TYPE_LABELS[m.type] || m.type.toUpperCase(),
+  };
+}
+
+function getMethodFeeLabel(m: FluxPayPaymentMethod): string | null {
+  if (!m.fee) return null;
+  const pct = Number(m.fee.percent || 0);
+  const flat = Number(m.fee.flat || 0);
+  if (pct === 0 && flat === 0) return 'Gratis admin';
+  const parts: string[] = [];
+  if (pct > 0) parts.push(`${pct}%`);
+  if (flat > 0) parts.push(formatIdr(flat));
+  return parts.join(' + ');
 }
 
 export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
@@ -292,9 +327,13 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
                 <>
                   {/* QRIS */}
                   {activeTopup.payment_payload?.qr_string && (
-                    <div className="flex flex-col items-center bg-white p-4 rounded-2xl border border-slate-200">
+                    <div className="flex flex-col items-center bg-white p-4 rounded-2xl border border-slate-200 gap-2">
+                      <div className="flex items-center gap-2">
+                        <PaymentMethodLogo code="QRIS" type="qris" />
+                        <span className="text-xs font-extrabold text-slate-800">Scan Kode QRIS</span>
+                      </div>
                       <QRCodeSVG value={activeTopup.payment_payload.qr_string} size={188} />
-                      <p className="text-[11px] text-slate-500 mt-2 text-center">
+                      <p className="text-[11px] text-slate-500 text-center">
                         Scan QRIS menggunakan GoPay, OVO, DANA, ShopeePay, atau Mobile Banking
                       </p>
                     </div>
@@ -302,19 +341,25 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
 
                   {/* Virtual Account */}
                   {activeTopup.payment_payload?.va_number && (
-                    <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-[11px] font-semibold text-slate-500">
-                          {activeTopup.payment_payload.bank_name || activeTopup.method_code} Virtual Account
-                        </p>
-                        <p className="text-base font-mono font-extrabold text-slate-900">
-                          {activeTopup.payment_payload.va_number}
-                        </p>
+                    <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <PaymentMethodLogo
+                          code={activeTopup.payment_payload.bank_name || activeTopup.method_code}
+                          type="va"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold text-slate-500 truncate">
+                            {activeTopup.payment_payload.bank_name || activeTopup.method_code} Virtual Account
+                          </p>
+                          <p className="text-base font-mono font-extrabold text-slate-900 truncate">
+                            {activeTopup.payment_payload.va_number}
+                          </p>
+                        </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => copyText(activeTopup.payment_payload?.va_number || '', 'Nomor VA')}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-50 text-[#044B2F] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-50 text-[#044B2F] text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
                       >
                         <Copy className="w-3.5 h-3.5" /> Salin
                       </button>
@@ -323,19 +368,25 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
 
                   {/* Retail Payment Code */}
                   {activeTopup.payment_payload?.payment_code && (
-                    <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-[11px] font-semibold text-slate-500">
-                          Kode Bayar {activeTopup.payment_payload.retailer || activeTopup.method_code}
-                        </p>
-                        <p className="text-base font-mono font-extrabold text-slate-900">
-                          {activeTopup.payment_payload.payment_code}
-                        </p>
+                    <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <PaymentMethodLogo
+                          code={activeTopup.payment_payload.retailer || activeTopup.method_code}
+                          type="retail"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold text-slate-500 truncate">
+                            Kode Bayar {activeTopup.payment_payload.retailer || activeTopup.method_code}
+                          </p>
+                          <p className="text-base font-mono font-extrabold text-slate-900 truncate">
+                            {activeTopup.payment_payload.payment_code}
+                          </p>
+                        </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => copyText(activeTopup.payment_payload?.payment_code || '', 'Kode bayar')}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-50 text-[#044B2F] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-50 text-[#044B2F] text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
                       >
                         <Copy className="w-3.5 h-3.5" /> Salin
                       </button>
@@ -424,23 +475,57 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Metode Pembayaran (FluxPay)</label>
-                <div className="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Metode Pembayaran (FluxPay)
+                  </label>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {methods.length} pilihan
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
                   {methods.map((m) => {
                     const isSelected = selectedMethodType === m.type && selectedMethodCode === m.code;
+                    const display = getMethodDisplay(m);
+                    const feeLabel = getMethodFeeLabel(m);
                     return (
                       <button
                         key={`${m.type}-${m.code}`}
                         type="button"
                         onClick={() => handleSelectMethod(m)}
-                        className={`text-left p-2.5 rounded-xl border text-xs transition cursor-pointer ${
+                        className={`relative text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 min-w-0 ${
                           isSelected
-                            ? 'bg-emerald-50 border-[#044B2F] text-[#044B2F] font-bold'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                            ? 'bg-emerald-50/90 border-[#0B7A4B] ring-1 ring-[#0B7A4B]/20 shadow-[0_2px_8px_-4px_rgba(4,75,47,0.3)]'
+                            : 'bg-white border-slate-200/90 hover:border-emerald-300 hover:bg-slate-50/60'
                         }`}
                       >
-                        <span className="block truncate font-bold">{m.name}</span>
-                        <span className="text-[10px] uppercase text-slate-500">{m.type}</span>
+                        <PaymentMethodLogo code={m.code} type={m.type} />
+                        <div className="min-w-0 flex-1 pr-3">
+                          <span
+                            className={`block text-[12px] font-extrabold leading-tight truncate ${
+                              isSelected ? 'text-[#044B2F]' : 'text-slate-900'
+                            }`}
+                          >
+                            {display.title}
+                          </span>
+                          <span className="block text-[10px] text-slate-500 leading-tight truncate mt-0.5">
+                            {display.subtitle}
+                          </span>
+                          {feeLabel && (
+                            <span
+                              className={`inline-block mt-0.5 text-[9.5px] font-bold leading-none ${
+                                feeLabel === 'Gratis admin' ? 'text-[#0B7A4B]' : 'text-amber-700'
+                              }`}
+                            >
+                              {feeLabel}
+                            </span>
+                          )}
+                        </div>
+                        {isSelected && (
+                          <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-[#0B7A4B] text-white flex items-center justify-center shrink-0">
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          </span>
+                        )}
                       </button>
                     );
                   })}

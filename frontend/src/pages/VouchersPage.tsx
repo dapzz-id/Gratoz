@@ -607,112 +607,363 @@ export function VouchersPage() {
     );
   }
 
-  // MOBILE VIEW (Preserved cleanly)
+  // MOBILE VIEW (Aligned with Desktop perforated-ticket GRATOZ design)
   return (
-    <div className="max-w-4xl mx-auto w-full flex-1 flex flex-col px-4 py-4 space-y-4">
-      <div className="flex flex-col gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">Voucher Saya</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Tunjukkan QR dinamis ke petugas mitra saat menukarkan manfaat di lokasi.
-          </p>
-        </div>
+    <div className="flex-1 bg-[#F7FAF8] w-full flex flex-col">
+      <div className="w-full max-w-lg mx-auto flex-1 flex flex-col px-3.5 py-3 space-y-3 pb-6">
+        {/* Signature Emerald Wave Hero Banner (Mobile) */}
+        <section
+          className="gratoz-pop relative overflow-hidden rounded-[20px] text-white px-4 py-3.5 flex items-center justify-between gap-3 shadow-[0_10px_22px_-12px_rgba(4,75,47,0.5)]"
+          style={{
+            background:
+              'linear-gradient(118deg, #035937 0%, #097A4B 48%, #0E9A5C 84%, #18B46C 100%)',
+          }}
+        >
+          <svg
+            viewBox="0 0 420 110"
+            fill="none"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="vchMobWaveBright" x1="120" y1="0" x2="420" y2="110" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#34D399" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#4ADE80" stopOpacity="0.42" />
+              </linearGradient>
+              <linearGradient id="vchMobWaveDeep" x1="0" y1="110" x2="240" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#023F27" stopOpacity="0.58" />
+                <stop offset="100%" stopColor="#065F3B" stopOpacity="0" />
+              </linearGradient>
+              <radialGradient id="vchMobGlowLeft" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(50 55) scale(80 60)">
+                <stop stopColor="#FFD23F" stopOpacity="0.24" />
+                <stop offset="1" stopColor="#FFD23F" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <rect width="420" height="110" fill="url(#vchMobGlowLeft)" />
+            <path d="M0 78C68 96 132 64 198 84C268 104 334 54 420 26V110H0V78Z" fill="url(#vchMobWaveBright)" />
+            <path d="M0 94C84 110 142 60 218 90C298 120 356 72 420 48V110H0V94Z" fill="#22C55E" fillOpacity="0.22" />
+            <path d="M0 0H125C86 24 60 62 0 100V0Z" fill="url(#vchMobWaveDeep)" />
+          </svg>
 
-        {/* Tabs */}
-        <div className="bg-white p-1 rounded-2xl border border-slate-200 gap-1 grid grid-cols-2 w-full">
+          <div className="relative z-10 flex items-center gap-3 min-w-0 flex-1">
+            <div className="relative shrink-0">
+              <div className="w-12 h-12 rounded-xl bg-[#FFD23F] text-[#044B2F] flex items-center justify-center -rotate-6 shadow-[0_8px_16px_rgba(2,63,39,0.42)] border-2 border-white/80">
+                <Ticket className="w-6 h-6 stroke-[2.2]" />
+              </div>
+              <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-white text-[#044B2F] text-[10px] font-black flex items-center justify-center ring-2 ring-[#0A7B4D] shadow-xs tabular-nums">
+                {counts.active}
+              </span>
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-[18px] font-extrabold leading-tight tracking-tight text-white">
+                Voucher Saya
+              </h1>
+              <p className="text-[10.5px] text-emerald-50/95 leading-snug mt-0.5 line-clamp-2">
+                Tunjukkan QR dinamis ke kasir mitra saat penukaran.
+              </p>
+            </div>
+          </div>
+
+          <div className="relative z-10 shrink-0 flex flex-col gap-1">
+            <div className="px-2.5 py-1 rounded-xl bg-white/15 backdrop-blur-xs border border-white/20 text-center min-w-[54px]">
+              <p className="text-[13px] font-black text-white leading-none tabular-nums">
+                {counts.active}
+              </p>
+              <p className="text-[8.5px] font-bold text-emerald-50/90 mt-0.5">Aktif</p>
+            </div>
+            <div className="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-center min-w-[54px]">
+              <p className="text-[13px] font-black text-[#FFD23F] leading-none tabular-nums">
+                {counts.history}
+              </p>
+              <p className="text-[8.5px] font-bold text-emerald-50/90 mt-0.5">Riwayat</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Primary Tabs (Aktif / Riwayat) */}
+        <div className="bg-white p-1 rounded-full border border-slate-200/90 shadow-2xs grid grid-cols-2 gap-1">
           <button
             type="button"
-            onClick={() => setTab('active')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
-              tab === 'active' ? 'bg-[#0B7A4B] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'
+            onClick={() => { setTab('active'); setCatFilter('all'); }}
+            className={`gratoz-press py-2 px-3 rounded-full text-xs font-extrabold cursor-pointer transition whitespace-nowrap ${
+              tab === 'active'
+                ? 'bg-[#045936] text-white shadow-xs'
+                : 'text-slate-700 hover:bg-emerald-50/70'
             }`}
           >
             Aktif ({counts.active})
           </button>
           <button
             type="button"
-            onClick={() => setTab('history')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
-              tab === 'history' ? 'bg-[#0B7A4B] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'
+            onClick={() => { setTab('history'); setCatFilter('all'); }}
+            className={`gratoz-press py-2 px-3 rounded-full text-xs font-extrabold cursor-pointer transition whitespace-nowrap ${
+              tab === 'history'
+                ? 'bg-[#045936] text-white shadow-xs'
+                : 'text-slate-700 hover:bg-emerald-50/70'
             }`}
           >
             Riwayat ({counts.history})
           </button>
         </div>
-      </div>
 
-      {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 rounded-2xl bg-white border border-slate-100 animate-pulse" />
-          ))}
-        </div>
-      ) : vouchers.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center py-6">
-          <div className="gratoz-pop w-full max-w-md bg-white border border-slate-200 text-center space-y-3 shadow-xs rounded-2xl p-8">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-[#0B7A4B] flex items-center justify-center mx-auto">
-              <Ticket className="w-7 h-7" />
-            </div>
-            <p className="font-bold text-slate-800">
-              {tab === 'active' ? 'Belum ada voucher aktif' : 'Belum ada riwayat penukaran'}
-            </p>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Jelajahi penawaran gratis dari kategori FOOD dan FUN sekarang.
-            </p>
-            <Link to="/" className="gratoz-press inline-block px-5 py-2.5 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-xs font-bold">
-              Cari Penawaran Gratis
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <div key={tab} className="gratoz-page-enter grid gap-3 grid-cols-1">
-          {vouchers.map((v) => {
-            const st = STATUS_BADGES[v.status] || { label: v.status, cls: 'bg-slate-100 text-slate-700' };
+        {/* Category Filter Pills (All 3 fit evenly on mobile) */}
+        <div className="grid grid-cols-3 gap-1.5">
+          {(
+            [
+              { id: 'all' as const, label: `Semua (${catCounts.all})`, Icon: null },
+              { id: 'food' as const, label: `FOOD (${catCounts.food})`, Icon: Utensils },
+              { id: 'fun' as const, label: `FUN (${catCounts.fun})`, Icon: Gamepad2 },
+            ]
+          ).map((pill) => {
+            const active = catFilter === pill.id;
+            const Icon = pill.Icon;
             return (
-              <Link
-                key={v.id}
-                to={`/vouchers/${v.id}`}
-                className="bg-white rounded-2xl border border-slate-200/80 hover:border-[#0B7A4B] hover:shadow-md transition flex items-center p-3 gap-3"
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setCatFilter(pill.id)}
+                className={`gratoz-press py-1.5 px-2 rounded-full text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap ${
+                  active
+                    ? 'bg-[#EEFBF3] border border-[#0B7A4B]/60 text-[#045936] font-extrabold shadow-2xs'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
               >
-                <img
-                  src={v.offer?.image_url || getOfferFallbackSvg(v.offer?.category?.slug, v.offer?.title)}
-                  alt={v.offer?.title}
-                  onError={(e) => {
-                    e.currentTarget.src = getOfferFallbackSvg(v.offer?.category?.slug, v.offer?.title);
-                  }}
-                  className="w-16 h-16 rounded-xl object-cover shrink-0 bg-slate-100"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1.5 mb-1">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold shrink-0 ${v.offer?.requires_purchase ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-[#0B7A4B]'}`}>
-                      {v.offer?.badge_text || 'GRATIS'}
-                    </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold truncate ${st.cls}`}>
-                      {st.label}
-                    </span>
-                  </div>
-                  <h3 className="font-bold text-slate-900 text-sm truncate">{v.offer?.title}</h3>
-                  <p className="text-xs text-slate-500 truncate">{v.partner?.name} • {v.offer?.benefit_label}</p>
-                  {v.reservation_slot ? (
-                    <p className="text-[11px] font-semibold text-violet-700 mt-1 flex items-center gap-1 truncate">
-                      <Calendar className="w-3 h-3 shrink-0" />
-                      {formatDateId(v.reservation_date)} • {v.reservation_slot}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-slate-400 mt-1 truncate">
-                      Berlaku hingga {formatDateId(v.expires_at)}
-                    </p>
-                  )}
-                </div>
-                <div className="flex flex-col items-end gap-1 shrink-0">
-                  <QrCode className="w-5 h-5 text-[#0B7A4B]" />
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
-                </div>
-              </Link>
+                {Icon && <Icon className={`w-3 h-3 shrink-0 ${active ? 'text-[#0B7A4B]' : 'text-slate-500'}`} />}
+                <span className="truncate">{pill.label}</span>
+              </button>
             );
           })}
         </div>
-      )}
+
+        {/* Search Input */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#0B7A4B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari promo, mitra, atau kode..."
+            className="w-full pl-9 pr-3.5 py-2 rounded-full bg-white border border-slate-200/90 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] shadow-2xs"
+          />
+        </div>
+
+        {/* Perforated Voucher Ticket List */}
+        {loading ? (
+          <div className="space-y-2.5">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-[112px] rounded-[18px] bg-white border border-slate-100 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : filteredVouchers.length === 0 ? (
+          <div className="flex-1 flex items-center justify-center py-4">
+            <div className="gratoz-pop w-full bg-white border border-slate-200 text-center space-y-2.5 shadow-2xs rounded-2xl p-6">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#0B7A4B] flex items-center justify-center mx-auto">
+                <Ticket className="w-6 h-6" />
+              </div>
+              <p className="font-extrabold text-sm text-slate-900">
+                {search.trim() || catFilter !== 'all'
+                  ? 'Tidak ada voucher yang cocok'
+                  : tab === 'active'
+                  ? 'Belum ada voucher aktif'
+                  : 'Belum ada riwayat penukaran'}
+              </p>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                {search.trim() || catFilter !== 'all'
+                  ? 'Coba ubah kata kunci pencarian atau pilih kategori Semua.'
+                  : 'Jelajahi penawaran gratis dari kategori FOOD dan FUN sekarang.'}
+              </p>
+              {search.trim() || catFilter !== 'all' ? (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(''); setCatFilter('all'); }}
+                  className="gratoz-press px-4 py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#044B2F] text-xs font-extrabold cursor-pointer"
+                >
+                  Reset Filter
+                </button>
+              ) : (
+                <Link
+                  to="/categories"
+                  className="gratoz-press inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-xs font-extrabold"
+                >
+                  Cari Penawaran Gratis
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div key={`${tab}-${catFilter}`} className="gratoz-page-enter space-y-2.5">
+            {filteredVouchers.map((v) => {
+              const st = STATUS_BADGES[v.status] || { label: v.status, cls: 'bg-slate-100 text-slate-700' };
+              const isActiveVoucher = v.status === 'active';
+              const isBonus = Boolean(v.offer?.requires_purchase);
+              const expiring = isActiveVoucher && isExpiringSoon(v.expires_at);
+              const catSlug = v.offer?.category?.slug || 'food';
+              const isFun = catSlug === 'fun';
+
+              return (
+                <Link
+                  key={v.id}
+                  to={`/vouchers/${v.id}`}
+                  className={`group relative bg-white rounded-[18px] border transition flex items-stretch overflow-hidden ${
+                    isActiveVoucher
+                      ? 'border-emerald-200/90 hover:border-[#0B7A4B] shadow-[0_4px_14px_-10px_rgba(4,75,47,0.24)]'
+                      : 'border-slate-200/85 opacity-92 hover:opacity-100'
+                  }`}
+                >
+                  {/* Left Colored Accent Stripe */}
+                  <span
+                    aria-hidden="true"
+                    className={`w-1 shrink-0 ${
+                      !isActiveVoucher
+                        ? 'bg-slate-300'
+                        : isBonus
+                        ? 'bg-amber-400'
+                        : 'bg-gradient-to-b from-[#16A34A] to-[#0B6B43]'
+                    }`}
+                  />
+
+                  {/* Main Ticket Body */}
+                  <div className="flex-1 min-w-0 p-2.5 flex items-center gap-2.5">
+                    <div className="relative w-[70px] h-[78px] rounded-xl overflow-hidden shrink-0 bg-slate-100 border border-slate-200/70">
+                      <img
+                        src={v.offer?.image_url || getOfferFallbackSvg(catSlug, v.offer?.title)}
+                        alt={v.offer?.title}
+                        onError={(e) => {
+                          e.currentTarget.src = getOfferFallbackSvg(catSlug, v.offer?.title);
+                        }}
+                        className={`w-full h-full object-cover ${!isActiveVoucher ? 'grayscale-[30%]' : ''}`}
+                      />
+                      <span
+                        className={`absolute bottom-1 left-1 px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wide shadow-xs ${
+                          isBonus ? 'bg-[#F59E0B] text-white' : 'bg-[#0B7A4B] text-white'
+                        }`}
+                      >
+                        {v.offer?.badge_text || 'GRATIS'}
+                      </span>
+                    </div>
+
+                    <div className="flex-1 min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#EEFBF3] text-[#045936] border border-emerald-200/70">
+                          {isFun ? <Gamepad2 className="w-2.5 h-2.5" /> : <Utensils className="w-2.5 h-2.5" />}
+                          {(v.offer?.category?.name || catSlug).toUpperCase()}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold ${st.cls}`}>
+                          {st.label}
+                        </span>
+                        {expiring && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[9px] font-extrabold">
+                            <Clock className="w-2.5 h-2.5" />
+                            Segera
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-black text-[13px] text-slate-950 truncate leading-snug pt-0.5">
+                        {v.offer?.title}
+                      </h3>
+
+                      <p className="text-[10.5px] text-slate-700 font-semibold flex items-center gap-1 truncate">
+                        <Store className="w-3 h-3 text-[#0B7A4B] shrink-0" />
+                        <span className="truncate">
+                          {v.partner?.name} • {v.offer?.benefit_label}
+                        </span>
+                      </p>
+
+                      {v.reservation_slot ? (
+                        <p className="text-[10px] font-bold text-[#045936] flex items-center gap-1 truncate">
+                          <Calendar className="w-3 h-3 text-[#0B7A4B] shrink-0" />
+                          <span className="truncate">
+                            {formatDateId(v.reservation_date)} • {v.reservation_slot}
+                          </span>
+                        </p>
+                      ) : (
+                        <p className="text-[10px] text-slate-500 flex items-center gap-1 truncate">
+                          <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span className="truncate">Berlaku hingga {formatDateId(v.expires_at)}</span>
+                        </p>
+                      )}
+
+                      {v.voucher_code && (
+                        <button
+                          type="button"
+                          onClick={(e) => copyCode(e, v.voucher_code)}
+                          title="Salin kode voucher"
+                          className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 border border-slate-200/80 text-[9.5px] font-mono font-bold text-slate-700 hover:text-[#044B2F] cursor-pointer transition max-w-full"
+                        >
+                          <span className="truncate">{v.voucher_code}</span>
+                          <Copy className="w-2.5 h-2.5 shrink-0" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Perforated Tear Divider with Semi-Circle Notches */}
+                  <div className="relative w-0 flex items-center justify-center shrink-0" aria-hidden="true">
+                    <span className="absolute -top-2 w-4 h-4 rounded-full bg-[#F7FAF8] border border-slate-200/80" />
+                    <span className="h-[calc(100%-20px)] border-l-[1.5px] border-dashed border-slate-300/90" />
+                    <span className="absolute -bottom-2 w-4 h-4 rounded-full bg-[#F7FAF8] border border-slate-200/80" />
+                  </div>
+
+                  {/* Right QR Action Stub */}
+                  <div
+                    className={`w-[62px] shrink-0 px-1.5 py-2 flex flex-col items-center justify-center text-center gap-1 transition ${
+                      isActiveVoucher ? 'bg-[#F4FCF7] group-hover:bg-[#E7F7EE]' : 'bg-slate-50'
+                    }`}
+                  >
+                    <div
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                        isActiveVoucher
+                          ? 'bg-white border border-emerald-200 text-[#0B7A4B] shadow-2xs'
+                          : 'bg-white border border-slate-200 text-slate-400'
+                      }`}
+                    >
+                      {isActiveVoucher ? (
+                        <QrCode className="w-4.5 h-4.5" />
+                      ) : (
+                        <CheckCircle2 className="w-4.5 h-4.5" />
+                      )}
+                    </div>
+                    <span
+                      className={`text-[9px] font-extrabold leading-tight inline-flex items-center gap-0.5 ${
+                        isActiveVoucher ? 'text-[#045936]' : 'text-slate-500'
+                      }`}
+                    >
+                      {isActiveVoucher ? 'Buka QR' : 'Detail'}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Compact Summary & Cara Pakai Guide Card */}
+        <div className="rounded-2xl bg-[#FFF9E6] border border-[#F5E3AC]/90 p-3.5 space-y-2.5 mt-1">
+          <div className="flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+            <div className="space-y-1 min-w-0">
+              <h2 className="text-xs font-extrabold text-slate-900">Cara Pakai Voucher:</h2>
+              <ol className="text-[11px] text-slate-700 leading-snug space-y-0.5 list-decimal pl-4">
+                <li>Ketuk kartu voucher lalu pilih <strong>Buka QR</strong>.</li>
+                <li>Tunjukkan kode QR ke kasir/petugas mitra.</li>
+                <li>Nikmati manfaat gratis sesuai jadwal berlaku.</li>
+              </ol>
+            </div>
+          </div>
+          <Link
+            to="/categories"
+            className="gratoz-press w-full py-2 px-4 rounded-full bg-white hover:bg-emerald-50 border border-[#0B7A4B]/70 text-[#045936] text-xs font-extrabold flex items-center justify-center gap-1.5 transition"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#0B7A4B] stroke-[2.5]" />
+            <span>Jelajahi Promo Gratis</span>
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

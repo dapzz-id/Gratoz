@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, Check, Info, X } from 'lucide-react';
+import { sanitizeUserErrorMessage } from '../api/client';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -183,9 +184,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       const id = Date.now() + Math.floor(Math.random() * 10000);
       const duration = options?.duration ?? (type === 'error' ? 4600 : 3800);
       const title = options?.title ?? TOAST_THEME[type].defaultTitle;
+      const safeMessage =
+        type === 'error' ? sanitizeUserErrorMessage(message) : message;
 
       setToasts((prev) => {
-        const next = [...prev, { id, type, title, message, duration }];
+        const next = [...prev, { id, type, title, message: safeMessage, duration }];
         if (next.length > MAX_VISIBLE_TOASTS) {
           const evicted = next[0];
           const oldTimer = timersRef.current.get(evicted.id);

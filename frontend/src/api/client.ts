@@ -51,6 +51,31 @@ export function setCachedUser(user: User | null): void {
   }
 }
 
+const FRIENDLY_SERVER_ERROR =
+  'Maaf, fitur ini sedang mengalami kendala teknis. Silakan coba beberapa saat lagi.';
+const FRIENDLY_NETWORK_ERROR =
+  'Koneksi terputus atau server belum merespons. Silakan periksa jaringan Anda lalu coba lagi.';
+
+const TECHNICAL_ERROR_PATTERN =
+  /sqlstate|no such table|connection:|select\s+[\s\S]*\s+from\s+|insert\s+into\s+|delete\s+from\s+|pdoexception|queryexception|stack\s*trace|database\.sqlite|\.php\b|vendor[\\/]|[a-z]:\\|\/var\/|\/home\/|call to undefined|syntax error|undefined property|class .* not found|uncaught /i;
+
+export function sanitizeUserErrorMessage(raw: string | null | undefined, status?: number): string {
+  const clean = typeof raw === 'string' ? raw.trim() : '';
+  if (!clean) {
+    return FRIENDLY_SERVER_ERROR;
+  }
+  if (/failed to fetch|networkerror|network request failed|load failed/i.test(clean)) {
+    return FRIENDLY_NETWORK_ERROR;
+  }
+  if (TECHNICAL_ERROR_PATTERN.test(clean)) {
+    return FRIENDLY_SERVER_ERROR;
+  }
+  if (status && status >= 500 && clean.length > 160) {
+    return FRIENDLY_SERVER_ERROR;
+  }
+  return clean;
+}
+
 export class ApiError extends Error {
   status: number;
   errors?: Record<string, string[]>;
@@ -97,7 +122,7 @@ export async function apiRequest<T>(
       ? (Object.values(data.errors).flat()[0] as string | undefined)
       : undefined;
     throw new ApiError(
-      firstFieldError || data?.message || 'Terjadi kesalahan pada server GRATOZ.',
+      sanitizeUserErrorMessage(firstFieldError || data?.message, response.status),
       response.status,
       data?.errors,
       Boolean(data?.requires_consent)

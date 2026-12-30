@@ -705,35 +705,47 @@ export function BusinessPortalPage() {
     };
 
     const loginFormEl = (
-      <form onSubmit={handleBizLogin} className="space-y-3.5">
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">Email atau Nomor HP Mitra</label>
+      <form onSubmit={handleBizLogin} className="space-y-3">
+        <div className="relative">
+          <Mail className="w-4 h-4 text-[#044B2F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             required
             value={bizLoginId}
             onChange={(e) => setBizLoginId(e.target.value)}
-            placeholder="Email atau nomor HP terdaftar"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0B7A4B]"
+            placeholder="Email atau Nomor HP Mitra"
+            className="w-full pl-10 pr-4 py-2.5 rounded-full bg-white border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
           />
         </div>
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">Kata Sandi</label>
+        <div className="relative">
+          <Lock className="w-4 h-4 text-[#044B2F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
-            type="password"
+            type={bizShowLoginPass ? 'text' : 'password'}
             required
             value={bizLoginPass}
             onChange={(e) => setBizLoginPass(e.target.value)}
-            placeholder="Masukkan kata sandi"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0B7A4B]"
+            placeholder="Kata Sandi"
+            className="w-full pl-10 pr-10 py-2.5 rounded-full bg-white border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
           />
+          <button
+            type="button"
+            onClick={() => setBizShowLoginPass((v) => !v)}
+            aria-label={bizShowLoginPass ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
+          >
+            {bizShowLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
         </div>
         <button
           type="submit"
           disabled={bizLoggingIn}
-          className="w-full py-3 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white font-bold text-sm cursor-pointer transition"
+          className="gratoz-press w-full py-3 rounded-full text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-[0_8px_18px_-6px_rgba(11,122,75,0.65)] cursor-pointer transition disabled:opacity-65"
+          style={{
+            background: 'linear-gradient(180deg, #16A34A 0%, #0B7A4B 60%, #045A38 100%)',
+          }}
         >
-          {bizLoggingIn ? 'Memproses...' : 'Masuk GRATOZ Business'}
+          <ArrowRightCircle className="w-4.5 h-4.5 stroke-[2.2]" />
+          <span>{bizLoggingIn ? 'Memproses...' : 'Masuk GRATOZ Business'}</span>
         </button>
       </form>
     );
@@ -978,42 +990,167 @@ export function BusinessPortalPage() {
         );
       }
 
+      const isLoginTab = bizAuthView === 'login';
       return (
-        <div className="flex-1 bg-[#F5F7F6] px-4 py-4 space-y-4">
-          <button
-            type="button"
-            onClick={() => setBizAuthView('landing')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Kembali ke GRATOZ Business
-          </button>
+        <div className="relative flex-1 flex flex-col justify-between overflow-x-clip bg-white min-h-full">
+          {/* Top Cafe Staff Hero Area (unified with StaffLoginPage & Desktop Business Login) */}
+          <div className="relative pt-3.5 pb-0 overflow-hidden shrink-0">
+            <img
+              src="/images/staff-mitra-hero.jpg"
+              alt="Tim Mitra GRATOZ Business"
+              className="absolute inset-0 w-full h-full object-cover object-[50%_22%] pointer-events-none select-none"
+            />
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(255,255,255,0.97) 0%, rgba(255,255,255,0.88) 42%, rgba(255,255,255,0.16) 72%, rgba(255,255,255,0) 100%)',
+              }}
+            />
 
-          <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <GratozLogo compact subtitle="GRATOZ Business" />
-            <div className="flex bg-slate-100 p-1 rounded-2xl gap-1">
+            {/* Back Pill */}
+            <div className="relative z-20 px-3.5">
               <button
                 type="button"
-                onClick={() => setBizAuthView('login')}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-                  bizAuthView === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                }`}
+                onClick={() => setBizAuthView('landing')}
+                className="gratoz-press inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 hover:bg-white border border-slate-200/80 text-[#044B2F] text-[11px] font-bold shadow-2xs backdrop-blur-xs cursor-pointer"
               >
-                Masuk
-              </button>
-              <button
-                type="button"
-                onClick={() => setBizAuthView('register')}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-                  bizAuthView === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                }`}
-              >
-                Daftar Mitra
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Kembali</span>
               </button>
             </div>
 
-            {bizAuthView === 'login' ? loginFormEl : registerFormEl}
+            {/* Centered Brand Wordmark + Business Badge + Headline */}
+            <div className="relative z-10 px-5 pt-1 text-center flex flex-col items-center space-y-1.5">
+              <div className="flex items-center gap-2 justify-center">
+                <div className="inline-flex flex-col items-center leading-none">
+                  <span className="font-black text-[27px] tracking-tight text-[#044B2F]">GRATOZ</span>
+                  <svg width="94" height="11" viewBox="0 0 110 14" fill="none" className="-mt-1.5" aria-hidden="true">
+                    <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.6" strokeLinecap="round" />
+                  </svg>
+                </div>
+                <span className="px-2.5 py-1 rounded-xl bg-[#FFD23F] text-slate-950 text-[12.5px] font-extrabold shadow-xs -mt-1">
+                  Business
+                </span>
+              </div>
+
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#0B6B43] text-white text-[11px] font-extrabold shadow-sm">
+                <Building2 className="w-3.5 h-3.5" />
+                <span>Portal Mitra Usaha</span>
+              </span>
+
+              <h1 className="text-[18px] font-extrabold text-slate-950 tracking-tight leading-snug pt-0.5">
+                {isLoginTab ? 'Kelola Promo & Voucher Mitra' : 'Daftarkan Usaha Anda'}
+              </h1>
+              <p className="text-[11px] font-medium text-slate-700 leading-snug max-w-[275px]">
+                {isLoginTab
+                  ? 'Pantau kuota harian, validasi voucher member, dan kelola cabang dalam satu portal.'
+                  : 'Buat akun GRATOZ Business dan cabang pertama Anda dalam satu langkah.'}
+              </p>
+            </div>
+
+            {/* Framed Window Showing Smiling Cafe Staff */}
+            <div className={isLoginTab ? 'h-[128px]' : 'h-[44px]'} aria-hidden="true" />
           </div>
+
+          {/* Elevated Floating White Card */}
+          <div className="relative z-20 -mt-5 px-3.5 pb-4 flex-1 flex flex-col">
+            <div className="gratoz-pop bg-white rounded-[26px] border border-slate-100 shadow-[0_14px_38px_-12px_rgba(4,75,47,0.22)] p-4.5 space-y-3.5">
+              {/* Segmented Pill Switcher */}
+              <div className="grid grid-cols-2 bg-[#EEF6F1] p-1 rounded-full gap-1 border border-emerald-100">
+                <button
+                  type="button"
+                  onClick={() => setBizAuthView('login')}
+                  className={`py-2 rounded-full text-xs font-extrabold cursor-pointer transition ${
+                    isLoginTab
+                      ? 'bg-[#0B6B43] text-white shadow-sm'
+                      : 'text-[#044B2F] hover:bg-white/70'
+                  }`}
+                >
+                  Masuk Mitra
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBizAuthView('register')}
+                  className={`py-2 rounded-full text-xs font-extrabold cursor-pointer transition ${
+                    !isLoginTab
+                      ? 'bg-[#0B6B43] text-white shadow-sm'
+                      : 'text-[#044B2F] hover:bg-white/70'
+                  }`}
+                >
+                  Daftar Mitra
+                </button>
+              </div>
+
+              {isLoginTab ? (
+                <div className="space-y-3">
+                  <div className="text-center space-y-0.5">
+                    <h2 className="text-[18px] font-extrabold text-[#044B2F] tracking-tight">
+                      Masuk Portal Mitra
+                    </h2>
+                    <p className="text-[11px] text-slate-600">
+                      Gunakan akun Pemilik Mitra atau Petugas Cabang terdaftar.
+                    </p>
+                  </div>
+
+                  {loginFormEl}
+
+                  {/* Staff Login Shortcut Box */}
+                  <div className="rounded-2xl bg-[#EEF8F2] border border-emerald-100 px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-slate-700 font-semibold">Kasir / Staff Cabang?</span>
+                    <Link
+                      to="/business/staff-login"
+                      className="font-extrabold text-[#044B2F] hover:text-[#0B7A4B] hover:underline whitespace-nowrap"
+                    >
+                      Login Staff Mitra →
+                    </Link>
+                  </div>
+
+                  <p className="text-center text-[11px] text-slate-500">
+                    Butuh bantuan pendaftaran atau akses?{' '}
+                    <button
+                      type="button"
+                      onClick={() => setShowBizHelpModal(true)}
+                      className="font-extrabold text-[#0B7A4B] hover:underline cursor-pointer"
+                    >
+                      Hubungi kami
+                    </button>
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {registerFormEl}
+                  <p className="text-center text-[11px] text-slate-500 pt-0.5">
+                    Butuh bantuan pendaftaran?{' '}
+                    <button
+                      type="button"
+                      onClick={() => setShowBizHelpModal(true)}
+                      className="font-extrabold text-[#0B7A4B] hover:underline cursor-pointer"
+                    >
+                      Hubungi kami
+                    </button>
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Green + Golden Yellow Decorative Wave */}
+          <div className="relative h-12 shrink-0 overflow-hidden pointer-events-none mt-auto">
+            <svg
+              viewBox="0 0 412 64"
+              fill="none"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full"
+              aria-hidden="true"
+            >
+              <path d="M0 32C65 18 115 44 175 64H0V32Z" fill="#FFD23F" />
+              <path d="M120 64C215 36 300 18 412 2V64H120Z" fill="#0B7A4B" />
+              <path d="M190 64C275 44 345 30 412 20V64H190Z" fill="#044B2F" fillOpacity="0.6" />
+            </svg>
+            <Store className="w-6 h-6 text-white/30 absolute right-5 bottom-2" />
+          </div>
+
           {helpModalEl}
         </div>
       );

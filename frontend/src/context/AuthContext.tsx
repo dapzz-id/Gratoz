@@ -52,8 +52,60 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const LOCATION_STORAGE_KEY = 'gratoz_location_pref_v1';
+
+interface StoredLocationPref {
+  mode: 'realtime' | 'manual';
+  city: string;
+  isPinned: boolean;
+  coords: GeoCoords | null;
+  area: string | null;
+  explicit: boolean;
+}
+
+function readStoredLocationPref(): StoredLocationPref | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(LOCATION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredLocationPref>;
+    const mode = parsed.mode === 'manual' ? 'manual' : 'realtime';
+    const city = typeof parsed.city === 'string' && parsed.city.trim() ? parsed.city.trim() : 'Bekasi';
+    const isPinned = Boolean(parsed.isPinned);
+    const hasCoords =
+      parsed.coords &&
+      typeof parsed.coords.lat === 'number' &&
+      Number.isFinite(parsed.coords.lat) &&
+      typeof parsed.coords.lng === 'number' &&
+      Number.isFinite(parsed.coords.lng);
+    const coords = hasCoords ? { lat: parsed.coords!.lat, lng: parsed.coords!.lng } : null;
+    const area = typeof parsed.area === 'string' && parsed.area.trim() ? parsed.area.trim() : null;
+    return {
+      mode,
+      city,
+      isPinned: mode === 'realtime' && isPinned && coords !== null,
+      coords,
+      area,
+      explicit: Boolean(parsed.explicit),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredLocationPref(pref: StoredLocationPref): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(pref));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { showToast } = useToast();
+  const [initialLoc] = useState<StoredLocationPref | null>(() => readStoredLocationPref());
+
   // Synchronously hydrate user from persistent cache so refreshes / app restarts never flash logged-out UI
   const [user, setUser] = useState<User | null>(() =>
     getAuthToken() ? getCachedUser() : null
@@ -62,22 +114,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     Boolean(getAuthToken() && !getCachedUser())
   );
   const [fallbackCity, setFallbackCity] = useState<string>(() => {
+    if (initialLoc?.explicit && initialLoc.city) return initialLoc.city;
     const cached = getAuthToken() ? getCachedUser() : null;
-    return cached?.city || 'Bekasi';
+    return cached?.city || initialLoc?.city || 'Bekasi';
   });
-  const [locationMode, setLocationMode] = useState<'realtime' | 'manual'>('realtime');
-  const [isPinnedLocation, setIsPinnedLocation] = useState<boolean>(false);
-  const [gpsStatus, setGpsStatus] = useState<GpsLocationStatus>('idle');
-  const [userCoords, setUserCoords] = useState<GeoCoords | null>(null);
-  const [realtimeArea, setRealtimeArea] = useState<string | null>(null);
+  const [locationMode, setLocationMode] = useState<'realtime' | 'manual'>(() =>
+    initialLoc?.explicit ? initialLoc.mode : 'realtime'
+  );
+  const [isPinnedLocation, setIsPinnedLocation] = useState<boolean>(() =>
+    Boolean(initialLoc?.isPinned)
+  );
+  const [gpsStatus, setGpsStatus] = useState<GpsLocationStatus>(() =>
+    initialLoc?.isPinned ? 'ready' : initialLoc?.coords ? 'watching' : 'idle'
+  );
+  const [userCoords, setUserCoords] = useState<GeoCoords | null>(() =>
+    initialLoc?.coords || null
+  );
+  const [realtimeArea, setRealtimeArea] = useState<string | null>(() =>
+    initialLoc?.area || null
+  );
   const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
   const prevUnreadRef = useRef<number | null>(null);
 
   const watchIdRef = useRef<number | null>(null);
   const nativeWatchIdRef = useRef<string | null>(null);
-  const lastCoordsRef = useRef<GeoCoords | null>(null);
-  const lastGeocodeCoordsRef = useRef<GeoCoords | null>(null);
+  const lastCoordsRef = useRef<GeoCoords | null>(initialLoc?.coords || null);
+  const lastGeocodeCoordsRef = useRef<GeoCoords | null>(initialLoc?.isPinned ? initialLoc.coords : null);
   const explicitRequestRef = useRef<boolean>(false);
+  const explicitLocationChoiceRef = useRef<boolean>(Boolean(initialLoc?.explicit));
+  const geocodeSeqRef = useRef<number>(0);
+  const activeModeRef = useRef<'realtime' | 'manual'>(initialLoc?.explicit ? initialLoc.mode : 'realtime');
+  const activePinnedRef = useRef<boolean>(Boolean(initialLoc?.isPinned));
+  const fallbackCityRef = useRef<string>(fallbackCity);
+  const realtimeAreaRef = useRef<string | null>(initialLoc?.area || null);
+
+  useEffect(() => {
+    activeModeRef.current = locationMode;
+  }, [locationMode]);
+  useEffect(() => {
+    activePinnedRef.current = isPinnedLocation;
+  }, [isPinnedLocation]);
+  useEffect(() => {
+    fallbackCityRef.current = fallbackCity;
+  }, [fallbackCity]);
+  useEffect(() => {
+    realtimeAreaRef.current = realtimeArea;
+  }, [realtimeArea]);
 
   const [mobilePreviewMode, setMobilePreviewMode] = useState<boolean>(false);
   const [isNarrowScreen, setIsNarrowScreen] = useState<boolean>(() =>
@@ -98,6 +180,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const handleCoordsUpdate = useCallback(
     (lat: number, lng: number) => {
+      // Guard against late GPS callbacks after the user switched to manual city or map pin
+      if (activeModeRef.current !== 'realtime' || activePinnedRef.current) {
+        return;
+      }
+
       const nextCoords: GeoCoords = {
         lat: Number(lat.toFixed(6)),
         lng: Number(lng.toFixed(6)),
@@ -115,6 +202,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!lastCoordsRef.current || movedFromLast >= 0.08) {
         lastCoordsRef.current = nextCoords;
         setUserCoords(nextCoords);
+        writeStoredLocationPref({
+          mode: 'realtime',
+          city: fallbackCityRef.current,
+          isPinned: false,
+          coords: nextCoords,
+          area: realtimeAreaRef.current,
+          explicit: explicitLocationChoiceRef.current,
+        });
       }
 
       setGpsStatus('ready');
@@ -128,10 +223,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           )
         : 999;
 
-      if (!lastGeocodeCoordsRef.current || movedFromGeocode >= 0.4) {
+      if (!lastGeocodeCoordsRef.current || movedFromGeocode >= 0.4 || !realtimeAreaRef.current) {
         lastGeocodeCoordsRef.current = nextCoords;
+        const seq = ++geocodeSeqRef.current;
         reverseGeocodeArea(nextCoords.lat, nextCoords.lng).then((area) => {
-          if (area) setRealtimeArea(area);
+          // Ignore stale reverse-geocode results if mode/pin changed meanwhile
+          if (
+            !area ||
+            seq !== geocodeSeqRef.current ||
+            activeModeRef.current !== 'realtime' ||
+            activePinnedRef.current
+          ) {
+            return;
+          }
+          realtimeAreaRef.current = area;
+          setRealtimeArea(area);
+          writeStoredLocationPref({
+            mode: 'realtime',
+            city: fallbackCityRef.current,
+            isPinned: false,
+            coords: nextCoords,
+            area,
+            explicit: explicitLocationChoiceRef.current,
+          });
         });
       }
 
@@ -145,6 +259,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const startLocationWatch = useCallback(
     (explicit = false) => {
+      if (explicit) {
+        explicitLocationChoiceRef.current = true;
+      }
+      activeModeRef.current = 'realtime';
+      activePinnedRef.current = false;
+
       // Native Capacitor Geolocation path (Android / iOS)
       if (Capacitor.isNativePlatform()) {
         stopLocationWatch();
@@ -152,6 +272,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsPinnedLocation(false);
         setLocationMode('realtime');
         setGpsStatus((prev) => (prev === 'ready' && lastCoordsRef.current ? 'ready' : 'watching'));
+        if (explicit) {
+          writeStoredLocationPref({
+            mode: 'realtime',
+            city: fallbackCityRef.current,
+            isPinned: false,
+            coords: lastCoordsRef.current,
+            area: realtimeAreaRef.current,
+            explicit: true,
+          });
+        }
 
         (async () => {
           try {
@@ -160,6 +290,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               perms = await Geolocation.requestPermissions();
             }
             if (perms.location !== 'granted' && perms.coarseLocation !== 'granted') {
+              activeModeRef.current = 'manual';
               setGpsStatus('denied');
               setLocationMode('manual');
               if (explicitRequestRef.current) {
@@ -176,6 +307,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 },
               (pos, err) => {
                 if (err || !pos) {
+                  if (activeModeRef.current !== 'realtime' || activePinnedRef.current) return;
+                  activeModeRef.current = 'manual';
                   setGpsStatus('denied');
                   setLocationMode('manual');
                   if (explicitRequestRef.current) {
@@ -192,6 +325,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             );
             nativeWatchIdRef.current = id;
           } catch {
+            if (activeModeRef.current !== 'realtime' || activePinnedRef.current) return;
+            activeModeRef.current = 'manual';
             setGpsStatus('denied');
             setLocationMode('manual');
             if (explicitRequestRef.current) {
@@ -205,6 +340,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Standard Browser Geolocation path
       if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        activeModeRef.current = 'manual';
         setGpsStatus('denied');
         setLocationMode('manual');
         if (explicit) {
@@ -218,12 +354,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsPinnedLocation(false);
       setLocationMode('realtime');
       setGpsStatus((prev) => (prev === 'ready' && lastCoordsRef.current ? 'ready' : 'watching'));
+      if (explicit) {
+        writeStoredLocationPref({
+          mode: 'realtime',
+          city: fallbackCityRef.current,
+          isPinned: false,
+          coords: lastCoordsRef.current,
+          area: realtimeAreaRef.current,
+          explicit: true,
+        });
+      }
 
       watchIdRef.current = navigator.geolocation.watchPosition(
         (pos) => {
           handleCoordsUpdate(pos.coords.latitude, pos.coords.longitude);
         },
         () => {
+          if (activeModeRef.current !== 'realtime' || activePinnedRef.current) return;
+          activeModeRef.current = 'manual';
           setGpsStatus('denied');
           setLocationMode('manual');
           if (explicitRequestRef.current) {
@@ -241,16 +389,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
+    // Respect explicit manual city or pinned map location across reloads & logins
+    if (initialLoc?.explicit && (initialLoc.mode === 'manual' || initialLoc.isPinned)) {
+      return () => stopLocationWatch();
+    }
     startLocationWatch(false);
     return () => stopLocationWatch();
-  }, [startLocationWatch, stopLocationWatch]);
+  }, [initialLoc, startLocationWatch, stopLocationWatch]);
 
   const setCity = useCallback(
     (nextCity: string) => {
-      setFallbackCity(nextCity);
+      const clean = nextCity.trim() || 'Semua Kota';
+      geocodeSeqRef.current++;
+      explicitLocationChoiceRef.current = true;
+      activeModeRef.current = 'manual';
+      activePinnedRef.current = false;
+      fallbackCityRef.current = clean;
+      setFallbackCity(clean);
       setIsPinnedLocation(false);
       setLocationMode('manual');
       stopLocationWatch();
+      writeStoredLocationPref({
+        mode: 'manual',
+        city: clean,
+        isPinned: false,
+        coords: lastCoordsRef.current,
+        area: realtimeAreaRef.current,
+        explicit: true,
+      });
     },
     [stopLocationWatch]
   );
@@ -258,7 +424,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setPinnedLocation = useCallback(
     (lat: number, lng: number, label: string) => {
       stopLocationWatch();
+      geocodeSeqRef.current++;
       explicitRequestRef.current = false;
+      explicitLocationChoiceRef.current = true;
+      activeModeRef.current = 'realtime';
+      activePinnedRef.current = true;
       const nextCoords: GeoCoords = {
         lat: Number(lat.toFixed(6)),
         lng: Number(lng.toFixed(6)),
@@ -266,11 +436,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const cleanLabel = label.trim() || 'Lokasi Peta';
       lastCoordsRef.current = nextCoords;
       lastGeocodeCoordsRef.current = nextCoords;
+      realtimeAreaRef.current = cleanLabel;
       setUserCoords(nextCoords);
       setRealtimeArea(cleanLabel);
       setIsPinnedLocation(true);
       setLocationMode('realtime');
       setGpsStatus('ready');
+      writeStoredLocationPref({
+        mode: 'realtime',
+        city: fallbackCityRef.current,
+        isPinned: true,
+        coords: nextCoords,
+        area: cleanLabel,
+        explicit: true,
+      });
       showToast(`Lokasi peta "${cleanLabel}" diterapkan! Menampilkan penawaran terdekat.`, 'success');
     },
     [showToast, stopLocationWatch]
@@ -305,7 +484,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthToken(token);
     setCachedUser(nextUser);
     setUser(nextUser);
-    if (nextUser.city) setFallbackCity(nextUser.city);
+    // Do not overwrite a city/pin that the user explicitly picked before logging in
+    if (nextUser.city && !explicitLocationChoiceRef.current) {
+      fallbackCityRef.current = nextUser.city;
+      setFallbackCity(nextUser.city);
+    }
   }, []);
 
   const refreshUnreadNotifications = useCallback(async () => {
@@ -351,7 +534,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await apiRequest<{ user: User }>('/auth/me');
       setCachedUser(res.user);
       setUser(res.user);
-      if (res.user.city) setFallbackCity(res.user.city);
+      // Only use account city as fallback when the user hasn't explicitly chosen a location
+      if (res.user.city && !explicitLocationChoiceRef.current) {
+        fallbackCityRef.current = res.user.city;
+        setFallbackCity(res.user.city);
+      }
       await refreshUnreadNotifications();
     } catch (err) {
       // Only clear session when the backend explicitly rejects the token (401)

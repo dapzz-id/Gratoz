@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  BookOpen,
   ChevronDown,
   ChevronRight,
   Coins,
+  Download,
   Gift,
   HelpCircle,
   Info,
+  Loader2,
   MapPin,
   PenSquare,
   Search,
@@ -20,9 +23,12 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { GratozLogo } from '../components/GratozLogo';
+import { useUserGuide } from '../components/UserGuideModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { ROLE_GUIDES } from '../data/roleGuides';
 import type { SupportTicket } from '../types/gratoz';
+import { downloadRoleGuidePdf } from '../utils/generateGuidePdf';
 
 function WhatsAppOutlineIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
@@ -132,7 +138,26 @@ export function HelpCenterPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, isMobileView, mobilePreviewMode } = useAuth();
+  const { openGuide } = useUserGuide();
   const { showToast } = useToast();
+  const [downloadingGuidePdf, setDownloadingGuidePdf] = useState(false);
+
+  const handleQuickDownloadGuidePdf = async () => {
+    if (!user) {
+      showToast('Silakan masuk terlebih dahulu untuk mengunduh panduan PDF.', 'info');
+      navigate('/login');
+      return;
+    }
+    setDownloadingGuidePdf(true);
+    try {
+      const filename = await downloadRoleGuidePdf(user.role, user.name);
+      showToast(`Panduan PDF berhasil diunduh: ${filename}`, 'success');
+    } catch {
+      showToast('Gagal membuat file PDF. Silakan coba lagi.', 'error');
+    } finally {
+      setDownloadingGuidePdf(false);
+    }
+  };
 
   const initialTopic = useMemo<HelpTopicKey | null>(() => {
     const param = searchParams.get('topic');
@@ -508,6 +533,78 @@ export function HelpCenterPage() {
             }`}
           />
         </div>
+
+        {/* Role-based User Guide Card (interactive pop-up + downloadable PDF after login) */}
+        {user ? (
+          <div className={`rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-[#ECFDF5] via-white to-[#FFFBEB] ${isMobileView ? 'p-3.5 space-y-2.5' : 'px-5 py-4 flex items-center justify-between gap-4'} shadow-2xs`}>
+            <div className="flex items-start gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-xl bg-[#0B7A4B] text-[#FFD23F] flex items-center justify-center shrink-0 shadow-xs">
+                <BookOpen className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                  <span className="px-2 py-0.5 rounded-full bg-[#0B7A4B]/10 text-[#0B7A4B] text-[9.5px] font-black tracking-wide">
+                    {ROLE_GUIDES[user.role].badgeLabel}
+                  </span>
+                  <span className="text-[10.5px] font-bold text-slate-500">Pop-up &amp; PDF Resmi</span>
+                </div>
+                <h3 className={`${isMobileView ? 'text-xs' : 'text-sm'} font-extrabold text-slate-900 leading-snug`}>
+                  {ROLE_GUIDES[user.role].title}
+                </h3>
+                <p className="text-[11px] text-slate-600 leading-snug mt-0.5">
+                  Pelajari langkah penggunaan sesuai peran Anda atau simpan sebagai dokumen PDF offline.
+                </p>
+              </div>
+            </div>
+            <div className={`flex items-center gap-2 shrink-0 ${isMobileView ? 'grid grid-cols-2' : ''}`}>
+              <button
+                type="button"
+                onClick={() => openGuide(user.role)}
+                className="gratoz-press px-3.5 py-2 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+              >
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>Buka Panduan</span>
+              </button>
+              <button
+                type="button"
+                disabled={downloadingGuidePdf}
+                onClick={handleQuickDownloadGuidePdf}
+                className="gratoz-press px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 border border-[#0B7A4B]/40 text-[#0B7A4B] text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              >
+                {downloadingGuidePdf ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>Download PDF</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className={`rounded-2xl border border-slate-200/80 bg-white ${isMobileView ? 'p-3 flex items-start gap-2.5' : 'px-5 py-3.5 flex items-center justify-between gap-4'} shadow-2xs`}>
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-lg bg-emerald-50 text-[#0B7A4B] flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900">
+                  Panduan Lengkap per Jenis Pengguna (Pop-up &amp; PDF)
+                </p>
+                <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                  Tersedia setelah login untuk Member, Owner Mitra, Staff Mitra, Marketing, Management &amp; Admin.
+                </p>
+              </div>
+            </div>
+            {!isMobileView && (
+              <Link
+                to="/login"
+                className="px-4 py-2 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-xs font-extrabold whitespace-nowrap shrink-0"
+              >
+                Masuk Sekarang
+              </Link>
+            )}
+          </div>
+        )}
 
         {/* Desktop 2-Column Body (Topik Bantuan 4×2 Left + FAQ Accordion Right) */}
         {isMobileView ? (

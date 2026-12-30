@@ -289,7 +289,9 @@ export function CityDropdown({
               </div>
               <p className="text-[10.5px] text-slate-600 leading-snug mt-0.5 break-words">
                 {isLiveGpsActive
-                  ? `${realtimeArea || 'GPS aktif'} • Penawaran terdekat`
+                  ? gpsStatus === 'watching'
+                    ? `${realtimeArea || 'GPS aktif'} • Memperbarui posisi...`
+                    : `${realtimeArea || 'GPS aktif'} • Penawaran terdekat`
                   : isPinnedLocation
                   ? 'Ketuk untuk kembali ke GPS live'
                   : gpsStatus === 'watching'
