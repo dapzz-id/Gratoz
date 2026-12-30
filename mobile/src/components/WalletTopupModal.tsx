@@ -981,12 +981,19 @@ export function WalletTopupModal({ visible, onClose, initialTab = 'topup' }: Wal
                       </View>
                     ) : null}
 
-                    {activeTopup.checkout_url ? (
+                    {activeTopup.checkout_url &&
+                    (activeTopup.method_type === 'ewallet' ||
+                      activeTopup.method_type === 'payment_link' ||
+                      (!activeTopup.payment_payload?.qr_string &&
+                        !activeTopup.payment_payload?.va_number &&
+                        !activeTopup.payment_payload?.payment_code)) ? (
                       <TouchableOpacity
                         onPress={() => Linking.openURL(activeTopup.checkout_url!)}
                         style={styles.checkoutBtn}
                       >
-                        <Text style={styles.checkoutBtnText}>Lanjutkan Pembayaran di FluxPay</Text>
+                        <Text style={styles.checkoutBtnText}>
+                          Lanjutkan Pembayaran {activeTopup.method_code || 'E-Wallet'}
+                        </Text>
                         <ExternalLink size={15} color="#fff" />
                       </TouchableOpacity>
                     ) : null}

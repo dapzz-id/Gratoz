@@ -1124,17 +1124,37 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
                     </div>
                   )}
 
-                  {/* E-Wallet / Payment Link Checkout URL */}
-                  {activeTopup.checkout_url && (
-                    <a
-                      href={activeTopup.checkout_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-2.5 rounded-xl bg-[#044B2F] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#033A24]"
-                    >
-                      Lanjutkan Pembayaran di FluxPay <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
+                  {/* E-Wallet / Payment Link Checkout URL (hidden for QRIS/VA/Retail which render directly inside popup) */}
+                  {activeTopup.checkout_url &&
+                    (activeTopup.method_type === 'ewallet' ||
+                      activeTopup.method_type === 'payment_link' ||
+                      (!activeTopup.payment_payload?.qr_string &&
+                        !activeTopup.payment_payload?.va_number &&
+                        !activeTopup.payment_payload?.payment_code)) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = activeTopup.checkout_url;
+                          if (!url) return;
+                          const w = 460;
+                          const h = 700;
+                          const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+                          const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+                          const popup = window.open(
+                            url,
+                            'gratoz_payment_popup',
+                            `popup=yes,width=${w},height=${h},left=${left},top=${top},noopener,noreferrer`,
+                          );
+                          if (!popup) {
+                            window.open(url, '_blank', 'noopener,noreferrer');
+                          }
+                        }}
+                        className="w-full py-2.5 rounded-xl bg-[#044B2F] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#033A24] cursor-pointer"
+                      >
+                        Buka Popup Pembayaran {activeTopup.method_code || 'E-Wallet'}{' '}
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </button>
+                    )}
 
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
