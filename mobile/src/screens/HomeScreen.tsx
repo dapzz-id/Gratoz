@@ -82,7 +82,18 @@ const SHORT_CATEGORY_LABEL: Record<string, string> = {
 const ROW1_SLUGS = ['food', 'fun', 'care', 'daily'];
 const ROW2_SLUGS = ['services', 'travel', 'learn-events'];
 
-const MEMBER_CAT_ORDER = ['food', 'daily', 'fun', 'care', 'travel', 'services', 'learn-events'];
+const MEMBER_CAT_ORDER = ['food', 'fun', 'daily', 'care', 'travel', 'services', 'learn-events'];
+
+function sortCategoriesActiveFirst(list: Category[], order: string[]): Category[] {
+  return [...list].sort((a, b) => {
+    const aActive = a.status === 'active' ? 0 : 1;
+    const bActive = b.status === 'active' ? 0 : 1;
+    if (aActive !== bActive) return aActive - bActive;
+    const ia = order.indexOf(a.slug);
+    const ib = order.indexOf(b.slug);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+}
 
 const MEMBER_CAT_LABEL: Record<string, string> = {
   food: 'FOOD',
@@ -625,11 +636,7 @@ export function HomeScreen() {
   // 1. LOGGED-IN MEMBER MOBILE HOME (Exact 1:1 port of HomePage.tsx lines 934-1610)
   // =========================================================================
   if (user) {
-    const orderedCats = [...categories].sort((a, b) => {
-      const ia = MEMBER_CAT_ORDER.indexOf(a.slug);
-      const ib = MEMBER_CAT_ORDER.indexOf(b.slug);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    });
+    const orderedCats = sortCategoriesActiveFirst(categories, MEMBER_CAT_ORDER);
     const gratozPoints = (memberSummary?.usedVouchers ?? 0) * 50;
 
     const isAdmin = user.role === 'admin';
@@ -1565,9 +1572,9 @@ export function HomeScreen() {
   // =========================================================================
   // 2. GUEST MOBILE HOME (Exact 1:1 port of HomePage.tsx lines 1612-1794)
   // =========================================================================
-  const bySlug = new Map(categories.map((c) => [c.slug, c]));
-  const row1Cats = ROW1_SLUGS.map((s) => bySlug.get(s)).filter(Boolean) as Category[];
-  const row2Cats = ROW2_SLUGS.map((s) => bySlug.get(s)).filter(Boolean) as Category[];
+  const sortedGuestCats = sortCategoriesActiveFirst(categories, [...ROW1_SLUGS, ...ROW2_SLUGS]);
+  const row1Cats = sortedGuestCats.slice(0, 4);
+  const row2Cats = sortedGuestCats.slice(4, 7);
   const foodOffers = offers.filter((o) => o.category?.slug === 'food');
   const funOffers = offers.filter((o) => o.category?.slug === 'fun');
 

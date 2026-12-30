@@ -600,7 +600,18 @@ function BlendedHeroBanner({
   );
 }
 
-const MEMBER_CAT_ORDER = ['food', 'daily', 'fun', 'care', 'travel', 'services', 'learn-events'];
+const MEMBER_CAT_ORDER = ['food', 'fun', 'daily', 'care', 'travel', 'services', 'learn-events'];
+
+function sortCategoriesActiveFirst(list: Category[], order: string[]): Category[] {
+  return [...list].sort((a, b) => {
+    const aActive = a.status === 'active' ? 0 : 1;
+    const bActive = b.status === 'active' ? 0 : 1;
+    if (aActive !== bActive) return aActive - bActive;
+    const ia = order.indexOf(a.slug);
+    const ib = order.indexOf(b.slug);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+}
 
 const MEMBER_CAT_LABEL: Record<string, string> = {
   food: 'FOOD',
@@ -1008,12 +1019,11 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
   };
 
   if (isMobileView) {
-    const bySlug = new Map(categories.map((c) => [c.slug, c]));
-    const row1Cats = ROW1_SLUGS.map((s) => bySlug.get(s)).filter(Boolean) as Category[];
-    const row2Cats = ROW2_SLUGS.map((s) => bySlug.get(s)).filter(Boolean) as Category[];
-    const extraCats = categories.filter(
-      (c) => !ROW1_SLUGS.includes(c.slug) && !ROW2_SLUGS.includes(c.slug)
-    );
+    const guestOrder = [...ROW1_SLUGS, ...ROW2_SLUGS];
+    const sortedGuestCats = sortCategoriesActiveFirst(categories, guestOrder);
+    const row1Cats = sortedGuestCats.slice(0, 4);
+    const row2Cats = sortedGuestCats.slice(4, 7);
+    const extraCats = sortedGuestCats.slice(7);
 
     const renderBlueprintCatTile = (cat: Category) => {
       const isActive = cat.status === 'active';
@@ -1144,11 +1154,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
 
     // DEDICATED LOGGED-IN MOBILE MEMBER HOME (Exact Match to Reference Screenshot)
     if (user) {
-      const orderedCats = [...categories].sort((a, b) => {
-        const ia = MEMBER_CAT_ORDER.indexOf(a.slug);
-        const ib = MEMBER_CAT_ORDER.indexOf(b.slug);
-        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-      });
+      const orderedCats = sortCategoriesActiveFirst(categories, MEMBER_CAT_ORDER);
       const gratozPoints = (memberSummary?.usedVouchers ?? 0) * 50;
 
       return (
@@ -2091,13 +2097,15 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
   const activeSlideIdx = safeDesktopBannerIdx % totalDesktopSlides;
   const desktopFoodOffers = offers.filter((o) => o.category?.slug === 'food');
   const desktopFunOffers = offers.filter((o) => o.category?.slug === 'fun');
-  const desktopOrderedCats = (() => {
-    const order = ['food', 'fun', 'care', 'daily', 'services', 'travel', 'learn-events'];
-    const map = new Map(categories.map((c) => [c.slug, c]));
-    const primary = order.map((slug) => map.get(slug)).filter(Boolean) as Category[];
-    const extras = categories.filter((c) => !order.includes(c.slug));
-    return [...primary, ...extras];
-  })();
+  const desktopOrderedCats = sortCategoriesActiveFirst(categories, [
+    'food',
+    'fun',
+    'care',
+    'daily',
+    'services',
+    'travel',
+    'learn-events',
+  ]);
 
   const isAdminUser = user?.role === 'admin';
   const isOwnerUser = user?.role === 'partner_owner';
@@ -2161,11 +2169,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
   // DEDICATED LOGGED-IN DESKTOP MEMBER HOME (Matches Desktop Member Reference Mockup)
   if (user) {
     const gratozPoints = (memberSummary?.usedVouchers ?? 0) * 50;
-    const memberDesktopCats = [...categories].sort((a, b) => {
-      const ia = MEMBER_CAT_ORDER.indexOf(a.slug);
-      const ib = MEMBER_CAT_ORDER.indexOf(b.slug);
-      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-    });
+    const memberDesktopCats = sortCategoriesActiveFirst(categories, MEMBER_CAT_ORDER);
     const memberSlides = activeMemberMobileSlides;
     const totalMemberSlides = Math.max(1, memberSlides.length);
     const activeMemberSlideIdx = desktopBannerIndex % totalMemberSlides;

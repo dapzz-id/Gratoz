@@ -291,6 +291,9 @@ export function CategoriesPage() {
   useEffect(() => {
     apiRequest<{ categories: Category[] }>('/categories').then((res) => {
       const sorted = [...res.categories].sort((a, b) => {
+        const aActive = a.status === 'active' ? 0 : 1;
+        const bActive = b.status === 'active' ? 0 : 1;
+        if (aActive !== bActive) return aActive - bActive;
         const ia = CATEGORY_ORDER.indexOf(a.slug);
         const ib = CATEGORY_ORDER.indexOf(b.slug);
         return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
