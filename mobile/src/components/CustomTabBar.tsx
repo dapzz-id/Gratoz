@@ -29,8 +29,23 @@ const TAB_CONFIG: Record<string, { label: string; Icon: typeof Home }> = {
 };
 
 const BAR_HEIGHT = 62;
-const SIDE_PAD = 14;
+const SIDE_PAD = 22;
 const NOTCH_W = 84;
+const ORB_OVERHANG = 24;
+const CORNER_R = 22;
+/** Android 3-button navigation is ~48dp tall; gesture navigation stays below this. */
+const BUTTON_NAV_MIN_INSET = 40;
+
+function getBottomOffset(bottomInset: number) {
+  // Android insets end exactly at the system buttons, so keep a visible gap above them.
+  return Platform.OS === 'android' ? bottomInset + 10 : Math.max(bottomInset, 8);
+}
+
+/** Bottom padding a tab screen needs so its last item clears the floating tab bar. */
+export function useTabBarSpace() {
+  const insets = useSafeAreaInsets();
+  return getBottomOffset(insets.bottom) + BAR_HEIGHT + ORB_OVERHANG + 16;
+}
 
 export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -60,18 +75,21 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
   const centerX = SIDE_PAD + slotW * activeIndex + slotW / 2;
 
   // Build full-width SVG pill background with smooth curved notch centered at centerX
-  const nLeft = Math.max(22, Math.min(barWidth - 22 - NOTCH_W, centerX - NOTCH_W / 2));
-  const nMid = nLeft + NOTCH_W / 2;
-  const nRight = nLeft + NOTCH_W;
-  const r = 22;
+  // The notch bottom always sits under the orb; near a corner only the outer slope gets steeper.
+  const r = CORNER_R;
+  const nMid = centerX;
+  const nLeft = Math.max(r, nMid - NOTCH_W / 2);
+  const nRight = Math.min(barWidth - r, nMid + NOTCH_W / 2);
+  const leftCtrl = (nMid - nLeft) * 0.27;
+  const rightCtrl = (nRight - nMid) * 0.27;
 
   const pillPath =
     barWidth > 120
       ? [
           `M ${r} 0.5`,
           `L ${nLeft} 0.5`,
-          `C ${nLeft + 11} 0.5, ${nLeft + 12} 31.5, ${nMid} 31.5`,
-          `C ${nRight - 12} 31.5, ${nRight - 11} 0.5, ${nRight} 0.5`,
+          `C ${nLeft + leftCtrl} 0.5, ${nLeft + leftCtrl} 31.5, ${nMid} 31.5`,
+          `C ${nRight - rightCtrl} 31.5, ${nRight - rightCtrl} 0.5, ${nRight} 0.5`,
           `L ${barWidth - r} 0.5`,
           `A ${r} ${r} 0 0 1 ${barWidth - 0.5} ${r}`,
           `L ${barWidth - 0.5} ${BAR_HEIGHT - r}`,
@@ -98,9 +116,17 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
       pointerEvents="box-none"
       style={[
         styles.wrapper,
-        { paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 10 : 8) },
+        {
+          paddingBottom: getBottomOffset(insets.bottom),
+          paddingLeft: 12 + insets.left,
+          paddingRight: 12 + insets.right,
+        },
       ]}
     >
+      {/* Solid strip so page content does not show through the Android system buttons */}
+      {Platform.OS === 'android' && insets.bottom >= BUTTON_NAV_MIN_INSET && (
+        <View pointerEvents="none" style={[styles.systemNavStrip, { height: insets.bottom }]} />
+      )}
       <View onLayout={onLayout} style={styles.barContainer}>
         {/* Layer 1: White Pill with Symmetrical Curved SVG Notch */}
         {barWidth > 120 ? (
@@ -195,8 +221,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 12,
     paddingTop: 22,
+  },
+  systemNavStrip: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.bg,
   },
   barContainer: {
     height: BAR_HEIGHT,
@@ -217,7 +249,7 @@ const styles = StyleSheet.create({
   },
   orbOuter: {
     position: 'absolute',
-    top: -24,
+    top: -ORB_OVERHANG,
     width: 54,
     height: 54,
     borderRadius: 27,

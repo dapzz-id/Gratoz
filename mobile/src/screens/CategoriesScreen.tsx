@@ -18,6 +18,7 @@ import {
   BlueprintCategoryIcon,
   CalendarComingSoonEmblem,
 } from '../components/CategoryIcon';
+import { useTabBarSpace } from '../components/CustomTabBar';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { useToast } from '../context/ToastContext';
@@ -158,6 +159,7 @@ function CategoriesHeroBanner() {
 }
 
 export function CategoriesScreen() {
+  const tabBarSpace = useTabBarSpace();
   const navigation = useNavigation<Nav>();
   const { showToast } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -194,7 +196,7 @@ export function CategoriesScreen() {
       <MobileGlobalHeader />
 
       <ScrollView
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, { paddingBottom: tabBarSpace }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -356,7 +358,7 @@ const styles = StyleSheet.create({
     color: COLORS.forest,
     letterSpacing: -0.3,
   },
-  body: { padding: 14, paddingBottom: 112, gap: 12 },
+  body: { padding: 14, gap: 12 },
   center: { paddingVertical: 40, alignItems: 'center' },
 
   heroCard: {
