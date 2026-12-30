@@ -34,7 +34,11 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:apk:dev": "bash ./scripts/build-android.sh dev apk",
+    "build:apk:dev:debug": "bash ./scripts/build-android.sh dev debug",
+    "build:apk:prod": "bash ./scripts/build-android.sh prod apk",
+    "build:aab:prod": "bash ./scripts/build-android.sh prod aab"
   },
   "private": true
 }
