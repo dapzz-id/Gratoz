@@ -43,6 +43,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:auth-otp-verify');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-google', [AuthController::class, 'firebaseGoogle'])->middleware('throttle:auth-login');
+    Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:auth-refresh');
     Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-otp-request');
     Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-otp-verify');
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
@@ -72,6 +73,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/auth/export-data', [AuthController::class, 'exportPersonalData'])->middleware('throttle:pdp-export');
         Route::post('/auth/avatar', [AuthController::class, 'uploadAvatar'])->middleware('throttle:media-upload');
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
+        Route::get('/auth/sessions', [AuthController::class, 'sessions']);
+        Route::delete('/auth/sessions/{familyId}', [AuthController::class, 'revokeSession']);
         Route::delete('/auth/me', [AuthController::class, 'deleteAccount'])->middleware('throttle:auth-login');
 
         // Member claims, vouchers, dynamic QR, reviews, favorites, notifications, support

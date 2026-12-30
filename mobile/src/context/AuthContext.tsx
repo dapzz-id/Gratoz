@@ -8,10 +8,16 @@ import React, {
 } from 'react';
 import * as Location from 'expo-location';
 import {
+  ApiError,
   apiRequest,
   getAuthToken,
+  getCachedUser,
+  getRefreshToken,
   hydrateAuthToken,
   setAuthToken,
+  setCachedUser,
+  setOnSessionExpired,
+  setRefreshToken,
 } from '../api/client';
 import type { User } from '../types/gratoz';
 import { signOutFirebaseAndGoogle } from '../lib/firebase';
@@ -227,7 +233,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const city = fallbackCity;
 
   const refreshUnreadNotifications = useCallback(async () => {
-    if (!getAuthToken()) {
+    if (!getAuthToken() && !getRefreshToken()) {
       setUnreadNotifications(0);
       return;
     }
@@ -239,25 +245,61 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const clearMobileSession = useCallback(async () => {
+    await Promise.all([setAuthToken(null), setRefreshToken(null), setCachedUser(null)]);
+    setUser(null);
+    setUnreadNotifications(0);
+  }, []);
+
+  const persistMobileSession = useCallback(
+    async (accessToken: string, nextUser: User, refreshToken?: string | null) => {
+      await setAuthToken(accessToken);
+      if (refreshToken !== undefined) {
+        await setRefreshToken(refreshToken);
+      }
+      await setCachedUser(nextUser);
+      setUser(nextUser);
+      if (nextUser.city) setFallbackCity(nextUser.city);
+    },
+    []
+  );
+
   const refreshUser = useCallback(async () => {
     const token = await hydrateAuthToken();
-    if (!token) {
+    const rt = getRefreshToken();
+    const cached = getCachedUser();
+    if (cached && (token || rt)) {
+      setUser(cached);
+      if (cached.city) setFallbackCity(cached.city);
+    }
+    if (!token && !rt) {
       setUser(null);
       setLoading(false);
       return;
     }
     try {
       const res = await apiRequest<{ user: User }>('/auth/me');
+      await setCachedUser(res.user);
       setUser(res.user);
       if (res.user.city) setFallbackCity(res.user.city);
       await refreshUnreadNotifications();
-    } catch {
-      await setAuthToken(null);
-      setUser(null);
+    } catch (err) {
+      // Only clear session when server explicitly rejects auth (401/403); stay signed in across offline blips
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        await clearMobileSession();
+      }
     } finally {
       setLoading(false);
     }
-  }, [refreshUnreadNotifications]);
+  }, [clearMobileSession, refreshUnreadNotifications]);
+
+  useEffect(() => {
+    setOnSessionExpired(() => {
+      setUser(null);
+      setUnreadNotifications(0);
+    });
+    return () => setOnSessionExpired(null);
+  }, []);
 
   useEffect(() => {
     refreshUser();
@@ -270,7 +312,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     privacyConsent?: boolean
   ): Promise<User> => {
     const integrity = await getPlayIntegrityPayload('auth');
-    const res = await apiRequest<{ token: string; user: User }>('/auth/login', {
+    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({
         identifier,
@@ -280,8 +322,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...(privacyConsent ? { privacy_consent: true } : {}),
       }),
     });
-    await setAuthToken(res.token);
-    setUser(res.user);
+    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
     await refreshUnreadNotifications();
     return res.user;
   };
@@ -293,7 +334,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     consentChallenge?: string | null
   ): Promise<User> => {
     const integrity = privacyConsent ? {} : await getPlayIntegrityPayload('auth');
-    const res = await apiRequest<{ token: string; user: User }>('/auth/firebase-google', {
+    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/firebase-google', {
       method: 'POST',
       body: JSON.stringify({
         id_token: idToken,
@@ -304,8 +345,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...(consentChallenge ? { consent_challenge: consentChallenge } : {}),
       }),
     });
-    await setAuthToken(res.token);
-    setUser(res.user);
+    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
     await refreshUnreadNotifications();
     return res.user;
   };
@@ -341,7 +381,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     targetCity?: string,
     privacyConsent?: boolean
   ): Promise<User> => {
-    const res = await apiRequest<{ token: string; user: User }>('/auth/otp/verify', {
+    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/otp/verify', {
       method: 'POST',
       body: JSON.stringify({
         identifier,
@@ -351,35 +391,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         privacy_consent: privacyConsent,
       }),
     });
-    await setAuthToken(res.token);
-    setUser(res.user);
+    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
     await refreshUnreadNotifications();
     return res.user;
   };
 
   const registerAccount = async (payload: Record<string, unknown>): Promise<User> => {
-    const res = await apiRequest<{ token: string; user: User }>('/auth/register', {
+    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    await setAuthToken(res.token);
-    setUser(res.user);
+    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
     await refreshUnreadNotifications();
     return res.user;
   };
 
   const logout = async () => {
     try {
-      if (getAuthToken()) {
-        await apiRequest('/auth/logout', { method: 'POST' });
+      const rt = getRefreshToken();
+      if (getAuthToken() || rt) {
+        await apiRequest('/auth/logout', {
+          method: 'POST',
+          body: JSON.stringify(rt ? { refresh_token: rt } : {}),
+        });
       }
     } catch {
       // ignore
     } finally {
       await signOutFirebaseAndGoogle();
-      await setAuthToken(null);
-      setUser(null);
-      setUnreadNotifications(0);
+      await clearMobileSession();
     }
   };
 

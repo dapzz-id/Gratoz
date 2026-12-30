@@ -50,6 +50,10 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('auth-refresh', function (Request $request) {
+            return Limit::perMinute(30)->by('refresh|' . $request->ip());
+        });
+
         RateLimiter::for('feedback', function (Request $request) {
             return Limit::perMinute(10)->by('feedback|' . ($request->user()?->id ?: $request->ip()));
         });

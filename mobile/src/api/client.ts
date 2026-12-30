@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import type { User } from '../types/gratoz';
 
 export const API_BASE =
   process.env.EXPO_PUBLIC_API_URL || 'https://api-dev.gratoz.com/api/v1';
@@ -6,15 +8,54 @@ export const API_BASE =
 export const WEB_ORIGIN = API_BASE.replace(/\/api\/v1\/?$/, '');
 
 const TOKEN_STORAGE_KEY = 'gratoz_auth_token';
+const REFRESH_TOKEN_STORAGE_KEY = 'gratoz_refresh_token';
+const USER_STORAGE_KEY = 'gratoz_auth_user';
+
+const SKIP_REFRESH_PREFIXES = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/otp/',
+  '/auth/firebase-google',
+  '/auth/refresh',
+  '/auth/password/',
+];
 
 let cachedToken: string | null = null;
+let cachedRefreshToken: string | null = null;
+let cachedUserSnapshot: User | null = null;
 let tokenHydrated = false;
+let sessionExpiredListener: (() => void) | null = null;
+
+export function setOnSessionExpired(cb: (() => void) | null): void {
+  sessionExpiredListener = cb;
+}
 
 export async function hydrateAuthToken(): Promise<string | null> {
   try {
-    cachedToken = await AsyncStorage.getItem(TOKEN_STORAGE_KEY);
+    const [token, refresh, rawUser] = await Promise.all([
+      AsyncStorage.getItem(TOKEN_STORAGE_KEY),
+      AsyncStorage.getItem(REFRESH_TOKEN_STORAGE_KEY),
+      AsyncStorage.getItem(USER_STORAGE_KEY),
+    ]);
+    cachedToken = token;
+    cachedRefreshToken = refresh;
+    if (rawUser) {
+      try {
+        const parsed = JSON.parse(rawUser) as Partial<User>;
+        cachedUserSnapshot =
+          parsed && typeof parsed.id === 'number' && typeof parsed.role === 'string'
+            ? (parsed as User)
+            : null;
+      } catch {
+        cachedUserSnapshot = null;
+      }
+    } else {
+      cachedUserSnapshot = null;
+    }
   } catch {
     cachedToken = null;
+    cachedRefreshToken = null;
+    cachedUserSnapshot = null;
   }
   tokenHydrated = true;
   return cachedToken;
@@ -22,6 +63,14 @@ export async function hydrateAuthToken(): Promise<string | null> {
 
 export function getAuthToken(): string | null {
   return cachedToken;
+}
+
+export function getRefreshToken(): string | null {
+  return cachedRefreshToken;
+}
+
+export function getCachedUser(): User | null {
+  return cachedUserSnapshot;
 }
 
 export async function setAuthToken(token: string | null): Promise<void> {
@@ -32,6 +81,32 @@ export async function setAuthToken(token: string | null): Promise<void> {
       await AsyncStorage.setItem(TOKEN_STORAGE_KEY, token);
     } else {
       await AsyncStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function setRefreshToken(token: string | null): Promise<void> {
+  cachedRefreshToken = token;
+  try {
+    if (token) {
+      await AsyncStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, token);
+    } else {
+      await AsyncStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function setCachedUser(user: User | null): Promise<void> {
+  cachedUserSnapshot = user;
+  try {
+    if (user) {
+      await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    } else {
+      await AsyncStorage.removeItem(USER_STORAGE_KEY);
     }
   } catch {
     // ignore storage errors
@@ -59,9 +134,76 @@ export class ApiError extends Error {
   }
 }
 
+let inflightRefresh: Promise<string | null> | null = null;
+
+async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  if (inflightRefresh) {
+    return inflightRefresh;
+  }
+
+  inflightRefresh = (async () => {
+    const rt = cachedRefreshToken;
+    if (!rt) {
+      return null;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          refresh_token: rt,
+          client_platform: Platform.OS === 'ios' ? 'ios' : 'android',
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          await Promise.all([setAuthToken(null), setRefreshToken(null), setCachedUser(null)]);
+          sessionExpiredListener?.();
+        }
+        return null;
+      }
+
+      const nextAccess =
+        (typeof data?.access_token === 'string' && data.access_token) ||
+        (typeof data?.token === 'string' && data.token) ||
+        null;
+      const nextRefresh = typeof data?.refresh_token === 'string' ? data.refresh_token : null;
+
+      if (!nextAccess) {
+        return null;
+      }
+
+      await setAuthToken(nextAccess);
+      if (nextRefresh) {
+        await setRefreshToken(nextRefresh);
+      }
+      if (data?.user && typeof data.user === 'object') {
+        await setCachedUser(data.user as User);
+      }
+
+      return nextAccess;
+    } catch {
+      // Transient offline error: preserve refresh token so session recovers cleanly when back online
+      return null;
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+
+  return inflightRefresh;
+}
+
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  _retried = false
 ): Promise<T> {
   if (!tokenHydrated) {
     await hydrateAuthToken();
@@ -82,6 +224,18 @@ export async function apiRequest<T>(
     ...options,
     headers,
   });
+
+  if (
+    response.status === 401 &&
+    !_retried &&
+    !SKIP_REFRESH_PREFIXES.some((prefix) => path.startsWith(prefix)) &&
+    cachedRefreshToken
+  ) {
+    const nextToken = await refreshAccessTokenSingleFlight();
+    if (nextToken) {
+      return apiRequest<T>(path, options, true);
+    }
+  }
 
   const data = await response.json().catch(() => ({}));
 

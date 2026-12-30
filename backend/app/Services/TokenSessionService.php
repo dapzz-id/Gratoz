@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\PartnerStaff;
+use App\Models\RefreshToken;
+use App\Models\User;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
+
+class TokenSessionService
+{
+    public function accessTokenTtlMinutes(): int
+    {
+        return max(1, (int) config('sanctum.access_token_ttl_minutes', 15));
+    }
+
+    public function refreshTokenTtlDays(): int
+    {
+        return max(1, (int) config('sanctum.refresh_token_ttl_days', 365));
+    }
+
+    /**
+     * Issue a fresh short-lived access_token (Sanctum) paired with a single-use rotating refresh_token.
+     *
+     * @return array{
+     *   token: string,
+     *   access_token: string,
+     *   refresh_token: string,
+     *   token_type: string,
+     *   expires_in: int,
+     *   refresh_expires_in: int,
+     *   session_id: string
+     * }
+     */
+    public function issueSession(
+        User $user,
+        Request $request,
+        string $tokenName = 'gratoz-spa',
+        ?string $familyId = null,
+    ): array {
+        $accessMinutes = $this->accessTokenTtlMinutes();
+        $refreshDays = $this->refreshTokenTtlDays();
+        $family = $familyId ?: (string) Str::uuid7();
+
+        $accessToken = $user->createToken(
+            $tokenName,
+            ['*'],
+            now()->addMinutes($accessMinutes)
+        );
+
+        $plainRefresh = 'grz_rt_'.bin2hex(random_bytes(32));
+        $refreshHash = $this->hashRefreshToken($plainRefresh);
+
+        $clientPlatform = trim((string) $request->input('client_platform', ''));
+        if ($clientPlatform === '') {
+            $clientPlatform = $tokenName === 'gratoz-mobile' ? 'android' : 'web';
+        }
+
+        RefreshToken::create([
+            'user_id' => $user->id,
+            'family_id' => $family,
+            'access_token_id' => $accessToken->accessToken->id,
+            'token_hash' => $refreshHash,
+            'device_name' => $this->resolveDeviceName($request, $clientPlatform),
+            'client_platform' => mb_substr($clientPlatform, 0, 24),
+            'ip_address' => mb_substr((string) ($request->ip() ?? ''), 0, 45),
+            'user_agent' => mb_substr((string) ($request->userAgent() ?? ''), 0, 255),
+            'expires_at' => now()->addDays($refreshDays),
+            'last_used_at' => now(),
+        ]);
+
+        return [
+            'token' => $accessToken->plainTextToken,
+            'access_token' => $accessToken->plainTextToken,
+            'refresh_token' => $plainRefresh,
+            'token_type' => 'Bearer',
+            'expires_in' => $accessMinutes * 60,
+            'refresh_expires_in' => $refreshDays * 86400,
+            'session_id' => $family,
+        ];
+    }
+
+    /**
+     * Atomically exchange a single-use refresh_token for a new access_token + rotated refresh_token.
+     * Enforces reuse detection: replaying an already-consumed refresh_token revokes the entire session family.
+     *
+     * @return array{user: User, session: array<string, mixed>}
+     */
+    public function rotate(string $plainRefreshToken, Request $request): array
+    {
+        $clean = trim($plainRefreshToken);
+        if ($clean === '') {
+            $this->unauthorized('Refresh token tidak valid.');
+        }
+
+        $hash = $this->hashRefreshToken($clean);
+
+        $result = DB::transaction(function () use ($hash, $request) {
+            $rt = RefreshToken::where('token_hash', $hash)->lockForUpdate()->first();
+            if (! $rt) {
+                return ['error' => 'Sesi tidak ditemukan. Silakan masuk kembali.'];
+            }
+
+            // Reuse Detection: an already consumed or revoked token indicates replay / theft
+            if ($rt->consumed_at !== null || $rt->revoked_at !== null) {
+                $this->revokeFamily($rt->family_id);
+                AuditLogger::log(
+                    $rt->user_id,
+                    'security',
+                    null,
+                    'refresh_token_reuse_detected',
+                    null,
+                    $rt->family_id,
+                    "IP: {$request->ip()}"
+                );
+
+                return ['error' => 'Sesi keamanan dicabut karena terdeteksi penggunaan ulang token. Silakan masuk kembali.'];
+            }
+
+            if ($rt->expires_at->isPast()) {
+                $rt->forceFill(['revoked_at' => now()])->save();
+
+                return ['error' => 'Masa berlaku sesi telah berakhir. Silakan masuk kembali.'];
+            }
+
+            $user = User::find($rt->user_id);
+            if (! $user || ($user->account_status ?? 'active') === 'suspended') {
+                $this->revokeFamily($rt->family_id);
+
+                return ['error' => 'Akun tidak aktif atau sedang ditangguhkan.'];
+            }
+
+            if ($user->role === 'partner_staff') {
+                $activeStaff = PartnerStaff::where('user_id', $user->id)->where('is_active', true)->exists();
+                if (! $activeStaff) {
+                    $this->revokeFamily($rt->family_id);
+
+                    return ['error' => 'Akses akun petugas/kasir Anda sedang dinonaktifkan.'];
+                }
+            }
+
+            // Mark current refresh_token consumed (one-time use) and delete its prior short-lived access_token
+            $rt->forceFill([
+                'consumed_at' => now(),
+                'last_used_at' => now(),
+            ])->save();
+
+            if ($rt->access_token_id) {
+                PersonalAccessToken::where('id', $rt->access_token_id)->delete();
+            }
+
+            $tokenName = $rt->client_platform === 'android' || $rt->client_platform === 'ios'
+                ? 'gratoz-mobile'
+                : 'gratoz-spa';
+
+            $session = $this->issueSession($user, $request, $tokenName, $rt->family_id);
+
+            return [
+                'user' => $user,
+                'session' => $session,
+            ];
+        });
+
+        if (isset($result['error'])) {
+            $this->unauthorized($result['error']);
+        }
+
+        return $result;
+    }
+
+    public function revokeFamily(string $familyId): void
+    {
+        $accessTokenIds = RefreshToken::where('family_id', $familyId)
+            ->whereNotNull('access_token_id')
+            ->pluck('access_token_id')
+            ->all();
+
+        RefreshToken::where('family_id', $familyId)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
+        if ($accessTokenIds !== []) {
+            PersonalAccessToken::whereIn('id', $accessTokenIds)->delete();
+        }
+    }
+
+    public function revokeCurrentSession(User $user, ?PersonalAccessToken $currentToken, ?string $plainRefreshToken = null): void
+    {
+        $familyIds = [];
+
+        if ($currentToken) {
+            $byAccess = RefreshToken::where('user_id', $user->id)
+                ->where('access_token_id', $currentToken->id)
+                ->pluck('family_id')
+                ->all();
+            $familyIds = array_merge($familyIds, $byAccess);
+            $currentToken->delete();
+        }
+
+        if (is_string($plainRefreshToken) && trim($plainRefreshToken) !== '') {
+            $byHash = RefreshToken::where('user_id', $user->id)
+                ->where('token_hash', $this->hashRefreshToken(trim($plainRefreshToken)))
+                ->pluck('family_id')
+                ->all();
+            $familyIds = array_merge($familyIds, $byHash);
+        }
+
+        foreach (array_unique($familyIds) as $familyId) {
+            $this->revokeFamily($familyId);
+        }
+    }
+
+    public function revokeAllUserSessions(User $user, ?PersonalAccessToken $keepAccessToken = null): void
+    {
+        $keepFamilyId = null;
+        if ($keepAccessToken) {
+            $keepFamilyId = RefreshToken::where('user_id', $user->id)
+                ->where('access_token_id', $keepAccessToken->id)
+                ->value('family_id');
+        }
+
+        RefreshToken::where('user_id', $user->id)
+            ->when($keepFamilyId, fn ($q) => $q->where('family_id', '!=', $keepFamilyId))
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
+        $user->tokens()
+            ->when($keepAccessToken, fn ($q) => $q->whereKeyNot($keepAccessToken->id))
+            ->delete();
+    }
+
+    public function hashRefreshToken(string $plain): string
+    {
+        return hash_hmac('sha256', $plain, (string) config('app.key'));
+    }
+
+    private function resolveDeviceName(Request $request, string $clientPlatform): string
+    {
+        $explicit = trim((string) $request->input('device_name', ''));
+        if ($explicit !== '') {
+            return mb_substr($explicit, 0, 120);
+        }
+
+        $ua = strtolower((string) ($request->userAgent() ?? ''));
+        if ($clientPlatform === 'android') {
+            return 'Android App (GRATOZ)';
+        }
+        if ($clientPlatform === 'ios') {
+            return 'iOS App (GRATOZ)';
+        }
+        if (str_contains($ua, 'edg/')) {
+            return 'Microsoft Edge';
+        }
+        if (str_contains($ua, 'chrome')) {
+            return 'Google Chrome';
+        }
+        if (str_contains($ua, 'firefox')) {
+            return 'Mozilla Firefox';
+        }
+        if (str_contains($ua, 'safari')) {
+            return 'Apple Safari';
+        }
+
+        return 'Web Browser';
+    }
+
+    private function unauthorized(string $message): never
+    {
+        throw new HttpResponseException(response()->json([
+            'message' => $message,
+        ], 401));
+    }
+}

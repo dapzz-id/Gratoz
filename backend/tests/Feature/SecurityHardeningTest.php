@@ -881,4 +881,74 @@ class SecurityHardeningTest extends TestCase
             ])
             ->assertForbidden();
     }
+
+    public function test_refresh_token_single_use_rotation_and_reuse_detection_work(): void
+    {
+        // 1. Login issues short-lived access_token + single-use rotating refresh_token
+        $loginRes = $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+        ])->assertOk()->assertJsonStructure([
+            'token',
+            'access_token',
+            'refresh_token',
+            'expires_in',
+            'refresh_expires_in',
+            'session_id',
+            'user',
+        ]);
+
+        $access1 = (string) $loginRes->json('access_token');
+        $refresh1 = (string) $loginRes->json('refresh_token');
+        $sessionId = (string) $loginRes->json('session_id');
+        $this->assertStringStartsWith('grz_rt_', $refresh1);
+        $this->assertLessThanOrEqual(1800, (int) $loginRes->json('expires_in'));
+
+        // Sessions list shows active session
+        $this->withHeader('Authorization', 'Bearer '.$access1)
+            ->getJson('/api/v1/auth/sessions')
+            ->assertOk()
+            ->assertJsonPath('sessions.0.session_id', $sessionId)
+            ->assertJsonPath('sessions.0.is_current', true);
+
+        // 2. Rotate refresh1 -> receives new access2 + refresh2
+        $rotateRes = $this->postJson('/api/v1/auth/refresh', [
+            'refresh_token' => $refresh1,
+        ])->assertOk()->assertJsonStructure(['access_token', 'refresh_token', 'user']);
+
+        $access2 = (string) $rotateRes->json('access_token');
+        $refresh2 = (string) $rotateRes->json('refresh_token');
+        $this->assertNotSame($access1, $access2);
+        $this->assertNotSame($refresh1, $refresh2);
+
+        // Old access1 is revoked; new access2 works
+        \Illuminate\Support\Facades\Auth::forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$access1)
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized();
+
+        \Illuminate\Support\Facades\Auth::forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$access2)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk();
+
+        // 3. Reuse Detection: replaying consumed refresh1 revokes entire session family (including access2 & refresh2)
+        $this->postJson('/api/v1/auth/refresh', [
+            'refresh_token' => $refresh1,
+        ])->assertUnauthorized();
+
+        $this->postJson('/api/v1/auth/refresh', [
+            'refresh_token' => $refresh2,
+        ])->assertUnauthorized();
+
+        \Illuminate\Support\Facades\Auth::forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$access2)
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'refresh_token_reuse_detected',
+            'to_status' => $sessionId,
+        ]);
+    }
 }

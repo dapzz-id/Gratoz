@@ -9,10 +9,12 @@ use App\Models\OtpCode;
 use App\Models\Partner;
 use App\Models\PartnerBranch;
 use App\Models\PartnerStaff;
+use App\Models\RefreshToken;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\FirebaseAuthService;
 use App\Services\PlayIntegrityService;
+use App\Services\TokenSessionService;
 use App\Services\TurnstileService;
 use App\Support\SafeUpload;
 use Illuminate\Http\JsonResponse;
@@ -74,7 +76,7 @@ class AuthController extends Controller
         return response()->json($payload);
     }
 
-    public function verifyOtp(Request $request): JsonResponse
+    public function verifyOtp(Request $request, TokenSessionService $sessions): JsonResponse
     {
         $this->ensureGuestSession($request);
 
@@ -185,16 +187,17 @@ class AuthController extends Controller
             AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, 'Persetujuan UU PDP saat masuk OTP');
         }
 
-        $token = $user->createToken('gratoz-spa')->plainTextToken;
+        $tokenName = $request->input('client_platform') === 'android' ? 'gratoz-mobile' : 'gratoz-spa';
+        $session = $sessions->issueSession($user, $request, $tokenName);
 
         return response()->json([
             'message' => 'Login OTP berhasil.',
-            'token' => $token,
+            ...$session,
             'user' => $this->formatUser($user),
         ]);
     }
 
-    public function login(Request $request, TurnstileService $turnstile, PlayIntegrityService $playIntegrity): JsonResponse
+    public function login(Request $request, TurnstileService $turnstile, PlayIntegrityService $playIntegrity, TokenSessionService $sessions): JsonResponse
     {
         $this->ensureGuestSession($request);
         $this->verifyClientProtection($request, $turnstile, $playIntegrity);
@@ -254,11 +257,12 @@ class AuthController extends Controller
             AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, 'Persetujuan UU PDP saat masuk dengan kata sandi');
         }
 
-        $token = $user->createToken('gratoz-spa')->plainTextToken;
+        $tokenName = $request->input('client_platform') === 'android' ? 'gratoz-mobile' : 'gratoz-spa';
+        $session = $sessions->issueSession($user, $request, $tokenName);
 
         return response()->json([
             'message' => 'Berhasil masuk ke GRATOZ.',
-            'token' => $token,
+            ...$session,
             'user' => $this->formatUser($user),
         ]);
     }
@@ -268,6 +272,7 @@ class AuthController extends Controller
         FirebaseAuthService $firebase,
         TurnstileService $turnstile,
         PlayIntegrityService $playIntegrity,
+        TokenSessionService $sessions,
     ): JsonResponse {
         $this->ensureGuestSession($request);
 
@@ -407,12 +412,30 @@ class AuthController extends Controller
         });
 
         $tokenName = $request->input('client_platform') === 'android' ? 'gratoz-mobile' : 'gratoz-spa';
-        $token = $user->createToken($tokenName)->plainTextToken;
+        $session = $sessions->issueSession($user, $request, $tokenName);
 
         return response()->json([
             'message' => $isNewUser ? 'Akun Google berhasil terdaftar & masuk ke GRATOZ.' : 'Berhasil masuk dengan akun Google.',
-            'token' => $token,
+            ...$session,
             'user' => $this->formatUser($user),
+        ]);
+    }
+
+    /**
+     * Exchange a single-use rotating refresh_token for a new short-lived access_token + fresh refresh_token.
+     */
+    public function refresh(Request $request, TokenSessionService $sessions): JsonResponse
+    {
+        $validated = $request->validate([
+            'refresh_token' => ['required', 'string', 'max:255'],
+        ]);
+
+        $rotated = $sessions->rotate($validated['refresh_token'], $request);
+
+        return response()->json([
+            'message' => 'Sesi diperbarui.',
+            ...$rotated['session'],
+            'user' => $this->formatUser($rotated['user']),
         ]);
     }
 
@@ -520,7 +543,7 @@ class AuthController extends Controller
         return response()->json($payload);
     }
 
-    public function resetPassword(Request $request): JsonResponse
+    public function resetPassword(Request $request, TokenSessionService $sessions): JsonResponse
     {
         $validated = $request->validate([
             'identifier' => ['required', 'string', 'max:150'],
@@ -575,7 +598,7 @@ class AuthController extends Controller
         ])->save();
 
         // Revoke all active sessions on password reset (OWASP Session Management)
-        $user->tokens()->delete();
+        $sessions->revokeAllUserSessions($user);
 
         AuditLogger::log($user->id, 'user', $user->id, 'password_reset_completed', null, 'reset', 'Pengguna berhasil mereset kata sandi dan seluruh sesi lama dicabut');
 
@@ -584,7 +607,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function register(Request $request, TurnstileService $turnstile): JsonResponse
+    public function register(Request $request, TurnstileService $turnstile, TokenSessionService $sessions): JsonResponse
     {
         $this->ensureGuestSession($request);
         $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
@@ -670,11 +693,12 @@ class AuthController extends Controller
             'data' => [],
         ]);
 
-        $token = $user->createToken('gratoz-spa')->plainTextToken;
+        $tokenName = $request->input('client_platform') === 'android' ? 'gratoz-mobile' : 'gratoz-spa';
+        $session = $sessions->issueSession($user, $request, $tokenName);
 
         return response()->json([
             'message' => 'Pendaftaran berhasil.',
-            'token' => $token,
+            ...$session,
             'user' => $this->formatUser($user),
         ], 201);
     }
@@ -686,7 +710,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function updateProfile(Request $request): JsonResponse
+    public function updateProfile(Request $request, TokenSessionService $sessions): JsonResponse
     {
         $user = $request->user();
         $validated = $request->validate([
@@ -710,9 +734,7 @@ class AuthController extends Controller
 
             $profileUpdates['password'] = Hash::make($validated['password']);
             $currentToken = $user->currentAccessToken();
-            $user->tokens()
-                ->when($currentToken, fn ($q) => $q->whereKeyNot($currentToken->id))
-                ->delete();
+            $sessions->revokeAllUserSessions($user, $currentToken instanceof \Laravel\Sanctum\PersonalAccessToken ? $currentToken : null);
 
             AuditLogger::log(
                 $user->id,
@@ -910,12 +932,89 @@ class AuthController extends Controller
         return 'gratoz-otp-attempts:' . hash('sha256', $identifier);
     }
 
-    public function logout(Request $request): JsonResponse
+    public function logout(Request $request, TokenSessionService $sessions): JsonResponse
     {
-        $request->user()?->currentAccessToken()?->delete();
+        $user = $request->user();
+        $currentToken = $user?->currentAccessToken();
+        if ($user) {
+            $sessions->revokeCurrentSession(
+                $user,
+                $currentToken instanceof \Laravel\Sanctum\PersonalAccessToken ? $currentToken : null,
+                $request->input('refresh_token')
+            );
+        }
 
         return response()->json([
             'message' => 'Berhasil keluar dari akun.',
+        ]);
+    }
+
+    public function logoutAll(Request $request, TokenSessionService $sessions): JsonResponse
+    {
+        $user = $request->user();
+        $keepCurrent = $request->boolean('keep_current');
+        $currentToken = $keepCurrent ? $user->currentAccessToken() : null;
+
+        $sessions->revokeAllUserSessions(
+            $user,
+            $currentToken instanceof \Laravel\Sanctum\PersonalAccessToken ? $currentToken : null
+        );
+
+        return response()->json([
+            'message' => $keepCurrent
+                ? 'Semua sesi perangkat lain berhasil dikeluarkan.'
+                : 'Semua sesi akun Anda telah dikeluarkan.',
+        ]);
+    }
+
+    public function sessions(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $currentToken = $user->currentAccessToken();
+        $currentFamilyId = $currentToken instanceof \Laravel\Sanctum\PersonalAccessToken
+            ? RefreshToken::where('user_id', $user->id)
+                ->where('access_token_id', $currentToken->id)
+                ->value('family_id')
+            : null;
+
+        $activeTokens = RefreshToken::where('user_id', $user->id)
+            ->whereNull('consumed_at')
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->orderByDesc('last_used_at')
+            ->limit(25)
+            ->get()
+            ->map(fn (RefreshToken $rt) => [
+                'session_id' => $rt->family_id,
+                'device_name' => $rt->device_name ?: 'Perangkat GRATOZ',
+                'client_platform' => $rt->client_platform ?: 'web',
+                'ip_address' => $rt->ip_address,
+                'last_used_at' => $rt->last_used_at?->toIso8601String(),
+                'expires_at' => $rt->expires_at?->toIso8601String(),
+                'is_current' => $currentFamilyId !== null && $rt->family_id === $currentFamilyId,
+            ]);
+
+        return response()->json([
+            'sessions' => $activeTokens,
+        ]);
+    }
+
+    public function revokeSession(Request $request, string $familyId, TokenSessionService $sessions): JsonResponse
+    {
+        $user = $request->user();
+        $exists = RefreshToken::where('user_id', $user->id)
+            ->where('family_id', $familyId)
+            ->whereNull('revoked_at')
+            ->exists();
+
+        if (! $exists) {
+            abort(404, 'Sesi perangkat tidak ditemukan.');
+        }
+
+        $sessions->revokeFamily($familyId);
+
+        return response()->json([
+            'message' => 'Sesi perangkat berhasil dicabut.',
         ]);
     }
 
@@ -958,6 +1057,7 @@ class AuthController extends Controller
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
             $user->tokens()->delete();
+            RefreshToken::where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
             Favorite::where('user_id', $user->id)->delete();
             AppNotification::where('user_id', $user->id)->delete();
             PartnerStaff::where('user_id', $user->id)->update(['is_active' => false]);

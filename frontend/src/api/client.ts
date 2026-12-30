@@ -3,7 +3,18 @@ import type { User } from '../types/gratoz';
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1';
 
 export const TOKEN_STORAGE_KEY = 'gratoz_auth_token';
+export const REFRESH_TOKEN_STORAGE_KEY = 'gratoz_refresh_token';
 export const USER_STORAGE_KEY = 'gratoz_auth_user';
+export const SESSION_EXPIRED_EVENT = 'gratoz:session-expired';
+
+const SKIP_REFRESH_PREFIXES = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/otp/',
+  '/auth/firebase-google',
+  '/auth/refresh',
+  '/auth/password/',
+];
 
 export function getAuthToken(): string | null {
   try {
@@ -19,6 +30,26 @@ export function setAuthToken(token: string | null): void {
       localStorage.setItem(TOKEN_STORAGE_KEY, token);
     } else {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage quota / privacy mode errors
+  }
+}
+
+export function getRefreshToken(): string | null {
+  try {
+    return localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setRefreshToken(token: string | null): void {
+  try {
+    if (token) {
+      localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
     }
   } catch {
     // ignore storage quota / privacy mode errors
@@ -97,9 +128,79 @@ export class ApiError extends Error {
   }
 }
 
+let inflightRefresh: Promise<string | null> | null = null;
+
+async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  if (inflightRefresh) {
+    return inflightRefresh;
+  }
+
+  inflightRefresh = (async () => {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) {
+      return null;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          refresh_token: refreshToken,
+          client_platform: 'web',
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          setAuthToken(null);
+          setRefreshToken(null);
+          setCachedUser(null);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+          }
+        }
+        return null;
+      }
+
+      const nextAccess = (typeof data?.access_token === 'string' && data.access_token) ||
+        (typeof data?.token === 'string' && data.token) ||
+        null;
+      const nextRefresh = typeof data?.refresh_token === 'string' ? data.refresh_token : null;
+
+      if (!nextAccess) {
+        return null;
+      }
+
+      setAuthToken(nextAccess);
+      if (nextRefresh) {
+        setRefreshToken(nextRefresh);
+      }
+      if (data?.user && typeof data.user === 'object') {
+        setCachedUser(data.user as User);
+      }
+
+      return nextAccess;
+    } catch {
+      // Transient network error: keep existing refresh token so user stays logged in once back online
+      return null;
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+
+  return inflightRefresh;
+}
+
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  _retried = false
 ): Promise<T> {
   const token = getAuthToken();
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
@@ -117,6 +218,18 @@ export async function apiRequest<T>(
     ...options,
     headers,
   });
+
+  if (
+    response.status === 401 &&
+    !_retried &&
+    !SKIP_REFRESH_PREFIXES.some((prefix) => path.startsWith(prefix)) &&
+    getRefreshToken()
+  ) {
+    const newAccessToken = await refreshAccessTokenSingleFlight();
+    if (newAccessToken) {
+      return apiRequest<T>(path, options, true);
+    }
+  }
 
   const data = await response.json().catch(() => ({}));
 
