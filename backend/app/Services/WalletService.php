@@ -121,8 +121,20 @@ class WalletService
 
             $previousStatus = $lockedTopup->status;
 
+            // Ignore stale non-paid updates from superseded gateway charges (when retried within 24h)
+            $incomingTxId = isset($txData['id']) ? (string) $txData['id'] : null;
+            if (
+                $incomingTxId !== null
+                && $incomingTxId !== ''
+                && ! empty($lockedTopup->fluxpay_transaction_id)
+                && $lockedTopup->fluxpay_transaction_id !== $incomingTxId
+                && $incomingStatus !== 'paid'
+            ) {
+                return $lockedTopup->fresh();
+            }
+
             $lockedTopup->fluxpay_transaction_id = $lockedTopup->fluxpay_transaction_id
-                ?? (isset($txData['id']) ? (string) $txData['id'] : null);
+                ?? $incomingTxId;
             $lockedTopup->fee = isset($txData['fee']) ? (int) $txData['fee'] : $lockedTopup->fee;
             $lockedTopup->total_payment = isset($txData['total_payment']) ? (int) $txData['total_payment'] : $lockedTopup->total_payment;
             $lockedTopup->net_amount = isset($txData['net_amount']) ? (int) $txData['net_amount'] : $lockedTopup->net_amount;
@@ -243,6 +255,76 @@ class WalletService
             }
 
             $lockedTopup->save();
+
+            return $lockedTopup->fresh();
+        });
+    }
+
+    /**
+     * Atomically attach a newly generated FluxPay charge to an expired/failed top-up order
+     * within the 24-hour order window while keeping the same Order ID (reference_id) and amount.
+     *
+     * @param  array<string, mixed>  $gatewayData
+     */
+    public function renewTopupCharge(WalletTopup $topup, array $gatewayData, string $idempotencyKey): WalletTopup
+    {
+        return DB::transaction(function () use ($topup, $gatewayData, $idempotencyKey): WalletTopup {
+            /** @var WalletTopup $lockedTopup */
+            $lockedTopup = WalletTopup::query()
+                ->whereKey($topup->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedTopup->status === 'paid') {
+                return $lockedTopup->fresh();
+            }
+
+            $previousTxId = $lockedTopup->fluxpay_transaction_id;
+            $previousPayload = is_array($lockedTopup->payment_payload) ? $lockedTopup->payment_payload : [];
+            $historyIds = array_values(array_unique(array_filter(array_merge(
+                is_array($previousPayload['previous_transaction_ids'] ?? null)
+                    ? $previousPayload['previous_transaction_ids']
+                    : [],
+                [$previousTxId]
+            ))));
+
+            $newPayload = is_array($gatewayData['payment'] ?? null) ? $gatewayData['payment'] : [];
+            if (! empty($historyIds)) {
+                $newPayload['previous_transaction_ids'] = $historyIds;
+            }
+
+            $lockedTopup->fluxpay_transaction_id = isset($gatewayData['id'])
+                ? (string) $gatewayData['id']
+                : $lockedTopup->fluxpay_transaction_id;
+            $lockedTopup->idempotency_key = $idempotencyKey;
+            $lockedTopup->fee = (int) ($gatewayData['fee'] ?? $lockedTopup->fee);
+            $lockedTopup->total_payment = (int) ($gatewayData['total_payment'] ?? $lockedTopup->amount);
+            $lockedTopup->net_amount = (int) ($gatewayData['net_amount'] ?? $lockedTopup->amount);
+            $lockedTopup->status = strtolower((string) ($gatewayData['status'] ?? 'pending'));
+            $lockedTopup->payment_payload = ! empty($newPayload) ? $newPayload : null;
+            $lockedTopup->checkout_url = $gatewayData['checkout_url'] ?? ($gatewayData['payment']['checkout_url'] ?? null);
+            $lockedTopup->expires_at = ! empty($gatewayData['expires_at'])
+                ? Carbon::parse((string) $gatewayData['expires_at'])
+                : now()->addMinutes(30);
+            $lockedTopup->last_renewed_at = now();
+            $lockedTopup->attempt_count = (int) ($lockedTopup->attempt_count ?: 1) + 1;
+            $lockedTopup->save();
+
+            AuditLog::create([
+                'actor_id' => $lockedTopup->user_id,
+                'entity_type' => 'wallet_topup',
+                'entity_id' => $lockedTopup->id,
+                'action' => 'topup_renewed',
+                'from_status' => 'expired',
+                'to_status' => $lockedTopup->status,
+                'metadata' => [
+                    'reference_id' => $lockedTopup->reference_id,
+                    'previous_fluxpay_transaction_id' => $previousTxId,
+                    'new_fluxpay_transaction_id' => $lockedTopup->fluxpay_transaction_id,
+                    'attempt_count' => $lockedTopup->attempt_count,
+                    'amount' => $lockedTopup->amount,
+                ],
+            ]);
 
             return $lockedTopup->fresh();
         });

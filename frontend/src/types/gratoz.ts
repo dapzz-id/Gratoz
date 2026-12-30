@@ -101,12 +101,19 @@ export interface User {
 
 export type FluxPayMethodType = 'qris' | 'va' | 'ewallet' | 'retail' | 'payment_link';
 
+export interface FluxPayFeeTier {
+  min: number;
+  max: number;
+  percent: number;
+  flat: number;
+}
+
 export interface FluxPayPaymentMethod {
   method: string;
   type: 'qris' | 'va' | 'ewallet' | 'retail';
   code: string;
   name: string;
-  fee?: { percent: number; flat: number };
+  fee?: { percent: number; flat: number; tiers?: FluxPayFeeTier[] };
   fee_bearer?: string;
   min_amount?: number;
   max_amount?: number;
@@ -118,6 +125,7 @@ export interface WalletTopup {
   user_id: number;
   reference_id: string;
   fluxpay_transaction_id: string | null;
+  receipt_number?: string;
   method_type: FluxPayMethodType;
   method_code: string | null;
   amount: number;
@@ -125,6 +133,9 @@ export interface WalletTopup {
   total_payment: number;
   net_amount: number;
   status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'failed';
+  attempt_count?: number;
+  can_retry?: boolean;
+  is_within_order_window?: boolean;
   payment_payload?: {
     qr_string?: string;
     bank?: string;
@@ -133,13 +144,45 @@ export interface WalletTopup {
     checkout_url?: string;
     retailer?: string;
     payment_code?: string;
+    previous_transaction_ids?: string[];
     [key: string]: unknown;
   } | null;
   checkout_url?: string | null;
   expires_at?: string | null;
+  order_expires_at?: string | null;
+  last_renewed_at?: string | null;
   paid_at?: string | null;
   cancelled_at?: string | null;
   created_at: string;
+}
+
+export interface WalletTopupReceipt {
+  receipt_number: string;
+  order_id: string;
+  gateway_transaction_id: string | null;
+  environment: string;
+  status: WalletTopup['status'];
+  status_label: string;
+  method_type: FluxPayMethodType;
+  method_code: string | null;
+  method_label: string;
+  amount: number;
+  fee: number;
+  total_payment: number;
+  net_amount: number;
+  attempt_count: number;
+  can_retry: boolean;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  issuer_name: string;
+  gateway_name: string;
+  created_at: string | null;
+  expires_at: string | null;
+  order_expires_at: string | null;
+  last_renewed_at: string | null;
+  paid_at: string | null;
+  cancelled_at: string | null;
 }
 
 export interface WalletTransaction {
@@ -159,7 +202,11 @@ export interface WalletSummaryResponse {
   wallet_balance: number;
   min_topup: number;
   max_topup: number;
+  qris_only_below?: number;
+  order_window_hours?: number;
   fluxpay_configured: boolean;
+  fluxpay_env?: 'sandbox' | 'production';
+  fluxpay_key_mismatch?: boolean;
   transactions: WalletTransaction[];
   topups: WalletTopup[];
 }

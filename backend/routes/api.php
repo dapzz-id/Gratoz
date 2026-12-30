@@ -106,6 +106,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/wallet/payment-methods', [WalletController::class, 'paymentMethods'])->middleware('throttle:topup-read');
         Route::post('/wallet/topup', [WalletController::class, 'storeTopup'])->middleware('throttle:topup-create');
         Route::get('/wallet/topups/{walletTopup}', [WalletController::class, 'showTopup'])->middleware('throttle:topup-read');
+        Route::get('/wallet/topups/{walletTopup}/receipt', [WalletController::class, 'receipt'])->middleware('throttle:topup-read');
+        Route::post('/wallet/topups/{walletTopup}/retry', [WalletController::class, 'retryTopup'])->middleware('throttle:topup-create');
         Route::post('/wallet/topups/{walletTopup}/cancel', [WalletController::class, 'cancelTopup'])->middleware('throttle:topup-create');
 
         // GRATOZ Business (Partner Owner & Branch Staff + Admin oversight)

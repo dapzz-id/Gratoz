@@ -48,7 +48,8 @@ deploy_gratoz_backend_and_frontend \
   "https://api.gratoz.com/api/v1" \
   "gratoz.com" \
   "/etc/nginx/sites-available/gratoz.com" \
-  "$FORCE_NPM"
+  "$FORCE_NPM" \
+  "production"
 
 echo "============================================================"
 echo "[5/5] Verifikasi Endpoint Production"

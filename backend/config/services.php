@@ -43,6 +43,8 @@ return [
         'timeout' => (int) env('FLUXPAY_TIMEOUT', 15),
         'min_topup' => (int) env('FLUXPAY_MIN_TOPUP', 2000),
         'max_topup' => (int) env('FLUXPAY_MAX_TOPUP', 10000000),
+        'qris_only_below' => (int) env('FLUXPAY_QRIS_ONLY_BELOW', 10000),
+        'order_window_hours' => (int) env('FLUXPAY_ORDER_WINDOW_HOURS', 24),
         'methods_cache_ttl' => (int) env('FLUXPAY_METHODS_CACHE_TTL', 300),
     ],
 

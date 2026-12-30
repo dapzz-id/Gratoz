@@ -20,6 +20,7 @@ deploy_gratoz_backend_and_frontend() {
   local domain_host="$4"
   local nginx_site="$5"
   local force_npm="${6:-false}"
+  local fluxpay_env="${7:-sandbox}"
 
   local backend_dir="$app_dir/backend"
   local frontend_dir="$app_dir/frontend"
@@ -32,6 +33,8 @@ deploy_gratoz_backend_and_frontend() {
   ensure_env_key ".env" "FRONTEND_URL" "$site_url"
   ensure_env_key ".env" "ACCESS_TOKEN_TTL_MINUTES" "15"
   ensure_env_key ".env" "REFRESH_TOKEN_TTL_DAYS" "365"
+  ensure_env_key ".env" "FLUXPAY_ENV" "$fluxpay_env"
+  ensure_env_key ".env" "FLUXPAY_MIN_TOPUP" "2000"
 
   export COMPOSER_ALLOW_SUPERUSER=1
   composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
