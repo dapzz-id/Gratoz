@@ -12,13 +12,13 @@ class FirebaseAuthService
      * Cryptographically verify a Firebase ID token (RS256) against Google's
      * official public X.509 certificates and validate OWASP JWT claims.
      *
-     * @return array{uid: string, email: string, name: string, picture: ?string, provider: string, email_verified: bool}
+     * @return array{uid: string, email: ?string, name: string, picture: ?string, provider: string, email_verified: bool}
      */
-    public function verifyIdToken(?string $idToken): array
+    public function verifyIdToken(?string $idToken, ?string $requiredProvider = null): array
     {
         if (! is_string($idToken) || trim($idToken) === '') {
             throw ValidationException::withMessages([
-                'id_token' => ['Token autentikasi Google Firebase wajib disertakan.'],
+                'id_token' => ['Token autentikasi Firebase wajib disertakan.'],
             ]);
         }
 
@@ -105,22 +105,26 @@ class FirebaseAuthService
 
         if ($exp <= ($now - $skew) || $iat > ($now + $skew) || $authTime > ($now + $skew)) {
             throw ValidationException::withMessages([
-                'id_token' => ['Sesi login Google sudah kedaluwarsa. Silakan ulangi masuk dengan Google.'],
+                'id_token' => ['Sesi login sosial sudah kedaluwarsa. Silakan ulangi masuk kembali.'],
             ]);
         }
 
         $provider = (string) ($payload['firebase']['sign_in_provider'] ?? '');
-        $allowedProviders = config('services.firebase.allowed_providers', ['google.com']);
-        if (! in_array($provider, is_array($allowedProviders) ? $allowedProviders : ['google.com'], true)) {
+        $allowedProviders = config('services.firebase.allowed_providers', ['google.com', 'facebook.com']);
+        if (
+            ! in_array($provider, is_array($allowedProviders) ? $allowedProviders : ['google.com', 'facebook.com'], true)
+            || ($requiredProvider !== null && $provider !== $requiredProvider)
+        ) {
             throw ValidationException::withMessages([
                 'id_token' => ['Metode login Firebase tidak diizinkan pada endpoint ini.'],
             ]);
         }
 
-        $email = mb_strtolower(trim((string) ($payload['email'] ?? '')));
+        $rawEmail = mb_strtolower(trim((string) ($payload['email'] ?? '')));
+        $email = ($rawEmail !== '' && filter_var($rawEmail, FILTER_VALIDATE_EMAIL)) ? $rawEmail : null;
         $emailVerified = ($payload['email_verified'] ?? false) === true;
 
-        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL) || ! $emailVerified) {
+        if ($provider === 'google.com' && ($email === null || ! $emailVerified)) {
             throw ValidationException::withMessages([
                 'id_token' => ['Akun Google harus memiliki email yang terverifikasi.'],
             ]);
@@ -128,7 +132,7 @@ class FirebaseAuthService
 
         $name = trim((string) ($payload['name'] ?? ''));
         if ($name === '') {
-            $name = explode('@', $email)[0] ?: 'Member GRATOZ';
+            $name = $email !== null ? (explode('@', $email)[0] ?: 'Member GRATOZ') : 'Member GRATOZ';
         }
         $name = mb_substr($name, 0, 100);
 
@@ -146,7 +150,7 @@ class FirebaseAuthService
             'name' => $name,
             'picture' => $picture,
             'provider' => $provider,
-            'email_verified' => true,
+            'email_verified' => $emailVerified,
         ];
     }
 

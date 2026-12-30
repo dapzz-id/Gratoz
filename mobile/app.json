@@ -2,7 +2,8 @@
   "expo": {
     "name": "GRATOZ",
     "slug": "gratoz-mobile",
-    "version": "1.0.6",
+    "scheme": "gratoz",
+    "version": "1.0.7",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "splash": {
@@ -20,7 +21,7 @@
     },
     "android": {
       "package": "ncs.transkreasi.gratoz",
-      "versionCode": 7,
+      "versionCode": 8,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
@@ -35,6 +36,18 @@
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            {
+              "scheme": "gratoz",
+              "host": "auth"
+            }
+          ]
+        }
       ],
       "predictiveBackGestureEnabled": false
     },

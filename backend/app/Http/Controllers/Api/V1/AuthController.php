@@ -277,16 +277,123 @@ class AuthController extends Controller
         PlayIntegrityService $playIntegrity,
         TokenSessionService $sessions,
     ): JsonResponse {
+        return $this->handleFirebaseSocialAuth(
+            $request,
+            $firebase,
+            $turnstile,
+            $playIntegrity,
+            $sessions,
+            'google.com',
+            'google',
+            'Google'
+        );
+    }
+
+    public function firebaseFacebook(
+        Request $request,
+        FirebaseAuthService $firebase,
+        TurnstileService $turnstile,
+        PlayIntegrityService $playIntegrity,
+        TokenSessionService $sessions,
+    ): JsonResponse {
+        return $this->handleFirebaseSocialAuth(
+            $request,
+            $firebase,
+            $turnstile,
+            $playIntegrity,
+            $sessions,
+            'facebook.com',
+            'facebook',
+            'Facebook'
+        );
+    }
+
+    public function firebaseMobileHandoff(
+        Request $request,
+        FirebaseAuthService $firebase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'id_token' => ['required', 'string', 'max:8192'],
+            'mobile_state' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{16,64}$/'],
+        ]);
+
+        $claims = $firebase->verifyIdToken($validated['id_token']);
+        $handoffCode = bin2hex(random_bytes(32));
+
+        \Illuminate\Support\Facades\Cache::put(
+            'firebase_mobile_handoff:'.hash('sha256', $handoffCode),
+            [
+                'claims' => $claims,
+                'state_hash' => hash('sha256', (string) $validated['mobile_state']),
+            ],
+            90
+        );
+
+        return response()->json([
+            'handoff_code' => $handoffCode,
+            'provider' => $claims['provider'] === 'facebook.com' ? 'facebook' : 'google',
+        ]);
+    }
+
+    private function handleFirebaseSocialAuth(
+        Request $request,
+        FirebaseAuthService $firebase,
+        TurnstileService $turnstile,
+        PlayIntegrityService $playIntegrity,
+        TokenSessionService $sessions,
+        string $expectedProvider,
+        string $providerKey,
+        string $providerLabel,
+    ): JsonResponse {
         $this->ensureGuestSession($request);
 
         $validated = $request->validate([
-            'id_token' => ['required', 'string', 'max:8192'],
+            'id_token' => ['nullable', 'string', 'max:8192'],
+            'handoff_code' => ['nullable', 'string', 'max:128'],
+            'handoff_state' => ['nullable', 'string', 'max:64'],
             'city' => ['nullable', 'string', 'max:80'],
             'privacy_consent' => ['nullable', 'boolean'],
             'consent_challenge' => ['nullable', 'string', 'max:128'],
         ]);
 
-        $claims = $firebase->verifyIdToken($validated['id_token']);
+        $viaHandoff = false;
+        $claims = null;
+
+        if (! empty($validated['handoff_code'])) {
+            $viaHandoff = true;
+            if (empty($validated['handoff_state'])) {
+                throw ValidationException::withMessages([
+                    'handoff_code' => ['Parameter state otorisasi mobile wajib disertakan.'],
+                ]);
+            }
+            $cachedHandoff = \Illuminate\Support\Facades\Cache::pull(
+                'firebase_mobile_handoff:'.hash('sha256', (string) $validated['handoff_code'])
+            );
+            if (
+                ! is_array($cachedHandoff)
+                || ! is_array($cachedHandoff['claims'] ?? null)
+                || ! hash_equals((string) ($cachedHandoff['state_hash'] ?? ''), hash('sha256', (string) $validated['handoff_state']))
+                || (($cachedHandoff['claims']['provider'] ?? '') !== $expectedProvider)
+            ) {
+                throw ValidationException::withMessages([
+                    'handoff_code' => ['Sesi login '.$providerLabel.' tidak valid atau sudah kedaluwarsa. Silakan ulangi.'],
+                ]);
+            }
+            $claims = $cachedHandoff['claims'];
+        } elseif ($request->boolean('privacy_consent') && ! empty($validated['consent_challenge']) && empty($validated['id_token'])) {
+            $consentClaims = \Illuminate\Support\Facades\Cache::pull(
+                'pdp_consent_claims:'.hash('sha256', (string) $validated['consent_challenge'])
+            );
+            if (! is_array($consentClaims) || (($consentClaims['provider'] ?? '') !== $expectedProvider)) {
+                throw ValidationException::withMessages([
+                    'id_token' => ['Sesi persetujuan login '.$providerLabel.' sudah berakhir. Silakan masuk ulang.'],
+                ]);
+            }
+            $claims = $consentClaims;
+            $viaHandoff = true;
+        } else {
+            $claims = $firebase->verifyIdToken($validated['id_token'] ?? null, $expectedProvider);
+        }
 
         // Allow single-use consent_challenge after initial Turnstile/PlayIntegrity-verified 428 prompt
         $challengeOk = false;
@@ -298,13 +405,23 @@ class AuthController extends Controller
             }
         }
 
-        if (! $challengeOk) {
+        if (! $challengeOk && ! $viaHandoff) {
             $this->verifyClientProtection($request, $turnstile, $playIntegrity);
+        } elseif (! $challengeOk && $viaHandoff) {
+            if ($playIntegrity->isEnabled() && ($request->input('client_platform') === 'android' || $request->filled('play_integrity_token'))) {
+                $playIntegrity->verify(
+                    $request->input('play_integrity_token'),
+                    $request->input('play_integrity_nonce'),
+                    $request->ip(),
+                    true
+                );
+            }
         }
 
-        $user = User::where('firebase_uid', $claims['uid'])
-            ->orWhere('email', $claims['email'])
-            ->first();
+        $user = User::where('firebase_uid', $claims['uid'])->first();
+        if (! $user && ! empty($claims['email']) && $claims['email_verified'] === true) {
+            $user = User::where('email', $claims['email'])->first();
+        }
 
         if ($user && ($user->account_status ?? 'active') === 'suspended') {
             throw ValidationException::withMessages([
@@ -331,6 +448,13 @@ class AuthController extends Controller
                 ['uid_hash' => hash('sha256', $claims['uid']), 'ip' => $request->ip()],
                 600
             );
+            if ($viaHandoff) {
+                \Illuminate\Support\Facades\Cache::put(
+                    'pdp_consent_claims:'.hash('sha256', $challenge),
+                    $claims,
+                    600
+                );
+            }
 
             return response()->json([
                 'message' => 'Anda wajib membaca & menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) sebelum masuk.',
@@ -340,12 +464,17 @@ class AuthController extends Controller
         }
 
         $isNewUser = false;
-        $user = DB::transaction(function () use ($user, $claims, $validated, $request, $consentAccepted, &$isNewUser): User {
+        $user = DB::transaction(function () use ($user, $claims, $validated, $request, $consentAccepted, $providerKey, $providerLabel, &$isNewUser): User {
             if (! $user) {
                 $isNewUser = true;
+                $assignEmail = ($claims['email_verified'] ?? false) === true ? $claims['email'] : null;
+                if ($assignEmail !== null && User::where('email', $assignEmail)->exists()) {
+                    $assignEmail = null;
+                }
+
                 $created = User::create([
                     'name' => $claims['name'],
-                    'email' => $claims['email'],
+                    'email' => $assignEmail,
                     'phone' => null,
                     'password' => null,
                     'role' => 'member',
@@ -354,7 +483,7 @@ class AuthController extends Controller
                     'is_verified' => true,
                     'account_status' => 'active',
                     'firebase_uid' => $claims['uid'],
-                    'auth_provider' => 'google',
+                    'auth_provider' => $providerKey,
                     'privacy_consent_at' => now(),
                     'terms_accepted_at' => now(),
                     'privacy_consent_version' => self::LEGAL_POLICY_VERSION,
@@ -369,14 +498,14 @@ class AuthController extends Controller
                     'pdp_consent_accepted',
                     null,
                     self::LEGAL_POLICY_VERSION,
-                    'Persetujuan UU PDP saat daftar via Google Firebase'
+                    "Persetujuan UU PDP saat daftar via {$providerLabel} Firebase"
                 );
 
                 AppNotification::create([
                     'user_id' => $created->id,
                     'type' => 'system',
                     'title' => 'Selamat datang di GRATOZ!',
-                    'body' => 'Akun Google Anda terhubung secara aman. Mulai jelajahi penawaran FOOD & FUN gratis.',
+                    'body' => "Akun {$providerLabel} Anda terhubung secara aman. Mulai jelajahi penawaran FOOD & FUN gratis.",
                     'data' => [],
                 ]);
 
@@ -387,7 +516,7 @@ class AuthController extends Controller
             if ($user->firebase_uid !== $claims['uid']) {
                 $updates['firebase_uid'] = $claims['uid'];
                 if ($user->auth_provider === 'local' || empty($user->auth_provider)) {
-                    $updates['auth_provider'] = 'google';
+                    $updates['auth_provider'] = $providerKey;
                 }
             }
             if (empty($user->avatar_url) && ! empty($claims['picture'])) {
@@ -404,10 +533,10 @@ class AuthController extends Controller
             if ($updates !== []) {
                 $user->forceFill($updates)->save();
                 if (isset($updates['firebase_uid'])) {
-                    AuditLogger::log($user->id, 'user', $user->id, 'google_account_linked', null, 'google', 'Tautan akun Google terverifikasi');
+                    AuditLogger::log($user->id, 'user', $user->id, "{$providerKey}_account_linked", null, $providerKey, "Tautan akun {$providerLabel} terverifikasi");
                 }
                 if (isset($updates['privacy_consent_at'])) {
-                    AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, 'Persetujuan UU PDP saat masuk Google Firebase');
+                    AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, "Persetujuan UU PDP saat masuk {$providerLabel} Firebase");
                 }
             }
 
@@ -418,7 +547,9 @@ class AuthController extends Controller
         $session = $sessions->issueSession($user, $request, $tokenName);
 
         return response()->json([
-            'message' => $isNewUser ? 'Akun Google berhasil terdaftar & masuk ke GRATOZ.' : 'Berhasil masuk dengan akun Google.',
+            'message' => $isNewUser
+                ? "Akun {$providerLabel} berhasil terdaftar & masuk ke GRATOZ."
+                : "Berhasil masuk dengan akun {$providerLabel}.",
             ...$session,
             'user' => $this->formatUser($user),
         ]);

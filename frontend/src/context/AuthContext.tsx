@@ -52,6 +52,7 @@ interface AuthContextValue {
   refreshUser: () => Promise<void>;
   loginWithPassword: (identifier: string, password: string, turnstileToken?: string | null, privacyConsent?: boolean) => Promise<User>;
   loginWithGoogle: (idToken: string, turnstileToken?: string | null, privacyConsent?: boolean, consentChallenge?: string | null) => Promise<User>;
+  loginWithFacebook: (idToken: string, turnstileToken?: string | null, privacyConsent?: boolean, consentChallenge?: string | null) => Promise<User>;
   requestOtp: (identifier: string, name?: string, city?: string, turnstileToken?: string | null) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
   verifyOtp: (identifier: string, code: string, name?: string, city?: string, privacyConsent?: boolean) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
@@ -787,13 +788,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
-  const loginWithGoogle = async (
+  const loginWithFirebaseEndpoint = async (
+    endpoint: '/auth/firebase-google' | '/auth/firebase-facebook',
     idToken: string,
     turnstileToken?: string | null,
     privacyConsent?: boolean,
     consentChallenge?: string | null
   ): Promise<User> => {
-    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/firebase-google', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>(endpoint, {
       method: 'POST',
       body: JSON.stringify({
         id_token: idToken,
@@ -808,6 +810,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await refreshUnreadNotifications();
     return res.user;
   };
+
+  const loginWithGoogle = (
+    idToken: string,
+    turnstileToken?: string | null,
+    privacyConsent?: boolean,
+    consentChallenge?: string | null
+  ) => loginWithFirebaseEndpoint('/auth/firebase-google', idToken, turnstileToken, privacyConsent, consentChallenge);
+
+  const loginWithFacebook = (
+    idToken: string,
+    turnstileToken?: string | null,
+    privacyConsent?: boolean,
+    consentChallenge?: string | null
+  ) => loginWithFirebaseEndpoint('/auth/firebase-facebook', idToken, turnstileToken, privacyConsent, consentChallenge);
 
   const requestOtp = async (identifier: string, name?: string, targetCity?: string, turnstileToken?: string | null) => {
     return apiRequest<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>('/auth/otp/request', {
@@ -897,6 +913,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshUser,
         loginWithPassword,
         loginWithGoogle,
+        loginWithFacebook,
         requestOtp,
         verifyOtp,
         registerAccount,

@@ -25,7 +25,10 @@ import { LegalConsentModal } from '../components/LegalConsentModal';
 import { TurnstileWidget, useTurnstileConfig } from '../components/TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { signInWithGoogleAndGetFirebaseToken } from '../lib/firebase';
+import {
+  signInWithFacebookAndGetFirebaseToken,
+  signInWithGoogleAndGetFirebaseToken,
+} from '../lib/firebase';
 
 function GratozSmileWordmark({
   compact = false,
@@ -180,10 +183,13 @@ function GoogleIcon() {
   );
 }
 
-function AppleIcon() {
+function FacebookIcon() {
   return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09ZM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25Z" />
+    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#1877F2"
+        d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.235 2.686.235v2.97h-1.514c-1.491 0-1.956.93-1.956 1.886v2.269h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073Z"
+      />
     </svg>
   );
 }
@@ -191,8 +197,23 @@ function AppleIcon() {
 export function AuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { loginWithPassword, loginWithGoogle, requestOtp, verifyOtp, registerAccount, isMobileView } = useAuth();
+  const {
+    loginWithPassword,
+    loginWithGoogle,
+    loginWithFacebook,
+    requestOtp,
+    verifyOtp,
+    registerAccount,
+    isMobileView,
+  } = useAuth();
   const { showToast } = useToast();
+
+  const searchParams = new URLSearchParams(location.search);
+  const mobileSocialProvider = searchParams.get('mobile_social');
+  const mobileSocialState = searchParams.get('mobile_state');
+  const isMobileFacebookHandoff =
+    mobileSocialProvider === 'facebook' &&
+    Boolean(mobileSocialState && /^[A-Za-z0-9_-]{16,64}$/.test(mobileSocialState));
 
   const isRegisterRoute = location.pathname === '/register';
   const [authTab, setAuthTab] = useState<'login' | 'register'>(
@@ -250,8 +271,9 @@ export function AuthPage() {
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
-  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | 'google' | null>(null);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | 'google' | 'facebook' | null>(null);
   const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{ idToken: string; consentChallenge?: string } | null>(null);
+  const [pendingFacebookAuth, setPendingFacebookAuth] = useState<{ idToken: string; consentChallenge?: string } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useTurnstileConfig();
@@ -471,10 +493,12 @@ export function AuthPage() {
     }
   };
 
-  const handleGoogleLogin = async (
+  const handleSocialLogin = async (
+    provider: 'google' | 'facebook',
     forcedConsent?: boolean,
     overrideAuth?: { idToken: string; consentChallenge?: string }
   ) => {
+    const label = provider === 'facebook' ? 'Facebook' : 'Google';
     if (!overrideAuth && turnstileConfig.enabled && !turnstileToken) {
       showToast('Selesaikan verifikasi anti-bot Cloudflare Turnstile terlebih dahulu.', 'warning');
       return;
@@ -483,17 +507,25 @@ export function AuthPage() {
     let activeIdToken = overrideAuth?.idToken;
     try {
       if (!activeIdToken) {
-        const googleRes = await signInWithGoogleAndGetFirebaseToken();
-        activeIdToken = googleRes.idToken;
+        const socialRes =
+          provider === 'facebook'
+            ? await signInWithFacebookAndGetFirebaseToken()
+            : await signInWithGoogleAndGetFirebaseToken();
+        activeIdToken = socialRes.idToken;
       }
 
-      const loggedUser = await loginWithGoogle(
+      const authFn = provider === 'facebook' ? loginWithFacebook : loginWithGoogle;
+      const loggedUser = await authFn(
         activeIdToken,
         overrideAuth ? null : turnstileToken,
         forcedConsent,
         overrideAuth?.consentChallenge
       );
-      setPendingGoogleAuth(null);
+      if (provider === 'facebook') {
+        setPendingFacebookAuth(null);
+      } else {
+        setPendingGoogleAuth(null);
+      }
       showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
       navigate(
         loggedUser.role === 'admin'
@@ -508,35 +540,81 @@ export function AuthPage() {
       );
     } catch (err) {
       if (err instanceof ApiError && err.requiresConsent && activeIdToken) {
-        setPendingGoogleAuth({
-          idToken: activeIdToken,
-          consentChallenge: err.consentChallenge,
-        });
-        setConsentModalTarget('google');
+        if (provider === 'facebook') {
+          setPendingFacebookAuth({ idToken: activeIdToken, consentChallenge: err.consentChallenge });
+          setConsentModalTarget('facebook');
+        } else {
+          setPendingGoogleAuth({ idToken: activeIdToken, consentChallenge: err.consentChallenge });
+          setConsentModalTarget('google');
+        }
         showToast(err.message, 'warning');
         return;
       }
       setTurnstileResetKey((k) => k + 1);
       const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        showToast('Login Google dibatalkan.', 'info');
+        showToast(`Login ${label} dibatalkan.`, 'info');
+      } else if (code === 'auth/account-exists-with-different-credential') {
+        showToast(
+          `Email akun ${label} ini sudah terdaftar menggunakan Google atau kata sandi. Silakan masuk dengan metode tersebut.`,
+          'warning'
+        );
       } else {
-        showToast(err instanceof Error ? err.message : 'Gagal masuk dengan Google.', 'error');
+        showToast(err instanceof Error ? err.message : `Gagal masuk dengan ${label}.`, 'error');
       }
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleSocialPlaceholder = (provider: 'Apple') => {
-    showToast(
-      `Masuk dengan ${provider} segera hadir. Silakan gunakan Nomor HP/Email atau OTP terlebih dahulu.`,
-      'info'
-    );
+  const handleMobileFacebookHandoff = async () => {
+    if (!mobileSocialState) return;
+    setSubmitting(true);
+    try {
+      const fbRes = await signInWithFacebookAndGetFirebaseToken();
+      const handoff = await apiRequest<{ handoff_code: string }>('/auth/firebase-mobile-handoff', {
+        method: 'POST',
+        body: JSON.stringify({
+          id_token: fbRes.idToken,
+          mobile_state: mobileSocialState,
+        }),
+      });
+      const deepLink = `gratoz://auth?provider=facebook&code=${encodeURIComponent(handoff.handoff_code)}&state=${encodeURIComponent(mobileSocialState)}`;
+      window.location.href = deepLink;
+    } catch (err) {
+      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        showToast('Login Facebook dibatalkan.', 'info');
+      } else {
+        showToast(err instanceof Error ? err.message : 'Gagal menghubungkan Facebook ke aplikasi.', 'error');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const authCardContent = (
     <div className="space-y-4">
+      {isMobileFacebookHandoff && (
+        <div className="rounded-2xl bg-[#EEF4FF] border border-[#1877F2]/25 p-4 space-y-2.5 text-center">
+          <p className="text-xs font-extrabold text-slate-900">
+            Lanjutkan Login Facebook untuk Aplikasi GRATOZ
+          </p>
+          <p className="text-[11px] text-slate-600 leading-relaxed">
+            Ketuk tombol di bawah untuk verifikasi akun Facebook dan kembali otomatis ke aplikasi Android.
+          </p>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void handleMobileFacebookHandoff()}
+            className="w-full py-2.5 px-4 rounded-full bg-[#1877F2] hover:bg-[#166FE5] text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            <FacebookIcon />
+            <span>{submitting ? 'Menghubungkan Facebook...' : 'Lanjutkan dengan Facebook'}</span>
+          </button>
+        </div>
+      )}
+
       {/* Top Segmented Tabs matching reference image */}
       <div className="bg-[#EAF4EE] p-1 rounded-full grid grid-cols-2 gap-1">
         <button
@@ -676,7 +754,7 @@ export function AuthPage() {
             <button
               type="button"
               disabled={submitting}
-              onClick={() => void handleGoogleLogin()}
+              onClick={() => void handleSocialLogin('google')}
               className="gratoz-press py-2.5 px-4 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
             >
               <GoogleIcon />
@@ -684,11 +762,12 @@ export function AuthPage() {
             </button>
             <button
               type="button"
-              onClick={() => handleSocialPlaceholder('Apple')}
-              className="gratoz-press py-2.5 px-4 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition"
+              disabled={submitting}
+              onClick={() => void handleSocialLogin('facebook')}
+              className="gratoz-press py-2.5 px-4 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
             >
-              <AppleIcon />
-              <span>Apple</span>
+              <FacebookIcon />
+              <span>Facebook</span>
             </button>
           </div>
 
@@ -1178,7 +1257,9 @@ export function AuthPage() {
             setOtpPrivacyConsent(true);
             void handleVerifyOtp(undefined, true);
           } else if (target === 'google' && pendingGoogleAuth) {
-            void handleGoogleLogin(true, pendingGoogleAuth);
+            void handleSocialLogin('google', true, pendingGoogleAuth);
+          } else if (target === 'facebook' && pendingFacebookAuth) {
+            void handleSocialLogin('facebook', true, pendingFacebookAuth);
           }
         }}
       />

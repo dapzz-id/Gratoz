@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../types/gratoz';
 
@@ -21,6 +21,9 @@ export function getAuthenticatedHomePath(role?: UserRole | string): string {
 
 export function GuestOnlyRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const isMobileSocialHandoff = Boolean(params.get('mobile_social') && params.get('mobile_state'));
 
   if (loading) {
     return (
@@ -30,7 +33,7 @@ export function GuestOnlyRoute({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (user) {
+  if (user && !isMobileSocialHandoff) {
     return <Navigate to={getAuthenticatedHomePath(user.role)} replace />;
   }
 

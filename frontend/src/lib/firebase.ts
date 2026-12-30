@@ -1,5 +1,12 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { GoogleAuthProvider, getAuth, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  type AuthProvider,
+  FacebookAuthProvider,
+  GoogleAuthProvider,
+  getAuth,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 
 const defaultAuthDomain =
   typeof window !== 'undefined' &&
@@ -26,15 +33,12 @@ function getFirebaseAuth() {
   return getAuth(app);
 }
 
-export async function signInWithGoogleAndGetFirebaseToken(): Promise<{
+async function signInWithFirebaseProviderPopup(provider: AuthProvider): Promise<{
   idToken: string;
   email: string | null;
   name: string | null;
 }> {
   const auth = getFirebaseAuth();
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-
   const result = await signInWithPopup(auth, provider);
   const idToken = await result.user.getIdToken(true);
 
@@ -43,6 +47,19 @@ export async function signInWithGoogleAndGetFirebaseToken(): Promise<{
     email: result.user.email,
     name: result.user.displayName,
   };
+}
+
+export async function signInWithGoogleAndGetFirebaseToken() {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return signInWithFirebaseProviderPopup(provider);
+}
+
+export async function signInWithFacebookAndGetFirebaseToken() {
+  const provider = new FacebookAuthProvider();
+  provider.addScope('email');
+  provider.addScope('public_profile');
+  return signInWithFirebaseProviderPopup(provider);
 }
 
 export async function signOutFirebase(): Promise<void> {

@@ -43,6 +43,8 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:auth-otp-verify');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-google', [AuthController::class, 'firebaseGoogle'])->middleware('throttle:auth-login');
+    Route::post('/auth/firebase-facebook', [AuthController::class, 'firebaseFacebook'])->middleware('throttle:auth-login');
+    Route::post('/auth/firebase-mobile-handoff', [AuthController::class, 'firebaseMobileHandoff'])->middleware('throttle:auth-login');
     Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:auth-refresh');
     Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-otp-request');
     Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-otp-verify');

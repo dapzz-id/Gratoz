@@ -73,6 +73,14 @@ interface AuthContextValue {
     privacyConsent?: boolean,
     consentChallenge?: string | null
   ) => Promise<User>;
+  loginWithFacebook: (params: {
+    idToken?: string;
+    handoffCode?: string;
+    handoffState?: string;
+    turnstileToken?: string | null;
+    privacyConsent?: boolean;
+    consentChallenge?: string | null;
+  }) => Promise<User>;
   requestOtp: (
     identifier: string,
     name?: string,
@@ -478,6 +486,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
+  const loginWithFacebook = async ({
+    idToken,
+    handoffCode,
+    handoffState,
+    turnstileToken,
+    privacyConsent,
+    consentChallenge,
+  }: {
+    idToken?: string;
+    handoffCode?: string;
+    handoffState?: string;
+    turnstileToken?: string | null;
+    privacyConsent?: boolean;
+    consentChallenge?: string | null;
+  }): Promise<User> => {
+    const integrity = privacyConsent ? {} : await getPlayIntegrityPayload('auth');
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/firebase-facebook', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(idToken ? { id_token: idToken } : {}),
+        ...(handoffCode ? { handoff_code: handoffCode, handoff_state: handoffState } : {}),
+        city,
+        ...integrity,
+        ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
+        ...(privacyConsent ? { privacy_consent: true } : {}),
+        ...(consentChallenge ? { consent_challenge: consentChallenge } : {}),
+      }),
+    });
+    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
+    await refreshUnreadNotifications();
+    return res.user;
+  };
+
   const requestOtp = async (
     identifier: string,
     name?: string,
@@ -576,6 +617,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshUser,
         loginWithPassword,
         loginWithGoogle,
+        loginWithFacebook,
         requestOtp,
         verifyOtp,
         registerAccount,

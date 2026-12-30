@@ -1231,4 +1231,135 @@ class SecurityHardeningTest extends TestCase
         }
         $this->assertTrue($threw, 'Database trigger must reject negative stock writes.');
     }
+
+    public function test_firebase_facebook_auth_prevents_cross_provider_hijack_and_supports_mobile_handoff(): void
+    {
+        config()->set('services.firebase.project_id', 'gratoz');
+
+        $privKey = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        $csr = openssl_csr_new(['commonName' => 'securetoken.system.gserviceaccount.com'], $privKey);
+        $x509 = openssl_csr_sign($csr, null, $privKey, 30);
+        openssl_x509_export($x509, $certPem);
+
+        $certsUrl = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+        Http::fake([
+            $certsUrl => Http::response(['fb-kid-1' => $certPem], 200),
+        ]);
+
+        $signJwt = function (array $claims) use ($privKey): string {
+            $b64 = fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+            $h = $b64((string) json_encode(['alg' => 'RS256', 'typ' => 'JWT', 'kid' => 'fb-kid-1']));
+            $p = $b64((string) json_encode($claims));
+            $sig = '';
+            openssl_sign($h.'.'.$p, $sig, $privKey, OPENSSL_ALGO_SHA256);
+
+            return $h.'.'.$p.'.'.$b64($sig);
+        };
+
+        $now = time();
+
+        // 1. Cross-provider token (google.com) rejected by firebase-facebook endpoint
+        $googleJwt = $signJwt([
+            'aud' => 'gratoz',
+            'iss' => 'https://securetoken.google.com/gratoz',
+            'sub' => 'google-uid-cross-1',
+            'email' => 'cross@example.test',
+            'email_verified' => true,
+            'auth_time' => $now - 5,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+            'firebase' => ['sign_in_provider' => 'google.com'],
+        ]);
+
+        $this->postJson('/api/v1/auth/firebase-facebook', [
+            'id_token' => $googleJwt,
+            'privacy_consent' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors(['id_token']);
+
+        // 2. Unverified Facebook email matching existing user MUST NOT hijack that user
+        $budi = User::where('email', 'budi@gmail.com')->firstOrFail();
+        $unverifiedFbSameEmailJwt = $signJwt([
+            'aud' => 'gratoz',
+            'iss' => 'https://securetoken.google.com/gratoz',
+            'sub' => 'fb-uid-unverified-budi',
+            'name' => 'Attacker FB',
+            'email' => 'budi@gmail.com',
+            'email_verified' => false,
+            'auth_time' => $now - 5,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+            'firebase' => ['sign_in_provider' => 'facebook.com'],
+        ]);
+
+        $unverifiedRes = $this->postJson('/api/v1/auth/firebase-facebook', [
+            'id_token' => $unverifiedFbSameEmailJwt,
+            'privacy_consent' => true,
+        ])->assertOk()
+            ->assertJsonPath('user.auth_provider', 'facebook');
+
+        $this->assertNotSame($budi->id, (int) $unverifiedRes->json('user.id'));
+        $this->assertNull($unverifiedRes->json('user.email'));
+        $this->assertNull($budi->fresh()->firebase_uid);
+
+        // 3. Mobile handoff issues single-use code bound to sha256(mobile_state) & enforces UU PDP consent
+        $fbMobileJwt = $signJwt([
+            'aud' => 'gratoz',
+            'iss' => 'https://securetoken.google.com/gratoz',
+            'sub' => 'fb-uid-mobile-001',
+            'name' => 'Dewi Facebook',
+            'email' => 'dewi.fb@example.test',
+            'email_verified' => true,
+            'picture' => 'https://graph.facebook.com/123/picture?type=large',
+            'auth_time' => $now - 5,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+            'firebase' => ['sign_in_provider' => 'facebook.com'],
+        ]);
+
+        $state = 'mobile_state_abcdefghijklmnopqrstuvwxyz_123456';
+        $handoffRes = $this->postJson('/api/v1/auth/firebase-mobile-handoff', [
+            'id_token' => $fbMobileJwt,
+            'mobile_state' => $state,
+        ])->assertOk()->assertJsonStructure(['handoff_code', 'provider']);
+
+        $code = (string) $handoffRes->json('handoff_code');
+
+        // Wrong handoff_state rejected (and single-use code consumed)
+        $this->postJson('/api/v1/auth/firebase-facebook', [
+            'handoff_code' => $code,
+            'handoff_state' => 'wrong_state_value_1234567890',
+            'client_platform' => 'android',
+        ])->assertStatus(422);
+
+        // Re-issue handoff with matching state: first step triggers 428 requires_consent, retry with consent_challenge succeeds
+        $handoff2 = $this->postJson('/api/v1/auth/firebase-mobile-handoff', [
+            'id_token' => $fbMobileJwt,
+            'mobile_state' => $state,
+        ])->assertOk();
+        $code2 = (string) $handoff2->json('handoff_code');
+
+        $consentRes = $this->postJson('/api/v1/auth/firebase-facebook', [
+            'handoff_code' => $code2,
+            'handoff_state' => $state,
+            'client_platform' => 'android',
+        ])->assertStatus(428)
+            ->assertJsonPath('requires_consent', true)
+            ->assertJsonStructure(['consent_challenge']);
+
+        $challenge = (string) $consentRes->json('consent_challenge');
+
+        $mobileOk = $this->postJson('/api/v1/auth/firebase-facebook', [
+            'consent_challenge' => $challenge,
+            'privacy_consent' => true,
+            'client_platform' => 'android',
+        ])->assertOk()
+            ->assertJsonPath('user.email', 'dewi.fb@example.test')
+            ->assertJsonPath('user.auth_provider', 'facebook')
+            ->assertJsonPath('max_session_days', 365);
+
+        $this->assertNotEmpty($mobileOk->json('token'));
+    }
 }

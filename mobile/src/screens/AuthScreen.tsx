@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -36,9 +37,9 @@ import {
   UserPlus,
   Utensils,
 } from 'lucide-react-native';
-import { ApiError, apiRequest } from '../api/client';
+import { ApiError, API_BASE, apiRequest } from '../api/client';
 import {
-  AppleIconSvg,
+  FacebookIconSvg,
   GoogleIconSvg,
   GratozSmileWordmark,
   OtpPhoneIllustration,
@@ -65,7 +66,7 @@ export function AuthScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Rt>();
   const insets = useSafeAreaInsets();
-  const { user, loading: authLoading, loginWithPassword, loginWithGoogle, requestOtp, verifyOtp, registerAccount } = useAuth();
+  const { user, loading: authLoading, loginWithPassword, loginWithGoogle, loginWithFacebook, requestOtp, verifyOtp, registerAccount } = useAuth();
   const { showToast } = useToast();
   const didRedirectRef = useRef(false);
 
@@ -110,8 +111,10 @@ export function AuthScreen() {
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
-  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | 'google' | null>(null);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | 'google' | 'facebook' | null>(null);
   const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{ idToken: string; consentChallenge?: string } | null>(null);
+  const [pendingFacebookConsent, setPendingFacebookConsent] = useState<{ consentChallenge: string } | null>(null);
+  const facebookStateRef = useRef<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useMobileTurnstileConfig();
@@ -422,11 +425,72 @@ export function AuthScreen() {
     }
   };
 
-  const handleSocialPlaceholder = (provider: 'Apple') => {
-    showToast(
-      `Masuk dengan ${provider} segera hadir. Silakan gunakan Nomor HP/Email atau OTP terlebih dahulu.`,
-      'info'
-    );
+  const completeFacebookHandoff = useCallback(
+    async (opts: { handoffCode?: string; handoffState?: string; forceConsent?: boolean; consentChallenge?: string }) => {
+      setSubmitting(true);
+      try {
+        const loggedUser = await loginWithFacebook({
+          handoffCode: opts.handoffCode,
+          handoffState: opts.handoffState,
+          privacyConsent: opts.forceConsent,
+          consentChallenge: opts.consentChallenge,
+        });
+        facebookStateRef.current = null;
+        setPendingFacebookConsent(null);
+        showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
+        navigateAfterLogin(loggedUser.role);
+      } catch (err) {
+        if (err instanceof ApiError && err.requiresConsent && err.consentChallenge) {
+          setPendingFacebookConsent({ consentChallenge: err.consentChallenge });
+          setConsentModalTarget('facebook');
+          showToast(err.message, 'error');
+          return;
+        }
+        showToast(err instanceof Error ? err.message : 'Gagal masuk dengan Facebook.', 'error');
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [loginWithFacebook, showToast]
+  );
+
+  useEffect(() => {
+    const handleDeepLinkUrl = (url: string | null) => {
+      if (!url || !url.startsWith('gratoz://auth')) return;
+      const queryPart = url.split('?')[1] || '';
+      const params = new URLSearchParams(queryPart);
+      const provider = params.get('provider');
+      const code = params.get('code');
+      const state = params.get('state');
+      if (
+        provider === 'facebook' &&
+        code &&
+        state &&
+        facebookStateRef.current &&
+        state === facebookStateRef.current
+      ) {
+        void completeFacebookHandoff({ handoffCode: code, handoffState: state });
+      }
+    };
+
+    const sub = Linking.addEventListener('url', ({ url }) => handleDeepLinkUrl(url));
+    void Linking.getInitialURL().then((url) => handleDeepLinkUrl(url ?? null));
+    return () => sub.remove();
+  }, [completeFacebookHandoff]);
+
+  const handleFacebookLogin = async () => {
+    const state =
+      Math.random().toString(36).slice(2, 14) + Math.random().toString(36).slice(2, 14);
+    facebookStateRef.current = state;
+    const isDevApi = API_BASE.includes('api-dev.gratoz.com');
+    const siteOrigin = isDevApi ? 'https://dev.gratoz.com' : 'https://gratoz.com';
+    const targetUrl = `${siteOrigin}/login?mobile_social=facebook&mobile_state=${encodeURIComponent(state)}`;
+    try {
+      await Linking.openURL(targetUrl);
+    } catch {
+      facebookStateRef.current = null;
+      showToast('Tidak dapat membuka browser untuk autentikasi Facebook.', 'error');
+    }
   };
 
   // =========================================================================
@@ -830,11 +894,12 @@ export function AuthScreen() {
                     <Text style={styles.socialBtnText}>Google</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    onPress={() => handleSocialPlaceholder('Apple')}
+                    onPress={() => void handleFacebookLogin()}
+                    disabled={submitting}
                     style={styles.socialBtn}
                   >
-                    <AppleIconSvg size={17} color={COLORS.slate900} />
-                    <Text style={styles.socialBtnText}>Apple</Text>
+                    <FacebookIconSvg size={17} />
+                    <Text style={styles.socialBtnText}>Facebook</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -1323,6 +1388,11 @@ export function AuthScreen() {
             void handleVerifyOtp(true);
           } else if (target === 'google' && pendingGoogleAuth) {
             void handleGoogleLogin(true, pendingGoogleAuth);
+          } else if (target === 'facebook' && pendingFacebookConsent) {
+            void completeFacebookHandoff({
+              forceConsent: true,
+              consentChallenge: pendingFacebookConsent.consentChallenge,
+            });
           }
         }}
       />
