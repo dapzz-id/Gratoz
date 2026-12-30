@@ -465,6 +465,7 @@ export function CategoryOffersScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState(route.params?.query || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(() => (route.params?.query || '').trim());
   const [sort, setSort] = useState<'featured' | 'nearest' | 'popular' | 'newest'>(
     isRealtimeActive ? 'nearest' : 'featured'
   );
@@ -522,34 +523,57 @@ export function CategoryOffersScreen() {
     }
   }, [isRealtimeActive]);
 
-  const loadOffers = useCallback(async () => {
-    if (!isFood && !isFun) {
-      setLoading(false);
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (!trimmed) {
+      setDebouncedSearch('');
       return;
     }
-    try {
-      const qs = new URLSearchParams();
-      qs.set('category', slug);
-      qs.set('city', effectiveCity);
-      qs.set('sort', sort);
-      if (userCoords) {
-        qs.set('lat', String(userCoords.lat));
-        qs.set('lng', String(userCoords.lng));
-      }
-      if (search.trim()) qs.set('search', search.trim());
+    if (trimmed.length < 2) return;
+    const timer = setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-      const res = await apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`);
-      setOffers(res.offers || []);
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Gagal memuat penawaran.', 'error');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [effectiveCity, isFood, isFun, search, showToast, slug, sort, userCoords]);
+  const loadOffers = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!isFood && !isFun) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const qs = new URLSearchParams();
+        qs.set('category', slug);
+        qs.set('city', effectiveCity);
+        qs.set('sort', sort);
+        if (userCoords) {
+          qs.set('lat', String(userCoords.lat));
+          qs.set('lng', String(userCoords.lng));
+        }
+        if (debouncedSearch) qs.set('search', debouncedSearch);
+
+        const res = await apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`, {
+          signal,
+        });
+        setOffers(res.offers || []);
+      } catch (e: unknown) {
+        if (signal?.aborted) return;
+        showToast(e instanceof Error ? e.message : 'Gagal memuat penawaran.', 'error');
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [debouncedSearch, effectiveCity, isFood, isFun, showToast, slug, sort, userCoords]
+  );
 
   useEffect(() => {
-    loadOffers();
+    const controller = new AbortController();
+    void loadOffers(controller.signal);
+    return () => controller.abort();
   }, [loadOffers]);
 
   const filteredFoodOffers = useMemo(() => {

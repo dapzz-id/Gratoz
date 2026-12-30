@@ -551,6 +551,7 @@ export function CategoryOffersPage() {
   const [allFunPool, setAllFunPool] = useState<Offer[]>([]);
   const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(() => (searchParams.get('q') || '').trim());
   const [sort, setSort] = useState<'featured' | 'nearest' | 'popular' | 'newest'>(() =>
     isRealtimeActive ? 'nearest' : 'featured'
   );
@@ -604,7 +605,21 @@ export function CategoryOffersPage() {
   }, [isRealtimeActive]);
 
   useEffect(() => {
+    const trimmed = search.trim();
+    if (!trimmed) {
+      setDebouncedSearch('');
+      return;
+    }
+    if (trimmed.length < 2) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     async function load() {
       setLoading(true);
       try {
@@ -618,12 +633,14 @@ export function CategoryOffersPage() {
         }
         if (!isFood && !isFun && subcategory !== 'Semua') qs.set('subcategory', subcategory);
         if (isFun && !isMobileView && subcategory !== 'Semua') qs.set('subcategory', subcategory);
-        if (search.trim()) qs.set('search', search.trim());
+        if (debouncedSearch) qs.set('search', debouncedSearch);
 
-        const res = await apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`);
+        const res = await apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`, {
+          signal: controller.signal,
+        });
         if (active) setOffers(res.offers);
       } catch {
-        // ignore
+        // ignore abort / transient error
       } finally {
         if (active) setLoading(false);
       }
@@ -631,8 +648,9 @@ export function CategoryOffersPage() {
     load();
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [slug, subcategory, effectiveCity, search, sort, userCoords, isFood, isMobileView]);
+  }, [slug, subcategory, effectiveCity, debouncedSearch, sort, userCoords, isFood, isFun, isMobileView]);
 
   const filteredFoodOffers = useMemo(() => {
     if (!isFood) return offers;

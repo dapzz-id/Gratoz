@@ -136,6 +136,9 @@ const DEFAULT_TRENDING = [
   'Spa & Relaksasi',
 ];
 
+const SUGGEST_CACHE_TTL_MS = 60_000;
+const suggestCache = new Map<string, { data: SearchSuggestResponse; expiresAt: number }>();
+
 export function CommandPaletteModal() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -294,19 +297,35 @@ export function CommandPaletteModal() {
     return () => window.clearTimeout(id);
   }, [open]);
 
-  // Live debounced search suggestion fetch
+  // Live debounced search suggestion fetch (350ms debounce + 60s memory cache + min 2 chars)
   useEffect(() => {
     if (!open) return;
-    const trimmed = query.trim();
+    const rawTrimmed = query.trim();
+    // Avoid hitting server for a single character; fall back to cached popular feed + local commands
+    const effectiveKey = rawTrimmed.length === 1 ? '' : rawTrimmed;
+    const cacheKey = effectiveKey.toLowerCase();
+
+    const cached = suggestCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      setData(cached.data);
+      setLoading(false);
+      setActiveIndex(0);
+      return;
+    }
+
     const controller = new AbortController();
     setLoading(true);
 
     const timer = window.setTimeout(async () => {
       try {
         const res = await apiRequest<SearchSuggestResponse>(
-          `/search/suggest?q=${encodeURIComponent(trimmed)}&limit=6`,
+          `/search/suggest?q=${encodeURIComponent(effectiveKey)}&limit=6`,
           { signal: controller.signal }
         );
+        suggestCache.set(cacheKey, {
+          data: res,
+          expiresAt: Date.now() + SUGGEST_CACHE_TTL_MS,
+        });
         setData(res);
         setActiveIndex(0);
       } catch {
@@ -314,7 +333,7 @@ export function CommandPaletteModal() {
       } finally {
         setLoading(false);
       }
-    }, trimmed ? 180 : 0);
+    }, effectiveKey ? 350 : 0);
 
     return () => {
       window.clearTimeout(timer);

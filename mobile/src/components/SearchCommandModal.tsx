@@ -52,6 +52,9 @@ const DEFAULT_TRENDING = [
   'Spa & Relaksasi',
 ];
 
+const SUGGEST_CACHE_TTL_MS = 60_000;
+const suggestCache = new Map<string, { data: SearchSuggestResponse; expiresAt: number }>();
+
 interface SuggestOffer {
   id: number;
   slug: string;
@@ -143,23 +146,37 @@ export function SearchCommandModal({
 
   useEffect(() => {
     if (!visible) return;
-    const trimmed = query.trim();
+    const rawTrimmed = query.trim();
+    const effectiveKey = rawTrimmed.length === 1 ? '' : rawTrimmed;
+    const cacheKey = effectiveKey.toLowerCase();
+
+    const cached = suggestCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      setData(cached.data);
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     setLoading(true);
 
     const timer = setTimeout(async () => {
       try {
         const res = await apiRequest<SearchSuggestResponse>(
-          `/search/suggest?q=${encodeURIComponent(trimmed)}&limit=6`,
+          `/search/suggest?q=${encodeURIComponent(effectiveKey)}&limit=6`,
           { signal: controller.signal }
         );
+        suggestCache.set(cacheKey, {
+          data: res,
+          expiresAt: Date.now() + SUGGEST_CACHE_TTL_MS,
+        });
         setData(res);
       } catch {
         // ignore abort or transient network errors
       } finally {
         setLoading(false);
       }
-    }, trimmed ? 180 : 0);
+    }, effectiveKey ? 350 : 0);
 
     return () => {
       clearTimeout(timer);
