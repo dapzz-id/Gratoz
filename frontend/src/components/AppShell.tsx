@@ -689,16 +689,63 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <footer className="bg-white border-t border-slate-200 mt-14">
         <div className="max-w-7xl mx-auto px-6 py-10 grid grid-cols-1 md:grid-cols-4 gap-8 text-sm">
-          <div className="md:col-span-2 space-y-2.5">
-            <GratozLogo subtitle="Manfaat Nyata. Peluang Bersama." />
+          <div className="md:col-span-2 space-y-3.5">
+            <GratozLogo subtitle="Cari Gratis? Gratoz ajaa!" />
             <p className="text-xs text-slate-500 max-w-md leading-relaxed">
               Platform manfaat konsumen dan peluang mitra lintas gerai makanan (<strong>GRATOZ FOOD</strong>) dan hiburan (<strong>GRATOZ FUN</strong>). Transparan, ringan tanpa wajib unggah KTP, serta gratis tanpa kewajiban pembelian tersembunyi.
+            </p>
+            <div className="pt-1 flex flex-wrap items-center gap-3">
+              <a
+                href="https://play.google.com/store/apps/dev?id=5994771903958729785"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Unduh aplikasi GRATOZ di Google Play Store"
+                className="gratoz-press inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-950 hover:bg-slate-900 text-white shadow-sm border border-slate-800 transition"
+              >
+                <svg
+                  width="22"
+                  height="24"
+                  viewBox="0 0 24 26"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  aria-hidden="true"
+                  className="shrink-0"
+                >
+                  <path
+                    d="M1.1 1.4C0.8 1.7 0.6 2.2 0.6 2.8V23.2C0.6 23.8 0.8 24.3 1.1 24.6L1.3 24.7L12.7 13.3V13V12.7L1.3 1.3L1.1 1.4Z"
+                    fill="#32BBFF"
+                  />
+                  <path
+                    d="M16.5 17.1L12.7 13.3V13V12.7L16.5 8.9L16.6 9L21.1 11.5C22.4 12.2 22.4 13.5 21.1 14.3L16.6 16.9L16.5 17.1Z"
+                    fill="#FFCE00"
+                  />
+                  <path
+                    d="M16.6 16.9L12.7 13L1.1 24.6C1.5 25 2.2 25.1 3.1 24.6L16.6 16.9Z"
+                    fill="#F04A48"
+                  />
+                  <path
+                    d="M16.6 9.1L3.1 1.4C2.2 0.9 1.5 1 1.1 1.4L12.7 13L16.6 9.1Z"
+                    fill="#00E676"
+                  />
+                </svg>
+                <span className="flex flex-col leading-tight text-left">
+                  <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-300">
+                    Tersedia di
+                  </span>
+                  <span className="text-[13.5px] font-extrabold tracking-tight text-white">
+                    Google Play
+                  </span>
+                </span>
+              </a>
+            </div>
+            <p className="text-[11.5px] font-semibold text-slate-500">
+              Di bawah naungan <strong className="text-slate-800">CV. Transforma Alam Kreasi</strong>
             </p>
           </div>
           <div className="space-y-2">
             <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Kategori Aktif</h4>
             <ul className="space-y-1.5 text-xs text-slate-600">
-              <li><Link to="/category/food" className="hover:text-[#0B7A4B]">GRATOZ FOOD (Makanan & Minuman)</Link></li>
+              <li><Link to="/category/food" className="hover:text-[#0B7A4B]">GRATOZ FOOD (Makanan &amp; Minuman)</Link></li>
               <li><Link to="/category/fun" className="hover:text-violet-700">GRATOZ FUN (Karaoke, Biliar, Wahana)</Link></li>
               <li><Link to="/categories" className="hover:text-slate-900">Kategori Segera Hadir (5)</Link></li>
             </ul>
@@ -706,15 +753,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="space-y-2">
             <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Ekosistem</h4>
             <ul className="space-y-1.5 text-xs text-slate-600">
-              <li><Link to="/business" className="hover:text-[#0B7A4B]">GRATOZ Business (Portal Mitra & Kasir)</Link></li>
-              <li><Link to="/marketing" className="hover:text-[#0B7A4B]">Marketing & Partnership Operations</Link></li>
+              <li><Link to="/business" className="hover:text-[#0B7A4B]">GRATOZ Business (Portal Mitra &amp; Kasir)</Link></li>
+              <li><Link to="/marketing" className="hover:text-[#0B7A4B]">Marketing &amp; Partnership Operations</Link></li>
               <li><Link to="/management" className="hover:text-[#0B7A4B]">Executive Management Analytics</Link></li>
-              <li><Link to="/admin" className="hover:text-[#0B7A4B]">Admin Operasional & Moderasi</Link></li>
-              <li><Link to="/vouchers" className="hover:text-[#0B7A4B]">Voucher Saya & QR Dinamis</Link></li>
+              <li><Link to="/admin" className="hover:text-[#0B7A4B]">Admin Operasional &amp; Moderasi</Link></li>
+              <li><Link to="/vouchers" className="hover:text-[#0B7A4B]">Voucher Saya &amp; QR Dinamis</Link></li>
               <li><Link to="/terms" className="hover:text-[#0B7A4B]">Syarat &amp; Ketentuan (Terms)</Link></li>
               <li><Link to="/privacy" className="hover:text-[#0B7A4B]">Kebijakan Privasi &amp; UU PDP</Link></li>
               <li><Link to="/account" className="hover:text-[#0B7A4B]">Pusat Bantuan &amp; Hak Data</Link></li>
             </ul>
+          </div>
+        </div>
+        <div className="border-t border-slate-100 bg-slate-50/70">
+          <div className="max-w-7xl mx-auto px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11.5px] text-slate-500">
+            <span>&copy; {new Date().getFullYear()} GRATOZ. Di bawah naungan <strong className="text-slate-700">CV. Transforma Alam Kreasi</strong>.</span>
+            <span>Cari Gratis? Gratoz ajaa!</span>
           </div>
         </div>
       </footer>
