@@ -22,7 +22,6 @@ import {
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { FoodGlyph, FunTicketsGlyph } from './CategoryIcon';
 import { CityDropdown } from './CustomSelect';
 import { CommandPaletteModal, openCommandPalette } from './CommandPaletteModal';
 import { GratozLogo } from './GratozLogo';
@@ -56,19 +55,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
   const location = useLocation();
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
-      }
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
-        setSearchOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -115,12 +108,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         (location.pathname.startsWith('/admin') && isAdminAuthorized) ||
         location.pathname.startsWith('/vouchers/') ||
         (location.pathname === '/' && Boolean(user))));
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = searchTerm.trim();
-    navigate(q ? `/category/food?q=${encodeURIComponent(q)}` : '/categories');
-  };
 
   const isActivePath = (path: string) => {
     if (path === '/') return location.pathname === '/';
@@ -481,82 +468,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>Beranda</span>
             </Link>
 
-            <div className="relative" ref={searchRef}>
-              <button
-                type="button"
-                onClick={() => setSearchOpen((v) => !v)}
-                className={`px-4 py-2 rounded-full text-[13.5px] inline-flex items-center gap-2 transition cursor-pointer ${
-                  isActivePath('/categories') || isActivePath('/category/')
-                    ? 'bg-gradient-to-b from-[#0C7D4C] to-[#044B2F] text-white font-bold shadow-sm'
-                    : searchOpen
-                    ? 'bg-emerald-50 text-[#0B7A4B] font-bold'
-                    : 'font-semibold text-slate-700 hover:text-[#044B2F] hover:bg-emerald-50/70'
-                }`}
-              >
-                <Search className="w-4 h-4 stroke-[2.2]" />
-                <span>Jelajahi</span>
-              </button>
-
-              {searchOpen && (
-                <div className="gratoz-dropdown-left absolute left-0 mt-2.5 w-80 bg-white rounded-2xl border border-slate-200/90 shadow-[0_18px_42px_-12px_rgba(15,23,42,0.22)] p-3 z-50 space-y-2.5">
-                  <form
-                    onSubmit={(e) => {
-                      handleSearchSubmit(e);
-                      setSearchOpen(false);
-                    }}
-                    className="relative"
-                  >
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      autoFocus
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      placeholder="Cari makanan, hiburan, atau mitra..."
-                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-100/90 border border-transparent focus:border-[#0B7A4B] focus:bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition"
-                    />
-                  </form>
-                  <div className="grid grid-cols-2 gap-1.5 text-xs">
-                    <Link
-                      to="/category/food"
-                      onClick={() => setSearchOpen(false)}
-                      className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] font-bold flex items-center gap-2"
-                    >
-                      <FoodGlyph className="w-3.5 h-3.5 shrink-0" />
-                      FOOD Gratis
-                    </Link>
-                    <Link
-                      to="/category/fun"
-                      onClick={() => setSearchOpen(false)}
-                      className="px-3 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 font-bold flex items-center gap-2"
-                    >
-                      <FunTicketsGlyph className="w-3.5 h-3.5 shrink-0" cutoutColor="#F5F3FF" />
-                      FUN Gratis
-                    </Link>
-                  </div>
-                  <Link
-                    to="/categories"
-                    onClick={() => setSearchOpen(false)}
-                    className="block text-center py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-[11.5px] font-bold text-slate-700"
-                  >
-                    Lihat Semua Kategori →
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchOpen(false);
-                      openCommandPalette(searchTerm);
-                    }}
-                    className="w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] text-[11.5px] font-extrabold flex items-center justify-between transition cursor-pointer"
-                  >
-                    <span>Pencarian Cerdas &amp; Aksi Cepat</span>
-                    <kbd className="px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-[10px]">
-                      Ctrl+K
-                    </kbd>
-                  </button>
-                </div>
-              )}
-            </div>
+            <Link
+              to="/categories"
+              className={`px-4 py-2 rounded-full text-[13.5px] font-semibold inline-flex items-center gap-2 transition ${
+                isActivePath('/categories') || isActivePath('/category/')
+                  ? 'bg-gradient-to-b from-[#0E8352] to-[#065F3B] text-white font-bold shadow-sm'
+                  : 'text-slate-700 hover:text-[#044B2F] hover:bg-emerald-50/70'
+              }`}
+            >
+              <Grid2x2 className="w-4 h-4 stroke-[2.1]" />
+              <span>Kategori</span>
+            </Link>
 
             <Link
               to="/vouchers"
@@ -589,11 +511,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => openCommandPalette()}
               title="Pencarian Cerdas & Command Palette (Ctrl+K / Cmd+K)"
-              className="hidden xl:inline-flex items-center gap-2 px-3 py-2 rounded-full border border-slate-200/90 hover:border-emerald-300 bg-slate-50/90 hover:bg-white text-xs text-slate-500 hover:text-slate-800 transition cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-slate-200/90 hover:border-emerald-300 bg-slate-50/90 hover:bg-white text-xs text-slate-500 hover:text-slate-800 transition cursor-pointer"
             >
               <Search className="w-3.5 h-3.5 text-[#0B7A4B]" />
-              <span className="font-semibold">Cari cepat...</span>
-              <kbd className="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600">
+              <span className="font-semibold">Cari promo, mitra...</span>
+              <kbd className="hidden xl:inline-block px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600">
                 Ctrl+K
               </kbd>
             </button>
