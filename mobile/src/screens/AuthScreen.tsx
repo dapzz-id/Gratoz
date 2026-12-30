@@ -65,8 +65,9 @@ export function AuthScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Rt>();
   const insets = useSafeAreaInsets();
-  const { loginWithPassword, loginWithGoogle, requestOtp, verifyOtp, registerAccount } = useAuth();
+  const { user, loading: authLoading, loginWithPassword, loginWithGoogle, requestOtp, verifyOtp, registerAccount } = useAuth();
   const { showToast } = useToast();
+  const didRedirectRef = useRef(false);
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>(
     route.params?.initialMode === 'register' ? 'register' : 'login'
@@ -132,6 +133,7 @@ export function AuthScreen() {
   };
 
   const navigateAfterLogin = (role: string) => {
+    didRedirectRef.current = true;
     if (role === 'partner_owner' || role === 'partner_staff') {
       navigation.replace('BusinessPortal');
     } else if (role === 'marketing') {
@@ -144,6 +146,16 @@ export function AuthScreen() {
       navigation.navigate('MainTabs', { screen: 'HomeTab' });
     }
   };
+
+  useEffect(() => {
+    if (!authLoading && user && !didRedirectRef.current) {
+      navigateAfterLogin(user.role);
+    }
+  }, [authLoading, user]);
+
+  if (user) {
+    return <View style={[styles.root, { backgroundColor: COLORS.forest }]} />;
+  }
 
   const handlePasswordLogin = async (forceConsent?: boolean) => {
     if (!identifier.trim() || !password) {

@@ -445,6 +445,7 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame($voucherUid, $claimNotif['data']['voucher_uid'] ?? null);
 
         // User without privacy_consent_at is blocked from receiving a token until consenting
+        \Illuminate\Support\Facades\Auth::forgetGuards();
         $noConsentUser = User::create([
             'name' => 'Belum Setuju UU PDP',
             'email' => 'belum.setuju@example.test',
@@ -838,5 +839,46 @@ class SecurityHardeningTest extends TestCase
         $apiSitemap = $this->get('/api/v1/seo/sitemap.xml');
         $apiSitemap->assertOk();
         $this->assertStringContainsString('/terms</loc>', $apiSitemap->getContent());
+    }
+
+    public function test_authenticated_users_cannot_access_login_register_or_otp_endpoints(): void
+    {
+        $member = User::where('email', 'budi@gmail.com')->firstOrFail();
+        $token = $member->createToken('active-session')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/auth/login', [
+                'identifier' => 'budi@gmail.com',
+                'password' => 'password',
+            ])
+            ->assertForbidden();
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/auth/register', [
+                'name' => 'Duplicate Session',
+                'email' => 'dup.session@example.test',
+                'password' => 'StrongPass99!',
+                'privacy_consent' => true,
+            ])
+            ->assertForbidden();
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/auth/otp/request', [
+                'identifier' => '081234567890',
+            ])
+            ->assertForbidden();
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/auth/otp/verify', [
+                'identifier' => '081234567890',
+                'code' => '123456',
+            ])
+            ->assertForbidden();
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/auth/firebase-google', [
+                'id_token' => 'dummy-token',
+            ])
+            ->assertForbidden();
     }
 }

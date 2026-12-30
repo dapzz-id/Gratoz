@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -29,6 +30,7 @@ class AuthController extends Controller
 
     public function requestOtp(Request $request, TurnstileService $turnstile, PlayIntegrityService $playIntegrity): JsonResponse
     {
+        $this->ensureGuestSession($request);
         $this->verifyClientProtection($request, $turnstile, $playIntegrity);
 
         $validated = $request->validate([
@@ -74,6 +76,8 @@ class AuthController extends Controller
 
     public function verifyOtp(Request $request): JsonResponse
     {
+        $this->ensureGuestSession($request);
+
         $validated = $request->validate([
             'identifier' => ['required', 'string', 'max:150'],
             'code' => ['required', 'string', 'size:6'],
@@ -192,6 +196,7 @@ class AuthController extends Controller
 
     public function login(Request $request, TurnstileService $turnstile, PlayIntegrityService $playIntegrity): JsonResponse
     {
+        $this->ensureGuestSession($request);
         $this->verifyClientProtection($request, $turnstile, $playIntegrity);
 
         $validated = $request->validate([
@@ -264,6 +269,8 @@ class AuthController extends Controller
         TurnstileService $turnstile,
         PlayIntegrityService $playIntegrity,
     ): JsonResponse {
+        $this->ensureGuestSession($request);
+
         $validated = $request->validate([
             'id_token' => ['required', 'string', 'max:8192'],
             'city' => ['nullable', 'string', 'max:80'],
@@ -427,6 +434,20 @@ class AuthController extends Controller
         ]);
     }
 
+    private function ensureGuestSession(Request $request): void
+    {
+        $bearer = $request->bearerToken();
+        if (! $bearer) {
+            return;
+        }
+
+        $accessToken = PersonalAccessToken::findToken($bearer);
+        $user = $accessToken?->tokenable;
+        if ($accessToken && $user instanceof User && ($user->account_status ?? 'active') !== 'suspended') {
+            abort(403, 'Anda sudah masuk ke akun GRATOZ. Silakan keluar terlebih dahulu sebelum masuk atau mendaftar akun lain.');
+        }
+    }
+
     private function verifyClientProtection(
         Request $request,
         TurnstileService $turnstile,
@@ -565,6 +586,7 @@ class AuthController extends Controller
 
     public function register(Request $request, TurnstileService $turnstile): JsonResponse
     {
+        $this->ensureGuestSession($request);
         $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
 
         $validated = $request->validate([

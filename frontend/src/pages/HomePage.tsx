@@ -1474,14 +1474,6 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                       <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
                       GRATOZ Business
                     </Link>
-                    <Link
-                      to="/business/staff-login"
-                      onClick={() => setMemberDrawerOpen(false)}
-                      className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition"
-                    >
-                      <QrCode className="w-4 h-4 text-slate-400 shrink-0" />
-                      Login Staff Mitra
-                    </Link>
                     {user.role === 'admin' && (
                       <Link
                         to="/admin"

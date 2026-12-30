@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { GuestOnlyRoute } from './components/GuestOnlyRoute';
 import { LiveUpdateWatcher } from './components/LiveUpdateWatcher';
 import { SeoManager } from './components/SeoManager';
 import { UserGuideProvider } from './components/UserGuideModal';
@@ -60,11 +61,11 @@ export function App() {
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
-              <Route path="/login" element={<AuthPage />} />
-              <Route path="/register" element={<AuthPage />} />
+              <Route path="/login" element={<GuestOnlyRoute><AuthPage /></GuestOnlyRoute>} />
+              <Route path="/register" element={<GuestOnlyRoute><AuthPage /></GuestOnlyRoute>} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/business" element={<BusinessPortalPage />} />
-              <Route path="/business/staff-login" element={<StaffLoginPage />} />
+              <Route path="/business/staff-login" element={<GuestOnlyRoute><StaffLoginPage /></GuestOnlyRoute>} />
               <Route path="/marketing" element={<MarketingPortalPage />} />
               <Route path="/management" element={<ManagementPortalPage />} />
               <Route path="/admin" element={<AdminPortalPage />} />

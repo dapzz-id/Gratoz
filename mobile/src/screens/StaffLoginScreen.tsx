@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -27,12 +27,30 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 export function StaffLoginScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
-  const { loginWithPassword } = useAuth();
+  const { user, loading: authLoading, loginWithPassword } = useAuth();
   const { showToast } = useToast();
+  const didRedirectRef = useRef(false);
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!authLoading && user && !didRedirectRef.current) {
+      didRedirectRef.current = true;
+      if (user.role === 'partner_owner' || user.role === 'partner_staff') {
+        navigation.replace('BusinessPortal');
+      } else if (user.role === 'admin') {
+        navigation.replace('AdminPortal');
+      } else {
+        navigation.navigate('MainTabs', { screen: 'HomeTab' });
+      }
+    }
+  }, [authLoading, user, navigation]);
+
+  if (user) {
+    return <View style={styles.root} />;
+  }
 
   const handleLogin = async () => {
     if (!identifier.trim() || !password) {
@@ -41,8 +59,9 @@ export function StaffLoginScreen() {
     }
     setLoading(true);
     try {
-      const user = await loginWithPassword(identifier.trim(), password);
-      showToast(`Login petugas berhasil: ${user.name}`, 'success');
+      const loggedUser = await loginWithPassword(identifier.trim(), password);
+      didRedirectRef.current = true;
+      showToast(`Login petugas berhasil: ${loggedUser.name}`, 'success');
       navigation.replace('BusinessPortal');
     } catch (e: unknown) {
       showToast(e instanceof Error ? e.message : 'Login gagal.', 'error');
