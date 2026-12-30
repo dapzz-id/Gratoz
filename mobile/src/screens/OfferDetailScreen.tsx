@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   Image,
   Linking,
@@ -72,8 +73,34 @@ export function OfferDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [syncedBalance, setSyncedBalance] = useState<number | null>(null);
   const claimFee = eligibility?.claim_fee ?? 0;
-  const balance = Number(user?.wallet_balance ?? 0);
+  const balance = syncedBalance ?? Number(user?.wallet_balance ?? 0);
+
+  const syncLiveBalance = useCallback(async (): Promise<number> => {
+    if (!user) return 0;
+    try {
+      const wRes = await apiRequest<{ wallet_balance: number }>('/wallet');
+      if (typeof wRes.wallet_balance === 'number') {
+        setSyncedBalance(wRes.wallet_balance);
+        if (wRes.wallet_balance !== Number(user.wallet_balance ?? 0)) {
+          void refreshUser();
+        }
+        return wRes.wallet_balance;
+      }
+    } catch {
+      // Fallback to cached balance
+    }
+    return Number(user.wallet_balance ?? 0);
+  }, [refreshUser, user]);
+
+  useEffect(() => {
+    if (!user) {
+      setSyncedBalance(null);
+      return;
+    }
+    void syncLiveBalance();
+  }, [syncLiveBalance, user]);
 
   const loadDetail = useCallback(async (forceRefresh = false) => {
     try {
@@ -174,20 +201,8 @@ export function OfferDetailScreen() {
     }
   };
 
-  const handleClaim = async () => {
+  const executeClaim = async () => {
     if (!offer) return;
-    if (!user) {
-      promptMobileAuth({
-        reason: 'required',
-        feature: 'Mengklaim Voucher',
-      });
-      return;
-    }
-    if (balance < claimFee) {
-      showToast(`Saldo Anda ${formatRupiah(balance)}. Klaim membutuhkan ${formatRupiah(claimFee)}, silakan top-up dulu.`, 'info');
-      setWalletOpen(true);
-      return;
-    }
     setClaiming(true);
     try {
       const integrity = await getPlayIntegrityPayload('voucher_claim');
@@ -215,6 +230,66 @@ export function OfferDetailScreen() {
     } finally {
       setClaiming(false);
     }
+  };
+
+  const handleClaim = async () => {
+    if (!offer) return;
+    if (!user) {
+      promptMobileAuth({
+        reason: 'required',
+        feature: 'Membeli Tiket Voucher',
+      });
+      return;
+    }
+
+    const liveBalance = await syncLiveBalance();
+
+    if (liveBalance < claimFee) {
+      Alert.alert(
+        'Saldo Gratoz Belum Mencukupi',
+        `Harga 1 tiket voucher: ${formatRupiah(claimFee)}\nSaldo saat ini: ${formatRupiah(liveBalance)}\nKekurangan: ${formatRupiah(claimFee - liveBalance)}\n\nIsi Saldo Gratoz Anda terlebih dahulu (min. Rp 2.000 via QRIS).`,
+        [
+          { text: 'Nanti Saja', style: 'cancel' },
+          { text: 'Top-up Saldo', onPress: () => setWalletOpen(true) },
+        ],
+      );
+      return;
+    }
+
+    const branchLabel =
+      offer.branches?.find((b) => b.id === selectedBranchId)?.name ||
+      offer.partner?.name ||
+      'Mitra GRATOZ';
+
+    const summaryLines = [
+      `Penawaran: ${offer.title}`,
+      `Mitra: ${branchLabel}`,
+      'Tiket: 1 Tiket Voucher (1 makanan/minuman/hiburan)',
+      ...(offer.reservation_mode !== 'none'
+        ? [`Jadwal: ${formatDateId(selectedDate)} • ${selectedSlot} (${partySize} org)`]
+        : []),
+      ...(claimFee > 0
+        ? [
+            `Harga Tiket: ${formatRupiah(claimFee)} (potong saldo)`,
+            `Saldo Saat Ini: ${formatRupiah(liveBalance)}`,
+            `Sisa Saldo: ${formatRupiah(liveBalance - claimFee)}`,
+          ]
+        : ['Biaya Klaim: GRATIS (Rp 0)']),
+    ];
+
+    Alert.alert(
+      claimFee > 0 ? 'Konfirmasi Pembelian Tiket Voucher' : 'Konfirmasi Klaim Voucher',
+      summaryLines.join('\n'),
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: claimFee > 0 ? `Beli • ${formatRupiah(claimFee)}` : 'Konfirmasi Klaim',
+          onPress: () => {
+            void executeClaim();
+          },
+        },
+      ],
+    );
   };
 
   if (loading) {
@@ -748,7 +823,13 @@ export function OfferDetailScreen() {
           )}
         </TouchableOpacity>
       </View>
-      <WalletTopupModal visible={walletOpen} onClose={() => setWalletOpen(false)} />
+      <WalletTopupModal
+        visible={walletOpen}
+        onClose={() => {
+          setWalletOpen(false);
+          void syncLiveBalance();
+        }}
+      />
     </View>
   );
 }

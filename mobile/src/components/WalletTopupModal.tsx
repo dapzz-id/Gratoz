@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Linking,
   Modal,
   ScrollView,
@@ -313,6 +314,9 @@ export function WalletTopupModal({ visible, onClose, initialTab = 'topup' }: Wal
     try {
       const data = await apiRequest<WalletSummaryResponse>('/wallet');
       setSummary(data);
+      if (typeof data.wallet_balance === 'number' && data.wallet_balance !== Number(user?.wallet_balance ?? 0)) {
+        void refreshUser();
+      }
 
       if (!preserveSelection) {
         const pendingOrRetryable = data.topups.find(
@@ -536,21 +540,34 @@ export function WalletTopupModal({ visible, onClose, initialTab = 'topup' }: Wal
     }
   };
 
-  const handleCancelTopup = async () => {
+  const handleCancelTopup = () => {
     if (!activeTopup) return;
-    setCancelling(true);
-    try {
-      const res = await apiRequest<{ topup: WalletTopup }>(`/wallet/topups/${activeTopup.id}/cancel`, {
-        method: 'POST',
-      });
-      setActiveTopup(res.topup);
-      showToast('Transaksi top-up dibatalkan.', 'info');
-      await loadWallet(true);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal membatalkan transaksi.', 'error');
-    } finally {
-      setCancelling(false);
-    }
+    Alert.alert(
+      'Batalkan Pembayaran Top-up?',
+      `Tagihan ${activeTopup.reference_id} (${formatIdr(activeTopup.amount)}) akan dibatalkan.`,
+      [
+        { text: 'Kembali', style: 'cancel' },
+        {
+          text: 'Ya, Batalkan',
+          style: 'destructive',
+          onPress: async () => {
+            setCancelling(true);
+            try {
+              const res = await apiRequest<{ topup: WalletTopup }>(`/wallet/topups/${activeTopup.id}/cancel`, {
+                method: 'POST',
+              });
+              setActiveTopup(res.topup);
+              showToast('Transaksi top-up dibatalkan.', 'info');
+              await loadWallet(true);
+            } catch (err) {
+              showToast(err instanceof Error ? err.message : 'Gagal membatalkan transaksi.', 'error');
+            } finally {
+              setCancelling(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const handleOpenReceipt = async (target: WalletTopup) => {

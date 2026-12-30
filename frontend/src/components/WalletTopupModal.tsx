@@ -22,6 +22,7 @@ import {
 import { ApiError, apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { dispatchAuthPrompt } from '../context/AuthPromptContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import { PaymentMethodLogo } from './PaymentMethodLogo';
 import type {
@@ -270,6 +271,7 @@ function buildFallbackReceipt(
 
 export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: WalletTopupModalProps) {
   const { user, refreshUser } = useAuth();
+  const { confirm } = useConfirm();
   const { showToast } = useToast();
 
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
@@ -343,6 +345,9 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
     try {
       const data = await apiRequest<WalletSummaryResponse>('/wallet');
       setSummary(data);
+      if (typeof data.wallet_balance === 'number' && data.wallet_balance !== Number(user?.wallet_balance ?? 0)) {
+        void refreshUser();
+      }
 
       if (!preserveSelection) {
         const pendingOrRetryable = data.topups.find(
@@ -596,6 +601,15 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
 
   const handleCancelTopup = async () => {
     if (!activeTopup) return;
+    const ok = await confirm({
+      title: 'Batalkan Pembayaran Top-up?',
+      description: `Tagihan ${activeTopup.reference_id} sebesar ${formatIdr(activeTopup.amount)} akan dibatalkan dan tidak dapat dilanjutkan.`,
+      confirmLabel: 'Ya, Batalkan',
+      cancelLabel: 'Kembali',
+      tone: 'danger',
+      icon: 'warning',
+    });
+    if (!ok) return;
     setCancelling(true);
     try {
       const res = await apiRequest<{ topup: WalletTopup }>(`/wallet/topups/${activeTopup.id}/cancel`, {

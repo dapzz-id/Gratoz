@@ -23,6 +23,7 @@ import { FoodGlyph, FunTicketsGlyph } from '../components/CategoryIcon';
 import { ClaimSuccessView } from '../components/ClaimSuccessView';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import type { Voucher } from '../types/gratoz';
 import { formatCountdown, formatDateId, formatDateTimeId, getOfferFallbackSvg } from '../utils/format';
@@ -32,6 +33,7 @@ export function VoucherQrPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isMobileView } = useAuth();
+  const { confirm } = useConfirm();
   const { showToast } = useToast();
   const justClaimed = Boolean((location.state as { justClaimed?: boolean } | null)?.justClaimed);
 
@@ -95,7 +97,15 @@ export function VoucherQrPage() {
   const handleCancel = async () => {
     if (!voucher) return;
     setMenuOpen(false);
-    if (!window.confirm('Batalkan voucher ini? Voucher tidak dapat digunakan lagi dan biaya klaim tidak dikembalikan ke saldo.')) return;
+    const ok = await confirm({
+      title: 'Batalkan Voucher?',
+      description: 'Voucher yang dibatalkan tidak dapat digunakan lagi dan biaya klaim tidak dikembalikan ke saldo.',
+      confirmLabel: 'Ya, Batalkan',
+      cancelLabel: 'Kembali',
+      tone: 'danger',
+      icon: 'warning',
+    });
+    if (!ok) return;
     try {
       const voucherKey = voucher.uid || voucher.id;
       const res = await apiRequest<{ message: string; voucher: Voucher }>(

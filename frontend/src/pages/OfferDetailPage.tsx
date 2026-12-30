@@ -32,6 +32,7 @@ import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
 import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { dispatchAuthPrompt } from '../context/AuthPromptContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import type { EligibilityInfo, Offer, SlotAvailability, Voucher } from '../types/gratoz';
 import { formatDateId, formatRupiah, getOfferFallbackSvg } from '../utils/format';
@@ -41,6 +42,7 @@ export function OfferDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { user, userCoords, isMobileView, refreshUser } = useAuth();
+  const { confirm } = useConfirm();
   const { showToast } = useToast();
 
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -57,17 +59,52 @@ export function OfferDetailPage() {
   const [loading, setLoading] = useState(true);
   const [claiming, setClaiming] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [syncedBalance, setSyncedBalance] = useState<number | null>(null);
   const claimFee = eligibility?.claim_fee ?? 0;
-  const balance = Number(user?.wallet_balance ?? 0);
+  const balance = syncedBalance ?? Number(user?.wallet_balance ?? 0);
+
+  const syncLiveBalance = async (): Promise<number> => {
+    if (!user) return 0;
+    try {
+      const wRes = await apiRequest<{ wallet_balance: number }>('/wallet');
+      if (typeof wRes.wallet_balance === 'number') {
+        setSyncedBalance(wRes.wallet_balance);
+        if (wRes.wallet_balance !== Number(user.wallet_balance ?? 0)) {
+          void refreshUser();
+        }
+        return wRes.wallet_balance;
+      }
+    } catch {
+      // Fallback to cached user wallet_balance
+    }
+    return Number(user.wallet_balance ?? 0);
+  };
+
+  useEffect(() => {
+    if (!user) {
+      setSyncedBalance(null);
+      return;
+    }
+    void syncLiveBalance();
+  }, [user?.id, user?.wallet_balance]);
+
   const claimFeeNoteEl = claimFee > 0 && (
     <p className="text-xs text-center text-slate-600 leading-relaxed">
-      Biaya klaim <strong>{formatRupiah(claimFee)}</strong> dipotong dari saldo
-      {user && <> (saldo Anda {formatRupiah(balance)})</>}. Voucher berlaku{' '}
-      {offer?.reservation_mode && offer.reservation_mode !== 'none' ? 'sampai akhir hari reservasi' : 'maksimal 24 jam'}. Biaya
-      kembali otomatis jika ditolak mitra, tidak kembali jika Anda membatalkan atau voucher kedaluwarsa.
+      1 tiket voucher = 1 penawaran. Harga <strong>{formatRupiah(claimFee)}</strong> dipotong dari saldo
+      {user && <> (saldo Anda {formatRupiah(balance)})</>}. Berlaku{' '}
+      {offer?.reservation_mode && offer.reservation_mode !== 'none' ? 'sampai akhir hari reservasi' : 'maksimal 24 jam'}. Saldo
+      kembali otomatis jika ditolak mitra, tidak kembali jika dibatalkan atau kedaluwarsa.
     </p>
   );
-  const walletModalEl = <WalletTopupModal open={walletOpen} onClose={() => setWalletOpen(false)} />;
+  const walletModalEl = (
+    <WalletTopupModal
+      open={walletOpen}
+      onClose={() => {
+        setWalletOpen(false);
+        void syncLiveBalance();
+      }}
+    />
+  );
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const mapSectionRef = useRef<HTMLDivElement>(null);
   const reviewsSectionRef = useRef<HTMLDivElement>(null);
@@ -235,15 +272,75 @@ export function OfferDetailPage() {
     if (!user) {
       dispatchAuthPrompt({
         reason: 'required',
-        feature: 'Mengklaim Voucher',
+        feature: 'Membeli Tiket Voucher',
       });
       return;
     }
-    if (balance < claimFee) {
-      showToast(`Saldo Anda ${formatRupiah(balance)}. Klaim membutuhkan ${formatRupiah(claimFee)}, silakan top-up dulu.`, 'info');
-      setWalletOpen(true);
+
+    const liveBalance = await syncLiveBalance();
+
+    if (liveBalance < claimFee) {
+      const goTopup = await confirm({
+        title: 'Saldo Gratoz Belum Mencukupi',
+        description:
+          'Untuk membeli 1 tiket voucher penawaran ini, isi Saldo Gratoz Anda terlebih dahulu (minimal top-up Rp 2.000 via QRIS).',
+        details: [
+          { label: 'Harga 1 Tiket Voucher', value: formatRupiah(claimFee) },
+          { label: 'Saldo Saat Ini', value: formatRupiah(liveBalance) },
+          { label: 'Kekurangan Saldo', value: formatRupiah(claimFee - liveBalance), highlight: true },
+        ],
+        confirmLabel: 'Top-up Saldo Sekarang',
+        cancelLabel: 'Nanti Saja',
+        tone: 'warning',
+        icon: 'warning',
+      });
+      if (goTopup) {
+        setWalletOpen(true);
+      }
       return;
     }
+
+    const branchLabel =
+      offer.branches?.find((b) => b.id === selectedBranchId)?.name ||
+      offer.partner?.name ||
+      'Mitra GRATOZ';
+
+    const ok = await confirm({
+      title:
+        claimFee > 0
+          ? 'Konfirmasi Pembelian Tiket Voucher'
+          : 'Konfirmasi Klaim Voucher Gratis',
+      description: `1 tiket voucher berlaku untuk 1 ${offer.category?.slug === 'fun' ? 'sesi hiburan' : 'porsi makanan/minuman'} pada penawaran "${offer.title}" di ${branchLabel}.`,
+      details: [
+        { label: 'Jumlah Tiket', value: '1 Tiket Voucher' },
+        ...(offer.reservation_mode !== 'none'
+          ? [
+              {
+                label: 'Jadwal & Tamu',
+                value: `${formatDateId(selectedDate)} • ${selectedSlot} (${partySize} org)`,
+              },
+            ]
+          : []),
+        ...(claimFee > 0
+          ? [
+              { label: 'Harga Tiket (Potong Saldo)', value: formatRupiah(claimFee) },
+              { label: 'Saldo Aktif Saat Ini', value: formatRupiah(liveBalance) },
+              {
+                label: 'Sisa Saldo Setelah Beli',
+                value: formatRupiah(liveBalance - claimFee),
+                highlight: true,
+              },
+            ]
+          : [{ label: 'Biaya Klaim', value: 'GRATIS (Rp 0)', highlight: true }]),
+      ],
+      confirmLabel: claimFee > 0 ? `Beli Tiket • ${formatRupiah(claimFee)}` : 'Konfirmasi Klaim',
+      cancelLabel: 'Batal',
+      tone: 'emerald',
+      icon: 'check',
+    });
+
+    if (!ok) return;
+
     setClaiming(true);
     try {
       const res = await apiRequest<{ message: string; voucher: Voucher }>(

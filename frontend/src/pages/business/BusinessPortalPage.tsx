@@ -54,6 +54,7 @@ import { ReportsAnalyticsSection } from '../../components/ReportsAnalyticsSectio
 import { StaffMitraPortal } from '../../components/StaffMitraPortal';
 import { VoucherUsageSection } from '../../components/VoucherUsageSection';
 import { useAuth } from '../../context/AuthContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';
 import type {
   BusinessDashboardResponse,
@@ -520,6 +521,7 @@ export function BusinessPortalPage() {
     isMobileView,
     mobilePreviewMode,
   } = useAuth();
+  const { confirm } = useConfirm();
   const { showToast } = useToast();
 
   const isAuthorized =
@@ -1471,6 +1473,15 @@ export function BusinessPortalPage() {
   };
 
   const handleDeleteOffer = async (offerId: number) => {
+    const ok = await confirm({
+      title: 'Hapus / Arsipkan Penawaran?',
+      description: 'Penawaran ini akan dipindahkan ke arsip/sampah mitra.',
+      confirmLabel: 'Ya, Hapus',
+      cancelLabel: 'Batal',
+      tone: 'danger',
+      icon: 'delete',
+    });
+    if (!ok) return;
     try {
       const res = await apiRequest<{ message: string }>(`/business/offers/${offerId}`, {
         method: 'DELETE',
@@ -1483,6 +1494,15 @@ export function BusinessPortalPage() {
   };
 
   const handleDeleteBranch = async (branchId: number) => {
+    const ok = await confirm({
+      title: 'Hapus / Arsipkan Cabang?',
+      description: 'Cabang ini akan dipindahkan ke arsip/sampah mitra.',
+      confirmLabel: 'Ya, Hapus',
+      cancelLabel: 'Batal',
+      tone: 'danger',
+      icon: 'delete',
+    });
+    if (!ok) return;
     try {
       const res = await apiRequest<{ message: string }>(`/business/branches/${branchId}`, {
         method: 'DELETE',
@@ -1860,6 +1880,15 @@ export function BusinessPortalPage() {
                   type="button"
                   onClick={async () => {
                     setBizDrawerOpen(false);
+                    const ok = await confirm({
+                      title: 'Keluar dari Akun?',
+                      description: 'Sesi portal mitra Anda akan diakhiri di perangkat ini.',
+                      confirmLabel: 'Ya, Keluar',
+                      cancelLabel: 'Batal',
+                      tone: 'danger',
+                      icon: 'logout',
+                    });
+                    if (!ok) return;
                     await logout();
                   }}
                   className="w-full py-2.5 px-3 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"

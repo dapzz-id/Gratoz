@@ -22,6 +22,7 @@ import {
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { CityDropdown } from './CustomSelect';
 import { CommandPaletteModal, openCommandPalette } from './CommandPaletteModal';
 import { GratozLogo } from './GratozLogo';
@@ -39,6 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     refreshUser,
     logout,
   } = useAuth();
+  const { confirm } = useConfirm();
   const [savingConsent, setSavingConsent] = useState(false);
 
   const handleMandatoryConsent = async () => {
@@ -662,6 +664,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         type="button"
                         onClick={async () => {
                           setMenuOpen(false);
+                          const ok = await confirm({
+                            title: 'Keluar dari Akun?',
+                            description: 'Anda harus masuk kembali untuk mengakses voucher dan saldo Anda.',
+                            confirmLabel: 'Ya, Keluar',
+                            cancelLabel: 'Batal',
+                            tone: 'danger',
+                            icon: 'logout',
+                          });
+                          if (!ok) return;
                           await logout();
                           navigate('/');
                         }}

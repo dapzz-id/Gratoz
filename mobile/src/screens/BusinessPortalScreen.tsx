@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   RefreshControl,
   ScrollView,
@@ -365,40 +366,79 @@ export function BusinessPortalScreen() {
     }
   };
 
-  const deleteMenu = async (id: number) => {
-    try {
-      const res = await apiRequest<{ message: string }>(`/business/menu-items/${id}`, {
-        method: 'DELETE',
-      });
-      showToast(res.message || 'Menu diarsipkan.', 'info');
-      loadAll();
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Gagal menghapus menu.', 'error');
-    }
+  const deleteMenu = (id: number) => {
+    Alert.alert(
+      'Hapus / Arsipkan Menu?',
+      'Item menu ini akan dipindahkan ke arsip mitra.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Ya, Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await apiRequest<{ message: string }>(`/business/menu-items/${id}`, {
+                method: 'DELETE',
+              });
+              showToast(res.message || 'Menu diarsipkan.', 'info');
+              loadAll();
+            } catch (e: unknown) {
+              showToast(e instanceof Error ? e.message : 'Gagal menghapus menu.', 'error');
+            }
+          },
+        },
+      ],
+    );
   };
 
-  const deleteOffer = async (id: number) => {
-    try {
-      const res = await apiRequest<{ message: string }>(`/business/offers/${id}`, {
-        method: 'DELETE',
-      });
-      showToast(res.message || 'Penawaran diarsipkan.', 'info');
-      loadAll();
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Gagal mengarsipkan penawaran.', 'error');
-    }
+  const deleteOffer = (id: number) => {
+    Alert.alert(
+      'Hapus / Arsipkan Penawaran?',
+      'Penawaran ini akan dipindahkan ke arsip mitra.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Ya, Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await apiRequest<{ message: string }>(`/business/offers/${id}`, {
+                method: 'DELETE',
+              });
+              showToast(res.message || 'Penawaran diarsipkan.', 'info');
+              loadAll();
+            } catch (e: unknown) {
+              showToast(e instanceof Error ? e.message : 'Gagal mengarsipkan penawaran.', 'error');
+            }
+          },
+        },
+      ],
+    );
   };
 
-  const deleteBranch = async (id: number) => {
-    try {
-      const res = await apiRequest<{ message: string }>(`/business/branches/${id}`, {
-        method: 'DELETE',
-      });
-      showToast(res.message || 'Cabang diarsipkan.', 'info');
-      loadAll();
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Gagal mengarsipkan cabang.', 'error');
-    }
+  const deleteBranch = (id: number) => {
+    Alert.alert(
+      'Hapus / Arsipkan Cabang?',
+      'Cabang ini akan dipindahkan ke arsip mitra.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Ya, Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await apiRequest<{ message: string }>(`/business/branches/${id}`, {
+                method: 'DELETE',
+              });
+              showToast(res.message || 'Cabang diarsipkan.', 'info');
+              loadAll();
+            } catch (e: unknown) {
+              showToast(e instanceof Error ? e.message : 'Gagal mengarsipkan cabang.', 'error');
+            }
+          },
+        },
+      ],
+    );
   };
 
   const loadTrash = async () => {

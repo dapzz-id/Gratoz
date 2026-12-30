@@ -44,6 +44,7 @@ import { apiRequest } from '../api/client';
 import { GratozLogo } from './GratozLogo';
 import { QrCameraScanner, decodeQrFromImageFile } from './QrCameraScanner';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import type {
   BusinessDashboardResponse,
@@ -112,6 +113,7 @@ export function StaffMitraPortal({
   onExitPreview,
 }: StaffMitraPortalProps) {
   const { logout, unreadNotifications, isMobileView, mobilePreviewMode } = useAuth();
+  const { confirm } = useConfirm();
   const { showToast } = useToast();
 
   const [screen, setScreen] = useState<StaffScreen>('home');
@@ -584,6 +586,15 @@ export function StaffMitraPortal({
                   type="button"
                   onClick={async () => {
                     setDrawerOpen(false);
+                    const ok = await confirm({
+                      title: 'Keluar dari Akun?',
+                      description: 'Sesi kasir/staff mitra Anda akan diakhiri di perangkat ini.',
+                      confirmLabel: 'Ya, Keluar',
+                      cancelLabel: 'Batal',
+                      tone: 'danger',
+                      icon: 'logout',
+                    });
+                    if (!ok) return;
                     await logout();
                   }}
                   className="w-full py-2.5 rounded-xl border border-rose-200 text-rose-600 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
@@ -2150,6 +2161,15 @@ export function StaffMitraPortal({
                   type="button"
                   onClick={async () => {
                     setDrawerOpen(false);
+                    const ok = await confirm({
+                      title: 'Keluar dari Akun?',
+                      description: 'Sesi kasir/staff mitra Anda akan diakhiri di perangkat ini.',
+                      confirmLabel: 'Ya, Keluar',
+                      cancelLabel: 'Batal',
+                      tone: 'danger',
+                      icon: 'logout',
+                    });
+                    if (!ok) return;
                     await logout();
                   }}
                   className="w-full py-2.5 rounded-xl border border-rose-200 text-rose-600 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"

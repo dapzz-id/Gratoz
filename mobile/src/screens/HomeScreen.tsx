@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   AppState,
   Easing,
@@ -1587,9 +1588,22 @@ export function HomeScreen() {
                 ]}
               >
                 <TouchableOpacity
-                  onPress={async () => {
+                  onPress={() => {
                     setMemberDrawerOpen(false);
-                    await logout();
+                    Alert.alert(
+                      'Keluar dari Akun?',
+                      'Anda harus masuk kembali untuk mengakses voucher, saldo, dan favorit Anda.',
+                      [
+                        { text: 'Batal', style: 'cancel' },
+                        {
+                          text: 'Ya, Keluar',
+                          style: 'destructive',
+                          onPress: () => {
+                            void logout();
+                          },
+                        },
+                      ],
+                    );
                   }}
                   style={styles.drawerLogoutBtn}
                 >

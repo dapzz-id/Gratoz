@@ -40,6 +40,7 @@ import { useUserGuide } from '../components/UserGuideModal';
 import { WalletTopupModal, type WalletModalTab } from '../components/WalletTopupModal';
 import type { WalletSummaryResponse } from '../types/gratoz';
 import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import { prepareSafeImageUpload } from '../utils/mediaUpload';
 
@@ -65,6 +66,7 @@ function getRolePillLabel(role?: string): string {
 export function AccountPage() {
   const { user, logout, refreshUser, unreadNotifications, isMobileView, mobilePreviewMode } = useAuth();
   const { openGuide } = useUserGuide();
+  const { confirm } = useConfirm();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -210,6 +212,15 @@ export function AccountPage() {
   };
 
   const handleLogout = async () => {
+    const ok = await confirm({
+      title: 'Keluar dari Akun?',
+      description: 'Anda harus masuk kembali untuk mengakses voucher, saldo, dan riwayat pembayaran Anda.',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      tone: 'danger',
+      icon: 'logout',
+    });
+    if (!ok) return;
     await logout();
     showToast('Anda telah keluar.', 'info');
     navigate('/');

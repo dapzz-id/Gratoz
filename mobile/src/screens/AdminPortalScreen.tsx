@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -273,16 +274,29 @@ export function AdminPortalScreen() {
     }
   };
 
-  const removeBanner = async (id: number) => {
-    try {
-      const res = await apiRequest<{ message: string }>(`/admin/banners/${id}`, {
-        method: 'DELETE',
-      });
-      showToast(res.message || 'Banner dihapus.', 'info');
-      loadData();
-    } catch (e: unknown) {
-      showToast(e instanceof Error ? e.message : 'Gagal menghapus banner.', 'error');
-    }
+  const removeBanner = (id: number) => {
+    Alert.alert(
+      'Hapus Banner?',
+      'Banner ini akan dihapus dari daftar banner aktif beranda.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Ya, Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await apiRequest<{ message: string }>(`/admin/banners/${id}`, {
+                method: 'DELETE',
+              });
+              showToast(res.message || 'Banner dihapus.', 'info');
+              loadData();
+            } catch (e: unknown) {
+              showToast(e instanceof Error ? e.message : 'Gagal menghapus banner.', 'error');
+            }
+          },
+        },
+      ],
+    );
   };
 
   // Category activation

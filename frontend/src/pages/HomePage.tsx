@@ -37,6 +37,7 @@ import { OfferCard } from '../components/OfferCard';
 import { ListRowSkeleton, OfferCardSkeleton, SkeletonBox } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { dispatchAuthPrompt } from '../context/AuthPromptContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
 import type { Category, HomeBanner, Offer } from '../types/gratoz';
 
@@ -761,6 +762,7 @@ export function HomePage() {
     mobilePreviewMode,
     logout,
   } = useAuth();
+  const { confirm } = useConfirm();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -1561,6 +1563,15 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                       type="button"
                       onClick={async () => {
                         setMemberDrawerOpen(false);
+                        const ok = await confirm({
+                          title: 'Keluar dari Akun?',
+                          description: 'Anda harus masuk kembali untuk mengakses voucher dan saldo Anda.',
+                          confirmLabel: 'Ya, Keluar',
+                          cancelLabel: 'Batal',
+                          tone: 'danger',
+                          icon: 'logout',
+                        });
+                        if (!ok) return;
                         await logout();
                         navigate('/');
                       }}
@@ -2513,6 +2524,15 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                     type="button"
                     onClick={async () => {
                       setMemberDrawerOpen(false);
+                      const ok = await confirm({
+                        title: 'Keluar dari Akun?',
+                        description: 'Anda harus masuk kembali untuk mengakses voucher dan saldo Anda.',
+                        confirmLabel: 'Ya, Keluar',
+                        cancelLabel: 'Batal',
+                        tone: 'danger',
+                        icon: 'logout',
+                      });
+                      if (!ok) return;
                       await logout();
                       navigate('/');
                     }}

@@ -6,6 +6,7 @@ import { SeoManager } from './components/SeoManager';
 import { UserGuideProvider } from './components/UserGuideModal';
 import { AuthProvider } from './context/AuthContext';
 import { AuthPromptProvider } from './context/AuthPromptContext';
+import { ConfirmProvider } from './context/ConfirmContext';
 import { ToastProvider } from './context/ToastContext';
 import { NativeBridge } from './native/NativeBridge';
 import { AccountPage } from './pages/AccountPage';
@@ -42,10 +43,11 @@ export function App() {
       <SeoManager />
       <NativeBridge />
       <ToastProvider>
-        <AuthProvider>
-          <AuthPromptProvider>
-            <UserGuideProvider>
-              <LiveUpdateWatcher />
+        <ConfirmProvider>
+          <AuthProvider>
+            <AuthPromptProvider>
+              <UserGuideProvider>
+                <LiveUpdateWatcher />
               <Routes>
             <Route path="/welcome" element={<Navigate to="/" replace />} />
             <Route element={<MainShellLayout />}>
@@ -77,6 +79,7 @@ export function App() {
             </UserGuideProvider>
           </AuthPromptProvider>
         </AuthProvider>
+        </ConfirmProvider>
       </ToastProvider>
     </BrowserRouter>
   );
