@@ -122,19 +122,57 @@ const FRIENDLY_SERVER_ERROR =
   'Maaf, fitur ini sedang mengalami kendala teknis. Silakan coba beberapa saat lagi.';
 const FRIENDLY_NETWORK_ERROR =
   'Koneksi terputus atau server belum merespons. Silakan periksa jaringan Anda lalu coba lagi.';
+const FRIENDLY_UNAUTHENTICATED_ERROR =
+  'Silakan login terlebih dahulu untuk melanjutkan.';
+const FRIENDLY_FORBIDDEN_ERROR =
+  'Anda tidak memiliki izin untuk mengakses fitur atau data ini.';
+const FRIENDLY_NOT_FOUND_ERROR =
+  'Data atau halaman yang Anda cari tidak ditemukan.';
+const FRIENDLY_RATE_LIMIT_ERROR =
+  'Terlalu banyak percobaan. Silakan tunggu beberapa saat sebelum mencoba lagi.';
+const FRIENDLY_PAYLOAD_TOO_LARGE_ERROR =
+  'Ukuran berkas atau data terlalu besar. Silakan perkecil ukuran berkas Anda.';
 
 const TECHNICAL_ERROR_PATTERN =
-  /sqlstate|no such table|connection:|select\s+[\s\S]*\s+from\s+|insert\s+into\s+|delete\s+from\s+|pdoexception|queryexception|stack\s*trace|database\.sqlite|\.php\b|vendor[\\/]|[a-z]:\\|\/var\/|\/home\/|call to undefined|syntax error|undefined property|class .* not found|uncaught /i;
+  /sqlstate|no such table|connection:|select\s+[\s\S]*\s+from\s+|insert\s+into\s+|delete\s+from\s+|pdoexception|queryexception|stack\s*trace|database\.sqlite|\.php\b|vendor[\\/]|[a-z]:\\|\/var\/|\/home\/|call to undefined|syntax error|undefined property|class .* not found|uncaught |csrf token mismatch|no query results|the route .* could not be found/i;
 
 export function sanitizeUserErrorMessage(raw: string | null | undefined, status?: number): string {
-  const clean = typeof raw === 'string' ? raw.trim() : '';
+  const clean = typeof raw === 'string' ? raw.replace(/\s*\(and \d+ more errors?\)\s*$/i, '').trim() : '';
   if (!clean) {
+    if (status === 401) return FRIENDLY_UNAUTHENTICATED_ERROR;
+    if (status === 403) return FRIENDLY_FORBIDDEN_ERROR;
+    if (status === 404) return FRIENDLY_NOT_FOUND_ERROR;
+    if (status === 413) return FRIENDLY_PAYLOAD_TOO_LARGE_ERROR;
+    if (status === 429) return FRIENDLY_RATE_LIMIT_ERROR;
     return FRIENDLY_SERVER_ERROR;
   }
   if (/failed to fetch|networkerror|network request failed|load failed/i.test(clean)) {
     return FRIENDLY_NETWORK_ERROR;
   }
+  if (status === 401 || /^unauthenticated\.?$/i.test(clean)) {
+    return FRIENDLY_UNAUTHENTICATED_ERROR;
+  }
+  if (
+    /^this action is unauthorized\.?$/i.test(clean) ||
+    /^unauthorized\.?$/i.test(clean) ||
+    /^forbidden\.?$/i.test(clean)
+  ) {
+    return FRIENDLY_FORBIDDEN_ERROR;
+  }
+  if (/^too many attempts\.?$/i.test(clean) || /^too many requests\.?$/i.test(clean)) {
+    return FRIENDLY_RATE_LIMIT_ERROR;
+  }
+  if (/^not found\.?$/i.test(clean) || /^page expired\.?$/i.test(clean)) {
+    return status === 419
+      ? 'Sesi Anda telah berakhir. Silakan muat ulang halaman dan coba lagi.'
+      : FRIENDLY_NOT_FOUND_ERROR;
+  }
+  if (/^payload too large\.?$/i.test(clean) || /^content too large\.?$/i.test(clean)) {
+    return FRIENDLY_PAYLOAD_TOO_LARGE_ERROR;
+  }
   if (TECHNICAL_ERROR_PATTERN.test(clean)) {
+    if (status === 404) return FRIENDLY_NOT_FOUND_ERROR;
+    if (status === 419) return 'Sesi Anda telah berakhir. Silakan muat ulang halaman dan coba lagi.';
     return FRIENDLY_SERVER_ERROR;
   }
   if (status && status >= 500 && clean.length > 160) {
@@ -252,10 +290,18 @@ export async function apiRequest<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new ApiError(FRIENDLY_NETWORK_ERROR, 0);
+  }
 
   if (
     response.status === 401 &&

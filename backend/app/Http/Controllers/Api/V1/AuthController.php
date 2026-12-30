@@ -206,6 +206,9 @@ class AuthController extends Controller
             'identifier' => ['required', 'string'],
             'password' => ['required', 'string'],
             'privacy_consent' => ['nullable', 'boolean'],
+        ], [
+            'identifier.required' => 'Email atau Nomor HP wajib diisi.',
+            'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
         $identifier = trim($validated['identifier']);
@@ -215,7 +218,7 @@ class AuthController extends Controller
 
         if (! $user || ! $this->verifyPassword($user, $validated['password'])) {
             throw ValidationException::withMessages([
-                'identifier' => ['Email/nomor HP atau kata sandi tidak sesuai.'],
+                'identifier' => ['Email atau password salah.'],
             ]);
         }
 
@@ -225,7 +228,7 @@ class AuthController extends Controller
 
         if ($user->account_status === 'suspended') {
             throw ValidationException::withMessages([
-                'identifier' => ['Akun Anda sedang ditangguhkan oleh Admin GRATOZ.'],
+                'identifier' => ['Email atau password salah.'],
             ]);
         }
 
@@ -233,7 +236,7 @@ class AuthController extends Controller
             $activeStaff = PartnerStaff::where('user_id', $user->id)->where('is_active', true)->exists();
             if (! $activeStaff) {
                 throw ValidationException::withMessages([
-                    'identifier' => ['Akses akun petugas/kasir Anda sedang dinonaktifkan oleh pemilik mitra.'],
+                    'identifier' => ['Email atau password salah.'],
                 ]);
             }
         }
@@ -625,6 +628,8 @@ class AuthController extends Controller
             'branch_address' => ['nullable', 'string', 'max:255'],
             'privacy_consent' => ['required', 'accepted'],
         ], [
+            'email.unique' => 'Data pendaftaran tidak dapat diproses. Silakan periksa kembali email atau gunakan akun yang sudah ada.',
+            'phone.unique' => 'Data pendaftaran tidak dapat diproses. Silakan periksa kembali nomor HP atau gunakan akun yang sudah ada.',
             'privacy_consent.required' => 'Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).',
             'privacy_consent.accepted' => 'Anda wajib mencentang persetujuan Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).',
         ]);

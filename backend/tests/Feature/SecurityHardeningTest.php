@@ -1065,4 +1065,37 @@ class SecurityHardeningTest extends TestCase
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         \App\Support\SafeUpload::storeDocument($req, $evilPdf, 'docs', 'test');
     }
+
+    public function test_api_errors_and_validation_are_localized_in_formal_indonesian_without_enumeration(): void
+    {
+        // 1. Unauthenticated protected route must return polite Indonesian message, never "Unauthenticated."
+        $unauthRes = $this->getJson('/api/v1/favorites');
+        $unauthRes->assertStatus(401)
+            ->assertJsonPath('message', 'Silakan login terlebih dahulu untuk melanjutkan.');
+
+        // 2. Unknown API route must return Indonesian 404 message, never Laravel's "The route ... could not be found."
+        $notFoundRes = $this->getJson('/api/v1/halaman-tidak-ditemukan-xyz');
+        $notFoundRes->assertStatus(404)
+            ->assertJsonPath('message', 'Data atau halaman yang Anda cari tidak ditemukan.');
+
+        // 3. Wrong login credentials & nonexistent email must both return strictly generic credential error
+        $wrongLogin = $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'tidakada@gratoz.id',
+            'password' => 'SalahBanget123!',
+        ]);
+        $wrongLogin->assertStatus(422)
+            ->assertJsonPath('message', 'Email atau password salah.')
+            ->assertJsonValidationErrors(['identifier']);
+
+        // 4. Empty registration validation must be formal Indonesian without "(and X more errors)"
+        $invalidReg = $this->postJson('/api/v1/auth/register', [
+            'name' => '',
+            'password' => '123',
+        ]);
+        $invalidReg->assertStatus(422);
+        $regMsg = (string) $invalidReg->json('message');
+        $this->assertStringNotContainsString('more error', strtolower($regMsg));
+        $this->assertStringNotContainsString('field is required', strtolower($regMsg));
+        $this->assertStringContainsString('wajib diisi', strtolower($regMsg));
+    }
 }
