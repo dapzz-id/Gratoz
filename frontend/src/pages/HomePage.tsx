@@ -1173,12 +1173,21 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                   </svg>
                 </div>
                 <span className="text-[7px] sm:text-[8.5px] font-bold text-slate-800 mt-0.5 pl-0.5 tracking-tight whitespace-nowrap">
-                  Pengen Gratis, buka Gratoz
+                  Cari Gratis? Gratoz ajaa!
                 </span>
               </Link>
             </div>
 
             <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => openCommandPalette()}
+                aria-label="Cari promo, mitra, atau perintah cepat"
+                className="w-8 h-8 rounded-full bg-white hover:bg-emerald-50 border border-slate-200/80 flex items-center justify-center text-[#044B2F] cursor-pointer transition shrink-0"
+              >
+                <Search className="w-[16px] h-[16px] stroke-[2.2]" />
+              </button>
+
               <CityDropdown compact />
 
               <Link
@@ -1556,6 +1565,21 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
           </div>
 
           <div className="px-3.5 pt-3.5 space-y-4">
+            {/* Smart Search Bar Pill (Tokopedia + Command Palette) */}
+            <button
+              type="button"
+              onClick={() => openCommandPalette()}
+              className="gratoz-press w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-300 shadow-2xs text-left cursor-pointer transition"
+            >
+              <Search className="w-4 h-4 text-[#0B7A4B] shrink-0" />
+              <span className="flex-1 min-w-0 text-xs font-medium text-slate-400 truncate">
+                Cari makanan, hiburan, mitra...
+              </span>
+              <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-[#0B7A4B] text-[10px] font-extrabold shrink-0">
+                Cari Cerdas
+              </span>
+            </button>
+
             {/* Middle Compact 3-Banner Carousel (Logged-in Members Only — fixed 112px height) */}
             <div className="space-y-1.5">
               <div

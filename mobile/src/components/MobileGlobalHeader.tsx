@@ -3,12 +3,13 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, ChevronDown, LocateFixed, MapPin } from 'lucide-react-native';
+import { Bell, ChevronDown, LocateFixed, MapPin, Search } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
 import { CityPickerModal } from './CityPickerModal';
 import { GratozLogo } from './GratozLogo';
+import { SearchCommandModal } from './SearchCommandModal';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -21,6 +22,7 @@ export function MobileGlobalHeader() {
   const navigation = useNavigation<Nav>();
   const { unreadNotifications, isRealtimeActive, locationLabel } = useAuth();
   const [cityOpen, setCityOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   return (
     <>
@@ -51,6 +53,15 @@ export function MobileGlobalHeader() {
 
           <TouchableOpacity
             activeOpacity={0.85}
+            onPress={() => setSearchOpen(true)}
+            style={styles.bellBtn}
+            accessibilityLabel="Cari promo, mitra, atau perintah cepat"
+          >
+            <Search size={17} color={COLORS.slate800} strokeWidth={2.1} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => navigation.navigate('Notifications')}
             style={styles.bellBtn}
           >
@@ -61,6 +72,7 @@ export function MobileGlobalHeader() {
       </View>
 
       <CityPickerModal visible={cityOpen} onClose={() => setCityOpen(false)} />
+      <SearchCommandModal visible={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
   );
 }

@@ -906,6 +906,30 @@ export function HomeScreen() {
           </View>
 
           <View style={styles.memberBody}>
+            {/* Smart Search Bar Pill (Tokopedia + Command Palette) */}
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => setSearchModalOpen(true)}
+              style={styles.guestSearchWrap}
+            >
+              <Search size={16} color={COLORS.green} />
+              <Text numberOfLines={1} style={[styles.guestSearchInput, { color: COLORS.slate400 }]}>
+                Cari makanan, hiburan, mitra...
+              </Text>
+              <View
+                style={{
+                  backgroundColor: '#ECFDF5',
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 10,
+                }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '800', color: COLORS.green }}>
+                  Cari Cerdas
+                </Text>
+              </View>
+            </TouchableOpacity>
+
             {/* Compact 112px 3-Banner Carousel */}
             <View style={{ gap: 6 }}>
               <View style={[styles.memberCarouselFrame, { width: memberBannerW }]}>
