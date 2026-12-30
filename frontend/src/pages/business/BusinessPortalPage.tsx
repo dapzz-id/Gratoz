@@ -62,6 +62,7 @@ import type {
   PartnerClaim,
 } from '../../types/gratoz';
 import { formatDateId, formatRupiah } from '../../utils/format';
+import { prepareSafeImageUpload } from '../../utils/mediaUpload';
 
 type BizTab =
   | 'dashboard'
@@ -1578,8 +1579,13 @@ export function BusinessPortalPage() {
     if (!file || !photoUploadPartner) return;
     setUploadingPartnerPhoto(true);
     try {
+      const safeFile = await prepareSafeImageUpload(file, {
+        maxDimension: 1024,
+        maxBytes: 4 * 1024 * 1024,
+        quality: 0.88,
+      });
       const formData = new FormData();
-      formData.append('photo', file);
+      formData.append('photo', safeFile);
       formData.append('partner_id', String(photoUploadPartner.id));
       formData.append('sync_user_avatar', '1');
       const res = await apiRequest<{ message: string }>('/business/partner/photo', {

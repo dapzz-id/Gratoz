@@ -851,7 +851,17 @@ class BusinessController extends Controller
         }
 
         $oldLogoUrl = $partner->logo_url;
-        $publicUrl = SafeUpload::storeImage($request, $request->file('photo'), 'partners', 'partner-' . $partner->id, 'photo');
+        $publicUrl = SafeUpload::storeImage(
+            $request,
+            $request->file('photo'),
+            'partners',
+            'partner-' . $partner->id,
+            'photo',
+            4096 * 1024,
+            1024,
+            1024,
+            88
+        );
         $partner->update(['logo_url' => $publicUrl]);
         SafeUpload::deleteIfLocal($oldLogoUrl, 'partners');
 
@@ -877,7 +887,17 @@ class BusinessController extends Controller
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $publicUrl = SafeUpload::storeImage($request, $request->file('photo'), 'offers', 'offer-' . $request->user()->id, 'photo');
+        $publicUrl = SafeUpload::storeImage(
+            $request,
+            $request->file('photo'),
+            'offers',
+            'offer-' . $request->user()->id,
+            'photo',
+            5120 * 1024,
+            1600,
+            1600,
+            88
+        );
 
         return response()->json([
             'message' => 'Foto penawaran berhasil diunggah.',
@@ -987,7 +1007,17 @@ class BusinessController extends Controller
         }
 
         $oldQrLogoUrl = $partner->qr_logo_url;
-        $publicUrl = SafeUpload::storeImage($request, $request->file('photo'), 'qr-logos', 'qr-logo-' . $partner->id, 'photo');
+        $publicUrl = SafeUpload::storeImage(
+            $request,
+            $request->file('photo'),
+            'qr-logos',
+            'qr-logo-' . $partner->id,
+            'photo',
+            3072 * 1024,
+            768,
+            768,
+            90
+        );
         $partner->update([
             'qr_logo_url' => $publicUrl,
             'qr_logo_mode' => 'custom',
@@ -1288,7 +1318,17 @@ class BusinessController extends Controller
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $publicUrl = SafeUpload::storeImage($request, $request->file('photo'), 'menu-items', 'menu-' . $request->user()->id, 'photo');
+        $publicUrl = SafeUpload::storeImage(
+            $request,
+            $request->file('photo'),
+            'menu-items',
+            'menu-' . $request->user()->id,
+            'photo',
+            5120 * 1024,
+            1280,
+            1280,
+            88
+        );
 
         return response()->json([
             'message' => 'Foto menu berhasil diunggah.',

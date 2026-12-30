@@ -13,11 +13,12 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react';
-import { apiRequest, getAuthToken } from '../api/client';
+import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { PartnerMenuItem, PartnerSummary } from '../types/gratoz';
 import { formatRupiah } from '../utils/format';
+import { prepareSafeImageUpload } from '../utils/mediaUpload';
 
 interface PartnerMenuSectionProps {
   partner: PartnerSummary;
@@ -137,17 +138,21 @@ export function PartnerMenuSection({ partner, canEdit }: PartnerMenuSectionProps
     if (!file) return;
     setUploadingPhoto(true);
     try {
-      const fd = new FormData();
-      fd.append('photo', file);
-      const token = getAuthToken();
-      const base = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '');
-      const resp = await fetch(`${base}/business/menu-items/photo`, {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        body: fd,
+      const safeFile = await prepareSafeImageUpload(file, {
+        maxDimension: 1280,
+        maxBytes: 5 * 1024 * 1024,
+        quality: 0.88,
       });
-      const json = (await resp.json()) as { url?: string; message?: string };
-      if (!resp.ok || !json.url) {
+      const fd = new FormData();
+      fd.append('photo', safeFile);
+      const json = await apiRequest<{ url?: string; message?: string }>(
+        '/business/menu-items/photo',
+        {
+          method: 'POST',
+          body: fd,
+        }
+      );
+      if (!json.url) {
         throw new Error(json.message || 'Gagal mengunggah foto menu');
       }
       setFormImage(json.url);

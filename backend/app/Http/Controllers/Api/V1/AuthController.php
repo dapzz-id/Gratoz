@@ -867,7 +867,17 @@ class AuthController extends Controller
 
         $user = $request->user();
         $oldUrl = $user->avatar_url;
-        $publicUrl = SafeUpload::storeImage($request, $request->file('avatar'), 'avatars', 'avatar-' . $user->id, 'avatar');
+        $publicUrl = SafeUpload::storeImage(
+            $request,
+            $request->file('avatar'),
+            'avatars',
+            'avatar-' . $user->id,
+            'avatar',
+            4096 * 1024,
+            1024,
+            1024,
+            88
+        );
 
         $user->update(['avatar_url' => $publicUrl]);
         SafeUpload::deleteIfLocal($oldUrl, 'avatars');

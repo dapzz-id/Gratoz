@@ -60,6 +60,7 @@ import { FeedbackModal } from '../components/FeedbackModal';
 import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { validateSafeMobileMedia } from '../utils/mediaUpload';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
 import { resolveImageSource } from '../utils/format';
@@ -193,8 +194,13 @@ export function AccountScreen() {
       });
       if (picked.canceled || !picked.assets?.[0]) return;
       const asset = picked.assets[0];
+      await validateSafeMobileMedia(asset.uri, {
+        kind: 'image',
+        maxBytes: 4 * 1024 * 1024,
+        knownFileSize: asset.fileSize,
+      });
       const ext = asset.uri.split('.').pop()?.toLowerCase() || 'jpg';
-      const mimeType = asset.mimeType || (ext === 'png' ? 'image/png' : 'image/jpeg');
+      const mimeType = asset.mimeType || (ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg');
       const formData = new FormData();
       formData.append('avatar', {
         uri: asset.uri,

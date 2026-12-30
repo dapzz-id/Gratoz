@@ -40,6 +40,7 @@ import { useUserGuide } from '../components/UserGuideModal';
 import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { prepareSafeImageUpload } from '../utils/mediaUpload';
 
 type AccountPanelKey = 'profile' | 'security' | 'verification' | 'points' | 'location';
 
@@ -132,8 +133,13 @@ export function AccountPage() {
     if (!file) return;
     setUploadingAvatar(true);
     try {
+      const safeFile = await prepareSafeImageUpload(file, {
+        maxDimension: 1024,
+        maxBytes: 4 * 1024 * 1024,
+        quality: 0.88,
+      });
       const formData = new FormData();
-      formData.append('avatar', file);
+      formData.append('avatar', safeFile);
       const res = await apiRequest<{ message: string }>('/auth/avatar', {
         method: 'POST',
         body: formData,

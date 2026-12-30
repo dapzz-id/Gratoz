@@ -17,6 +17,7 @@ import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { PartnerBranch, PartnerSummary } from '../types/gratoz';
+import { prepareSafeImageUpload } from '../utils/mediaUpload';
 import { GratozLogo } from './GratozLogo';
 
 type CenterLogoMode = 'partner' | 'gratoz' | 'custom' | 'none';
@@ -263,16 +264,17 @@ export function PartnerQrModal({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !allowCustomize) return;
-    if (file.size > 3 * 1024 * 1024) {
-      showToast('Ukuran logo maksimal 3 MB.', 'error');
-      return;
-    }
 
     setSavingSettings(true);
     try {
+      const safeFile = await prepareSafeImageUpload(file, {
+        maxDimension: 768,
+        maxBytes: 3 * 1024 * 1024,
+        quality: 0.9,
+      });
       const fd = new FormData();
       fd.append('partner_id', String(partner.id));
-      fd.append('photo', file);
+      fd.append('photo', safeFile);
       const res = await apiRequest<{ message: string; qr_logo_url: string }>(
         '/business/partner/qr-logo',
         {

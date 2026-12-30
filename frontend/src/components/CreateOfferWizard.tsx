@@ -40,6 +40,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Category, PartnerBranch, PartnerSummary } from '../types/gratoz';
 import { formatDateId } from '../utils/format';
+import { prepareSafeImageUpload } from '../utils/mediaUpload';
 import { FoodGlyph, FunTicketsGlyph } from './CategoryIcon';
 
 type OfferTypeOption = 'free' | 'discount' | 'other';
@@ -391,14 +392,15 @@ export function CreateOfferWizard({
       showToast('Maksimal 5 foto penawaran.', 'info');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Ukuran foto maksimal 5 MB.', 'error');
-      return;
-    }
     setUploadingPhoto(true);
     try {
+      const safeFile = await prepareSafeImageUpload(file, {
+        maxDimension: 1600,
+        maxBytes: 5 * 1024 * 1024,
+        quality: 0.88,
+      });
       const formData = new FormData();
-      formData.append('photo', file);
+      formData.append('photo', safeFile);
       const res = await apiRequest<{ message: string; url: string }>('/business/offers/photo', {
         method: 'POST',
         body: formData,

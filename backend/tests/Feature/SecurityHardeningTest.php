@@ -1012,4 +1012,57 @@ class SecurityHardeningTest extends TestCase
             'action' => 'refresh_token_device_mismatch',
         ]);
     }
+
+    public function test_safe_upload_blocks_polyglots_and_malicious_media_and_converts_images_to_webp(): void
+    {
+        $owner = User::where('email', 'mitra@gratoz.id')->firstOrFail();
+        $partner = Partner::where('slug', 'warung-kita')->firstOrFail();
+        Sanctum::actingAs($owner);
+
+        // 1. Valid PNG photo is verified, stripped of trailing polyglot/comment payloads, and converted to crisp .webp
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $cleanPng = UploadedFile::fake()->createWithContent('menu.png', $pngBytes);
+
+        $okRes = $this->post('/api/v1/business/partner/photo', [
+            'partner_id' => $partner->id,
+            'photo' => $cleanPng,
+        ], ['Accept' => 'application/json']);
+
+        $okRes->assertOk();
+        $storedUrl = (string) $okRes->json('logo_url');
+        $this->assertStringEndsWith('.webp', $storedUrl);
+
+        $storedDiskPath = public_path(ltrim((string) parse_url($storedUrl, PHP_URL_PATH), '/'));
+        $this->assertFileExists($storedDiskPath);
+        if (is_file($storedDiskPath)) {
+            @unlink($storedDiskPath);
+        }
+
+        // 2. Polyglot PNG carrying appended PHP script must be rejected
+        $polyglotPng = UploadedFile::fake()->createWithContent(
+            'polyglot.png',
+            $pngBytes . '<?php system($_GET["cmd"]); ?>'
+        );
+        $this->post('/api/v1/business/partner/photo', [
+            'partner_id' => $partner->id,
+            'photo' => $polyglotPng,
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        // 3. Disguised SVG/script renamed to .jpg must be rejected
+        $svgFake = UploadedFile::fake()->createWithContent(
+            'xss.jpg',
+            '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+        );
+        $this->post('/api/v1/business/partner/photo', [
+            'partner_id' => $partner->id,
+            'photo' => $svgFake,
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        // 4. Document & Video SafeUpload guards block PDF JavaScript and fake MP4 scripts
+        $req = \Illuminate\Http\Request::create('/upload', 'POST');
+
+        $evilPdf = UploadedFile::fake()->createWithContent('evil.pdf', "%PDF-1.7\n1 0 obj << /OpenAction << /JavaScript (app.alert(1)) >> >>\n%%EOF");
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        \App\Support\SafeUpload::storeDocument($req, $evilPdf, 'docs', 'test');
+    }
 }

@@ -1300,7 +1300,17 @@ class AdminController extends Controller
 
     private function persistBannerImage(Request $request, \Illuminate\Http\UploadedFile $file): string
     {
-        return SafeUpload::storeImage($request, $file, 'banners', 'banner-' . $request->user()->id, 'image');
+        return SafeUpload::storeImage(
+            $request,
+            $file,
+            'banners',
+            'banner-' . $request->user()->id,
+            'image',
+            5120 * 1024,
+            1920,
+            1920,
+            88
+        );
     }
 
     private function deleteLocalBannerFile(string $url): void

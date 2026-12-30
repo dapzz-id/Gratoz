@@ -25,6 +25,7 @@ import { apiRequest } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import type { HomeBanner } from '../../types/gratoz';
+import { prepareSafeImageUpload } from '../../utils/mediaUpload';
 import { AdminHeroRibbonBg } from './AdminHeroArtwork';
 
 const THEME_OPTIONS: {
@@ -327,19 +328,20 @@ export function AdminBannerManagementView() {
     };
   }, [banners]);
 
-  const pickModalFile = (file: File | null) => {
+  const pickModalFile = async (file: File | null) => {
     if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      showToast('Format file harus JPG, PNG, atau WebP.', 'error');
-      return;
+    try {
+      const safeFile = await prepareSafeImageUpload(file, {
+        maxDimension: 1920,
+        maxBytes: 5 * 1024 * 1024,
+        quality: 0.88,
+      });
+      if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
+      setSelectedFile(safeFile);
+      setLocalPreviewUrl(URL.createObjectURL(safeFile));
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gambar tidak valid atau melebihi 5 MB.', 'error');
     }
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Ukuran gambar maksimal 5 MB.', 'error');
-      return;
-    }
-    if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
-    setSelectedFile(file);
-    setLocalPreviewUrl(URL.createObjectURL(file));
   };
 
   const openCreateModal = () => {
@@ -439,19 +441,15 @@ export function AdminBannerManagementView() {
     e.target.value = '';
     if (!file || !targetId) return;
 
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      showToast('Format file harus JPG, PNG, atau WebP.', 'error');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Ukuran gambar maksimal 5 MB.', 'error');
-      return;
-    }
-
     setReplacingId(targetId);
     try {
+      const safeFile = await prepareSafeImageUpload(file, {
+        maxDimension: 1920,
+        maxBytes: 5 * 1024 * 1024,
+        quality: 0.88,
+      });
       const fd = new FormData();
-      fd.append('image', file);
+      fd.append('image', safeFile);
       fd.append('display_mode', 'image');
       const res = await apiRequest<{ message: string }>(`/admin/banners/${targetId}`, {
         method: 'POST',
