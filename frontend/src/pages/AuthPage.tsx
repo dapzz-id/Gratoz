@@ -273,8 +273,15 @@ export function AuthPage() {
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
   const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | 'google' | 'facebook' | null>(null);
-  const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{ idToken: string; consentChallenge?: string } | null>(null);
-  const [pendingFacebookAuth, setPendingFacebookAuth] = useState<{ idToken: string; consentChallenge?: string } | null>(null);
+  const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{
+    idToken: string;
+    consentChallenge?: string;
+  } | null>(null);
+  const [pendingFacebookAuth, setPendingFacebookAuth] = useState<{
+    idToken: string;
+    consentChallenge?: string;
+    oauthAccessToken?: string | null;
+  } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useTurnstileConfig();
@@ -497,7 +504,7 @@ export function AuthPage() {
   const handleSocialLogin = async (
     provider: 'google' | 'facebook',
     forcedConsent?: boolean,
-    overrideAuth?: { idToken: string; consentChallenge?: string }
+    overrideAuth?: { idToken: string; consentChallenge?: string; oauthAccessToken?: string | null }
   ) => {
     const label = provider === 'facebook' ? 'Facebook' : 'Google';
     if (!overrideAuth && turnstileConfig.enabled && !turnstileToken) {
@@ -506,6 +513,7 @@ export function AuthPage() {
     }
     setSubmitting(true);
     let activeIdToken = overrideAuth?.idToken;
+    let activeOAuthAccessToken = overrideAuth?.oauthAccessToken ?? null;
     try {
       if (!activeIdToken) {
         const socialRes =
@@ -513,15 +521,24 @@ export function AuthPage() {
             ? await signInWithFacebookAndGetFirebaseToken()
             : await signInWithGoogleAndGetFirebaseToken();
         activeIdToken = socialRes.idToken;
+        activeOAuthAccessToken = socialRes.oauthAccessToken;
       }
 
-      const authFn = provider === 'facebook' ? loginWithFacebook : loginWithGoogle;
-      const loggedUser = await authFn(
-        activeIdToken,
-        overrideAuth ? null : turnstileToken,
-        forcedConsent,
-        overrideAuth?.consentChallenge
-      );
+      const loggedUser =
+        provider === 'facebook'
+          ? await loginWithFacebook(
+              activeIdToken,
+              overrideAuth ? null : turnstileToken,
+              forcedConsent,
+              overrideAuth?.consentChallenge,
+              activeOAuthAccessToken
+            )
+          : await loginWithGoogle(
+              activeIdToken,
+              overrideAuth ? null : turnstileToken,
+              forcedConsent,
+              overrideAuth?.consentChallenge
+            );
       if (provider === 'facebook') {
         setPendingFacebookAuth(null);
       } else {
@@ -542,7 +559,11 @@ export function AuthPage() {
     } catch (err) {
       if (err instanceof ApiError && err.requiresConsent && activeIdToken) {
         if (provider === 'facebook') {
-          setPendingFacebookAuth({ idToken: activeIdToken, consentChallenge: err.consentChallenge });
+          setPendingFacebookAuth({
+            idToken: activeIdToken,
+            consentChallenge: err.consentChallenge,
+            oauthAccessToken: activeOAuthAccessToken,
+          });
           setConsentModalTarget('facebook');
         } else {
           setPendingGoogleAuth({ idToken: activeIdToken, consentChallenge: err.consentChallenge });
@@ -569,6 +590,7 @@ export function AuthPage() {
         body: JSON.stringify({
           id_token: fbRes.idToken,
           mobile_state: mobileSocialState,
+          ...(fbRes.oauthAccessToken ? { oauth_access_token: fbRes.oauthAccessToken } : {}),
         }),
       });
       const deepLink = `gratoz://auth?provider=facebook&code=${encodeURIComponent(handoff.handoff_code)}&state=${encodeURIComponent(mobileSocialState)}`;

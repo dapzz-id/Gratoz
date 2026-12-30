@@ -37,15 +37,18 @@ async function signInWithFirebaseProviderPopup(provider: AuthProvider): Promise<
   idToken: string;
   email: string | null;
   name: string | null;
+  oauthAccessToken: string | null;
 }> {
   const auth = getFirebaseAuth();
   const result = await signInWithPopup(auth, provider);
   const idToken = await result.user.getIdToken(true);
+  const fbCredential = FacebookAuthProvider.credentialFromResult(result);
 
   return {
     idToken,
     email: result.user.email,
     name: result.user.displayName,
+    oauthAccessToken: fbCredential?.accessToken ?? null,
   };
 }
 

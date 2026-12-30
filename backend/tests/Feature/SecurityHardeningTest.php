@@ -1245,8 +1245,21 @@ class SecurityHardeningTest extends TestCase
         openssl_x509_export($x509, $certPem);
 
         $certsUrl = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+        $img = imagecreatetruecolor(8, 8);
+        ob_start();
+        imagepng($img);
+        $samplePng = (string) ob_get_clean();
+        imagedestroy($img);
+
         Http::fake([
             $certsUrl => Http::response(['fb-kid-1' => $certPem], 200),
+            'https://graph.facebook.com/v20.0/me/picture*' => Http::response([
+                'data' => [
+                    'url' => 'https://scontent.fcgk1-1.fna.fbcdn.net/v/fb-real-avatar.png',
+                    'is_silhouette' => false,
+                ],
+            ], 200),
+            'https://scontent.fcgk1-1.fna.fbcdn.net/v/fb-real-avatar.png' => Http::response($samplePng, 200, ['Content-Type' => 'image/png']),
         ]);
 
         $signJwt = function (array $claims) use ($privKey): string {
@@ -1361,5 +1374,18 @@ class SecurityHardeningTest extends TestCase
             ->assertJsonPath('max_session_days', 365);
 
         $this->assertNotEmpty($mobileOk->json('token'));
+        $this->assertNull($mobileOk->json('user.avatar_url'));
+
+        // 4. With oauth_access_token, real Facebook profile picture is fetched from Graph/fbcdn, validated & saved as local WebP
+        $fbAvatarRes = $this->postJson('/api/v1/auth/firebase-facebook', [
+            'id_token' => $fbMobileJwt,
+            'oauth_access_token' => 'fb_oauth_valid_sample_token_123456',
+            'privacy_consent' => true,
+        ])->assertOk();
+
+        $savedAvatar = (string) $fbAvatarRes->json('user.avatar_url');
+        $this->assertStringContainsString('/uploads/avatars/avatar-fb-', $savedAvatar);
+        $this->assertStringEndsWith('.webp', $savedAvatar);
+        \App\Support\SafeUpload::deleteIfLocal($savedAvatar, 'avatars');
     }
 }

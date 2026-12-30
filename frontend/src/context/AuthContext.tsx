@@ -51,8 +51,19 @@ interface AuthContextValue {
   refreshUnreadNotifications: () => Promise<void>;
   refreshUser: () => Promise<void>;
   loginWithPassword: (identifier: string, password: string, turnstileToken?: string | null, privacyConsent?: boolean) => Promise<User>;
-  loginWithGoogle: (idToken: string, turnstileToken?: string | null, privacyConsent?: boolean, consentChallenge?: string | null) => Promise<User>;
-  loginWithFacebook: (idToken: string, turnstileToken?: string | null, privacyConsent?: boolean, consentChallenge?: string | null) => Promise<User>;
+  loginWithGoogle: (
+    idToken: string,
+    turnstileToken?: string | null,
+    privacyConsent?: boolean,
+    consentChallenge?: string | null
+  ) => Promise<User>;
+  loginWithFacebook: (
+    idToken: string,
+    turnstileToken?: string | null,
+    privacyConsent?: boolean,
+    consentChallenge?: string | null,
+    oauthAccessToken?: string | null
+  ) => Promise<User>;
   requestOtp: (identifier: string, name?: string, city?: string, turnstileToken?: string | null) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
   verifyOtp: (identifier: string, code: string, name?: string, city?: string, privacyConsent?: boolean) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
@@ -793,7 +804,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     idToken: string,
     turnstileToken?: string | null,
     privacyConsent?: boolean,
-    consentChallenge?: string | null
+    consentChallenge?: string | null,
+    oauthAccessToken?: string | null
   ): Promise<User> => {
     const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>(endpoint, {
       method: 'POST',
@@ -804,6 +816,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
         ...(privacyConsent ? { privacy_consent: true } : {}),
         ...(consentChallenge ? { consent_challenge: consentChallenge } : {}),
+        ...(oauthAccessToken ? { oauth_access_token: oauthAccessToken } : {}),
       }),
     });
     persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
@@ -822,8 +835,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     idToken: string,
     turnstileToken?: string | null,
     privacyConsent?: boolean,
-    consentChallenge?: string | null
-  ) => loginWithFirebaseEndpoint('/auth/firebase-facebook', idToken, turnstileToken, privacyConsent, consentChallenge);
+    consentChallenge?: string | null,
+    oauthAccessToken?: string | null
+  ) =>
+    loginWithFirebaseEndpoint(
+      '/auth/firebase-facebook',
+      idToken,
+      turnstileToken,
+      privacyConsent,
+      consentChallenge,
+      oauthAccessToken
+    );
 
   const requestOtp = async (identifier: string, name?: string, targetCity?: string, turnstileToken?: string | null) => {
     return apiRequest<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>('/auth/otp/request', {

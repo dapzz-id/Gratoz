@@ -88,7 +88,110 @@ class SafeUpload
             ]);
         }
 
-        [$origW, $origH] = [(int) $imageInfo[0], (int) $imageInfo[1]];
+        return self::encodeAndStoreImageBytes(
+            $request,
+            $bytes,
+            $mime,
+            $subdir,
+            $prefix,
+            $fieldName,
+            (int) $imageInfo[0],
+            (int) $imageInfo[1],
+            $realPath,
+            $maxWidth,
+            $maxHeight,
+            $quality,
+            $file
+        );
+    }
+
+    /**
+     * Validate raw binary image bytes fetched from trusted remote providers (e.g. OAuth avatar)
+     * and store them locally as compressed, sanitized WebP.
+     */
+    public static function storeImageFromBytes(
+        Request $request,
+        string $bytes,
+        string $subdir,
+        string $prefix,
+        string $fieldName = 'photo',
+        int $maxBytes = self::MAX_IMAGE_BYTES,
+        int $maxWidth = 512,
+        int $maxHeight = 512,
+        int $quality = 88
+    ): string {
+        $size = strlen($bytes);
+        if ($size < 12 || $size > $maxBytes) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Ukuran gambar tidak valid atau melebihi batas.'],
+            ]);
+        }
+
+        self::assertNoDangerousSignatures($bytes, $fieldName);
+
+        $mime = '';
+        if (function_exists('finfo_open')) {
+            $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo !== false) {
+                $detected = @finfo_buffer($finfo, $bytes);
+                @finfo_close($finfo);
+                if (is_string($detected)) {
+                    $mime = strtolower($detected);
+                }
+            }
+        }
+        if ($mime === '' && function_exists('getimagesizefromstring')) {
+            $meta = @getimagesizefromstring($bytes);
+            if (is_array($meta) && ! empty($meta['mime'])) {
+                $mime = strtolower((string) $meta['mime']);
+            }
+        }
+
+        if (! isset(self::ALLOWED_IMAGE_MIME_EXTENSIONS[$mime]) || ! self::matchesImageMagicBytes($bytes, $mime)) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Konten gambar tidak didukung atau tidak valid.'],
+            ]);
+        }
+
+        $imageInfo = function_exists('getimagesizefromstring') ? @getimagesizefromstring($bytes) : false;
+        if ($imageInfo === false || empty($imageInfo[0]) || empty($imageInfo[1])) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Konten gambar rusak atau tidak valid.'],
+            ]);
+        }
+
+        return self::encodeAndStoreImageBytes(
+            $request,
+            $bytes,
+            $mime,
+            $subdir,
+            $prefix,
+            $fieldName,
+            (int) $imageInfo[0],
+            (int) $imageInfo[1],
+            null,
+            $maxWidth,
+            $maxHeight,
+            $quality,
+            null
+        );
+    }
+
+    private static function encodeAndStoreImageBytes(
+        Request $request,
+        string $bytes,
+        string $mime,
+        string $subdir,
+        string $prefix,
+        string $fieldName,
+        int $origW,
+        int $origH,
+        ?string $sourceRealPath,
+        int $maxWidth,
+        int $maxHeight,
+        int $quality,
+        ?UploadedFile $fallbackUploadedFile
+    ): string {
         if ($origW > self::MAX_IMAGE_DIMENSION_PX || $origH > self::MAX_IMAGE_DIMENSION_PX) {
             throw ValidationException::withMessages([
                 $fieldName => ['Dimensi gambar terlalu besar (maksimal 6000x6000 piksel).'],
@@ -109,8 +212,8 @@ class SafeUpload
                 ]);
             }
 
-            if ($mime === 'image/jpeg' || $mime === 'image/jpg') {
-                $src = self::normalizeExifOrientation($src, $realPath);
+            if ($sourceRealPath && ($mime === 'image/jpeg' || $mime === 'image/jpg')) {
+                $src = self::normalizeExifOrientation($src, $sourceRealPath);
                 $origW = imagesx($src);
                 $origH = imagesy($src);
             }
@@ -152,7 +255,11 @@ class SafeUpload
 
         $ext = self::ALLOWED_IMAGE_MIME_EXTENSIONS[$mime];
         $filename = $safePrefix . '-' . time() . '-' . Str::lower(Str::random(10)) . '.' . $ext;
-        $file->move($dir, $filename);
+        if ($fallbackUploadedFile) {
+            $fallbackUploadedFile->move($dir, $filename);
+        } else {
+            File::put($dir . DIRECTORY_SEPARATOR . $filename, $bytes);
+        }
 
         return self::publicBaseUrl($request) . '/uploads/' . $safeSubdir . '/' . $filename;
     }

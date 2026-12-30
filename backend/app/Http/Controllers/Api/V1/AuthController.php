@@ -21,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -315,6 +316,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'id_token' => ['required', 'string', 'max:8192'],
             'mobile_state' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{16,64}$/'],
+            'oauth_access_token' => ['nullable', 'string', 'max:2048'],
         ]);
 
         $claims = $firebase->verifyIdToken($validated['id_token']);
@@ -324,6 +326,7 @@ class AuthController extends Controller
             'firebase_mobile_handoff:'.hash('sha256', $handoffCode),
             [
                 'claims' => $claims,
+                'oauth_access_token' => $validated['oauth_access_token'] ?? null,
                 'state_hash' => hash('sha256', (string) $validated['mobile_state']),
             ],
             90
@@ -351,6 +354,7 @@ class AuthController extends Controller
             'id_token' => ['nullable', 'string', 'max:8192'],
             'handoff_code' => ['nullable', 'string', 'max:128'],
             'handoff_state' => ['nullable', 'string', 'max:64'],
+            'oauth_access_token' => ['nullable', 'string', 'max:2048'],
             'city' => ['nullable', 'string', 'max:80'],
             'privacy_consent' => ['nullable', 'boolean'],
             'consent_challenge' => ['nullable', 'string', 'max:128'],
@@ -358,6 +362,7 @@ class AuthController extends Controller
 
         $viaHandoff = false;
         $claims = null;
+        $oauthAccessToken = ! empty($validated['oauth_access_token']) ? (string) $validated['oauth_access_token'] : null;
 
         if (! empty($validated['handoff_code'])) {
             $viaHandoff = true;
@@ -380,6 +385,7 @@ class AuthController extends Controller
                 ]);
             }
             $claims = $cachedHandoff['claims'];
+            $oauthAccessToken = $oauthAccessToken ?: ($cachedHandoff['oauth_access_token'] ?? null);
         } elseif ($request->boolean('privacy_consent') && ! empty($validated['consent_challenge']) && empty($validated['id_token'])) {
             $consentClaims = \Illuminate\Support\Facades\Cache::pull(
                 'pdp_consent_claims:'.hash('sha256', (string) $validated['consent_challenge'])
@@ -389,6 +395,8 @@ class AuthController extends Controller
                     'id_token' => ['Sesi persetujuan login '.$providerLabel.' sudah berakhir. Silakan masuk ulang.'],
                 ]);
             }
+            $oauthAccessToken = $oauthAccessToken ?: ($consentClaims['_oauth_access_token'] ?? null);
+            unset($consentClaims['_oauth_access_token']);
             $claims = $consentClaims;
             $viaHandoff = true;
         } else {
@@ -451,7 +459,10 @@ class AuthController extends Controller
             if ($viaHandoff) {
                 \Illuminate\Support\Facades\Cache::put(
                     'pdp_consent_claims:'.hash('sha256', $challenge),
-                    $claims,
+                    [
+                        ...$claims,
+                        '_oauth_access_token' => $oauthAccessToken,
+                    ],
                     600
                 );
             }
@@ -463,8 +474,10 @@ class AuthController extends Controller
             ], 428);
         }
 
+        $resolvedAvatarUrl = $this->resolveSocialAvatarUrl($request, $claims, $oauthAccessToken, $providerKey);
+
         $isNewUser = false;
-        $user = DB::transaction(function () use ($user, $claims, $validated, $request, $consentAccepted, $providerKey, $providerLabel, &$isNewUser): User {
+        $user = DB::transaction(function () use ($user, $claims, $validated, $request, $consentAccepted, $providerKey, $providerLabel, $resolvedAvatarUrl, &$isNewUser): User {
             if (! $user) {
                 $isNewUser = true;
                 $assignEmail = ($claims['email_verified'] ?? false) === true ? $claims['email'] : null;
@@ -479,7 +492,7 @@ class AuthController extends Controller
                     'password' => null,
                     'role' => 'member',
                     'city' => trim((string) ($validated['city'] ?? 'Bekasi')) ?: 'Bekasi',
-                    'avatar_url' => $claims['picture'],
+                    'avatar_url' => $resolvedAvatarUrl,
                     'is_verified' => true,
                     'account_status' => 'active',
                     'firebase_uid' => $claims['uid'],
@@ -519,8 +532,11 @@ class AuthController extends Controller
                     $updates['auth_provider'] = $providerKey;
                 }
             }
-            if (empty($user->avatar_url) && ! empty($claims['picture'])) {
-                $updates['avatar_url'] = $claims['picture'];
+            $hasStaleFbSilhouetteUrl = is_string($user->avatar_url) && str_starts_with($user->avatar_url, 'https://graph.facebook.com/');
+            if ($resolvedAvatarUrl !== null && (empty($user->avatar_url) || $hasStaleFbSilhouetteUrl || str_contains((string) $user->avatar_url, 'fbsbx.com'))) {
+                $updates['avatar_url'] = $resolvedAvatarUrl;
+            } elseif ($resolvedAvatarUrl === null && $hasStaleFbSilhouetteUrl) {
+                $updates['avatar_url'] = null;
             }
             if ($consentAccepted && (! $user->privacy_consent_at || $user->privacy_consent_version !== self::LEGAL_POLICY_VERSION)) {
                 $updates['privacy_consent_at'] = now();
@@ -553,6 +569,80 @@ class AuthController extends Controller
             ...$session,
             'user' => $this->formatUser($user),
         ]);
+    }
+
+    /**
+     * Resolve a real, non-expiring social avatar URL.
+     * Facebook Graph URLs without an OAuth access_token render an anonymous grey silhouette,
+     * so when an access token is provided we fetch via Graph API and persist as local WebP.
+     *
+     * @param  array<string, mixed>  $claims
+     */
+    private function resolveSocialAvatarUrl(
+        Request $request,
+        array $claims,
+        ?string $oauthAccessToken,
+        string $providerKey,
+    ): ?string {
+        $rawPicture = ! empty($claims['picture']) && is_string($claims['picture'])
+            ? $claims['picture']
+            : null;
+
+        if ($providerKey !== 'facebook') {
+            return $rawPicture;
+        }
+
+        if (! empty($oauthAccessToken)) {
+            try {
+                $metaRes = Http::timeout(5)->get('https://graph.facebook.com/v20.0/me/picture', [
+                    'width' => 400,
+                    'height' => 400,
+                    'redirect' => 'false',
+                    'access_token' => $oauthAccessToken,
+                ]);
+
+                if ($metaRes->successful()) {
+                    $data = $metaRes->json('data');
+                    $picUrl = is_array($data) ? ($data['url'] ?? null) : null;
+                    $isSilhouette = is_array($data) ? (bool) ($data['is_silhouette'] ?? true) : true;
+
+                    if (
+                        ! $isSilhouette
+                        && is_string($picUrl)
+                        && str_starts_with($picUrl, 'https://')
+                        && ($host = strtolower((string) parse_url($picUrl, PHP_URL_HOST)))
+                        && (str_ends_with($host, '.fbcdn.net') || str_ends_with($host, '.fbsbx.com') || str_ends_with($host, '.facebook.com'))
+                    ) {
+                        $imgRes = Http::timeout(5)->get($picUrl);
+                        if ($imgRes->successful() && strlen($imgRes->body()) >= 64) {
+                            return SafeUpload::storeImageFromBytes(
+                                $request,
+                                $imgRes->body(),
+                                'avatars',
+                                'avatar-fb-'.substr(hash('sha256', (string) ($claims['uid'] ?? 'fb')), 0, 12),
+                                'avatar',
+                                2 * 1024 * 1024,
+                                512,
+                                512,
+                                88
+                            );
+                        }
+                    }
+
+                    if ($isSilhouette) {
+                        return null;
+                    }
+                }
+            } catch (\Throwable) {
+                // Non-blocking: fall back cleanly if Facebook Graph CDN is slow or unreachable
+            }
+        }
+
+        if ($rawPicture !== null && str_starts_with($rawPicture, 'https://graph.facebook.com/')) {
+            return null;
+        }
+
+        return $rawPicture;
     }
 
     /**
