@@ -27,6 +27,7 @@ import { CityDropdown } from './CustomSelect';
 import { CommandPaletteModal, openCommandPalette } from './CommandPaletteModal';
 import { GratozLogo } from './GratozLogo';
 import { LegalConsentModal } from './LegalConsentModal';
+import { MobileAppIntentBar } from './MobileAppIntentBar';
 import { useUserGuide } from './UserGuideModal';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -249,6 +250,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
         )}
+
+        {!mobilePreviewMode && <MobileAppIntentBar />}
 
         <main
           className={`flex-1 flex flex-col overflow-x-clip ${

@@ -212,6 +212,7 @@ export function AuthPage() {
   const searchParams = new URLSearchParams(location.search);
   const mobileSocialProvider = searchParams.get('mobile_social');
   const mobileSocialState = searchParams.get('mobile_state');
+  const mobileSocialAction = searchParams.get('mobile_action') === 'link' ? 'link' : 'login';
   const isMobileFacebookHandoff =
     mobileSocialProvider === 'facebook' &&
     Boolean(mobileSocialState && /^[A-Za-z0-9_-]{16,64}$/.test(mobileSocialState));
@@ -593,7 +594,7 @@ export function AuthPage() {
           ...(fbRes.oauthAccessToken ? { oauth_access_token: fbRes.oauthAccessToken } : {}),
         }),
       });
-      const deepLink = `gratoz://auth?provider=facebook&code=${encodeURIComponent(handoff.handoff_code)}&state=${encodeURIComponent(mobileSocialState)}`;
+      const deepLink = `gratoz://auth?provider=facebook&action=${mobileSocialAction}&code=${encodeURIComponent(handoff.handoff_code)}&state=${encodeURIComponent(mobileSocialState)}`;
       window.location.href = deepLink;
     } catch (err) {
       const mapped = mapFirebaseAuthError(err, 'Facebook');
@@ -608,7 +609,9 @@ export function AuthPage() {
       {isMobileFacebookHandoff && (
         <div className="rounded-2xl bg-[#EEF4FF] border border-[#1877F2]/25 p-4 space-y-2.5 text-center">
           <p className="text-xs font-extrabold text-slate-900">
-            Lanjutkan Login Facebook untuk Aplikasi GRATOZ
+            {mobileSocialAction === 'link'
+              ? 'Lanjutkan Tautkan Facebook untuk Aplikasi GRATOZ'
+              : 'Lanjutkan Login Facebook untuk Aplikasi GRATOZ'}
           </p>
           <p className="text-[11px] text-slate-600 leading-relaxed">
             Ketuk tombol di bawah untuk verifikasi akun Facebook dan kembali otomatis ke aplikasi Android.

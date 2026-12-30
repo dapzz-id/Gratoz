@@ -89,6 +89,11 @@ export interface User {
   avatar_url?: string | null;
   is_verified: boolean;
   has_password?: boolean;
+  auth_provider?: string;
+  google_linked?: boolean;
+  google_email?: string | null;
+  facebook_linked?: boolean;
+  facebook_email?: string | null;
   account_status?: 'active' | 'restricted' | 'suspended';
   wallet_balance?: number;
   privacy_consent_at?: string | null;

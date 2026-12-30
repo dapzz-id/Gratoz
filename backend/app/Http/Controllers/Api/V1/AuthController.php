@@ -338,6 +338,175 @@ class AuthController extends Controller
         ]);
     }
 
+    public function linkSocialAccount(
+        Request $request,
+        FirebaseAuthService $firebase,
+    ): JsonResponse {
+        $user = $request->user();
+        $validated = $request->validate([
+            'provider' => ['required', 'in:google,facebook'],
+            'id_token' => ['nullable', 'string', 'max:8192'],
+            'handoff_code' => ['nullable', 'string', 'max:128'],
+            'handoff_state' => ['nullable', 'string', 'max:64'],
+            'oauth_access_token' => ['nullable', 'string', 'max:2048'],
+        ]);
+
+        $providerKey = $validated['provider'];
+        $expectedProvider = $providerKey === 'facebook' ? 'facebook.com' : 'google.com';
+        $providerLabel = $providerKey === 'facebook' ? 'Facebook' : 'Google';
+        $uidCol = $providerKey === 'facebook' ? 'facebook_uid' : 'google_uid';
+        $emailCol = $providerKey === 'facebook' ? 'facebook_email' : 'google_email';
+        $oauthAccessToken = ! empty($validated['oauth_access_token']) ? (string) $validated['oauth_access_token'] : null;
+
+        if (! empty($validated['handoff_code'])) {
+            if (empty($validated['handoff_state'])) {
+                throw ValidationException::withMessages([
+                    'handoff_code' => ['Parameter state otorisasi mobile wajib disertakan.'],
+                ]);
+            }
+            $cachedHandoff = \Illuminate\Support\Facades\Cache::pull(
+                'firebase_mobile_handoff:'.hash('sha256', (string) $validated['handoff_code'])
+            );
+            if (
+                ! is_array($cachedHandoff)
+                || ! is_array($cachedHandoff['claims'] ?? null)
+                || ! hash_equals((string) ($cachedHandoff['state_hash'] ?? ''), hash('sha256', (string) $validated['handoff_state']))
+                || (($cachedHandoff['claims']['provider'] ?? '') !== $expectedProvider)
+            ) {
+                throw ValidationException::withMessages([
+                    'handoff_code' => ['Sesi penautan '.$providerLabel.' tidak valid atau sudah kedaluwarsa. Silakan ulangi.'],
+                ]);
+            }
+            $claims = $cachedHandoff['claims'];
+            $oauthAccessToken = $oauthAccessToken ?: ($cachedHandoff['oauth_access_token'] ?? null);
+        } else {
+            $claims = $firebase->verifyIdToken($validated['id_token'] ?? null, $expectedProvider);
+        }
+
+        $conflictExists = User::where('id', '!=', $user->id)
+            ->where(function ($q) use ($uidCol, $claims) {
+                $q->where($uidCol, $claims['uid'])
+                    ->orWhere('firebase_uid', $claims['uid']);
+            })
+            ->exists();
+
+        if ($conflictExists) {
+            throw ValidationException::withMessages([
+                'provider' => ["Akun {$providerLabel} ini sudah tertaut ke akun GRATOZ lain."],
+            ]);
+        }
+
+        $resolvedAvatarUrl = $this->resolveSocialAvatarUrl($request, $claims, $oauthAccessToken, $providerKey);
+
+        DB::transaction(function () use ($user, $claims, $uidCol, $emailCol, $providerKey, $providerLabel, $resolvedAvatarUrl) {
+            $updates = [
+                $uidCol => $claims['uid'],
+            ];
+
+            if (($claims['email_verified'] ?? false) === true && ! empty($claims['email'])) {
+                $updates[$emailCol] = $claims['email'];
+                if (empty($user->email) && ! User::where('id', '!=', $user->id)->where('email', $claims['email'])->exists()) {
+                    $updates['email'] = $claims['email'];
+                }
+            }
+
+            if (empty($user->firebase_uid)) {
+                $updates['firebase_uid'] = $claims['uid'];
+            }
+
+            $hasStaleFbSilhouetteUrl = is_string($user->avatar_url) && str_starts_with($user->avatar_url, 'https://graph.facebook.com/');
+            if ($resolvedAvatarUrl !== null && (empty($user->avatar_url) || $hasStaleFbSilhouetteUrl || str_contains((string) $user->avatar_url, 'fbsbx.com'))) {
+                $updates['avatar_url'] = $resolvedAvatarUrl;
+            } elseif ($resolvedAvatarUrl === null && $hasStaleFbSilhouetteUrl) {
+                $updates['avatar_url'] = null;
+            }
+
+            $user->forceFill($updates)->save();
+
+            AuditLogger::log(
+                $user->id,
+                'user',
+                $user->id,
+                "{$providerKey}_account_bound",
+                null,
+                $providerKey,
+                "Menautkan akun {$providerLabel} ke profil GRATOZ"
+            );
+        });
+
+        return response()->json([
+            'message' => "Akun {$providerLabel} berhasil ditautkan.",
+            'user' => $this->formatUser($user->fresh()),
+        ]);
+    }
+
+    public function unlinkSocialAccount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'provider' => ['required', 'in:google,facebook'],
+        ]);
+
+        $providerKey = $validated['provider'];
+        $providerLabel = $providerKey === 'facebook' ? 'Facebook' : 'Google';
+        $uidCol = $providerKey === 'facebook' ? 'facebook_uid' : 'google_uid';
+        $emailCol = $providerKey === 'facebook' ? 'facebook_email' : 'google_email';
+        $otherUidCol = $providerKey === 'facebook' ? 'google_uid' : 'facebook_uid';
+
+        if (empty($user->{$uidCol})) {
+            throw ValidationException::withMessages([
+                'provider' => ["Akun {$providerLabel} tidak sedang tertaut pada akun ini."],
+            ]);
+        }
+
+        $hasOtherLoginMethod = ! empty($user->password)
+            || ! empty($user->phone)
+            || ! empty($user->{$otherUidCol});
+
+        if (! $hasOtherLoginMethod) {
+            throw ValidationException::withMessages([
+                'provider' => [
+                    "Tidak dapat memutuskan tautan {$providerLabel} karena ini satu-satunya metode masuk Anda. Aktifkan kata sandi atau tautkan nomor HP / akun sosial lain terlebih dahulu.",
+                ],
+            ]);
+        }
+
+        DB::transaction(function () use ($user, $uidCol, $emailCol, $otherUidCol, $providerKey, $providerLabel) {
+            $removedUid = $user->{$uidCol};
+            $updates = [
+                $uidCol => null,
+                $emailCol => null,
+            ];
+
+            if ($user->firebase_uid === $removedUid) {
+                $updates['firebase_uid'] = ! empty($user->{$otherUidCol}) ? $user->{$otherUidCol} : null;
+            }
+
+            if ($user->auth_provider === $providerKey) {
+                $updates['auth_provider'] = ! empty($user->{$otherUidCol})
+                    ? ($providerKey === 'facebook' ? 'google' : 'facebook')
+                    : 'local';
+            }
+
+            $user->forceFill($updates)->save();
+
+            AuditLogger::log(
+                $user->id,
+                'user',
+                $user->id,
+                "{$providerKey}_account_unlinked",
+                $providerKey,
+                null,
+                "Memutuskan tautan akun {$providerLabel} dari profil GRATOZ"
+            );
+        });
+
+        return response()->json([
+            'message' => "Tautan akun {$providerLabel} berhasil diputuskan.",
+            'user' => $this->formatUser($user->fresh()),
+        ]);
+    }
+
     private function handleFirebaseSocialAuth(
         Request $request,
         FirebaseAuthService $firebase,
@@ -426,7 +595,12 @@ class AuthController extends Controller
             }
         }
 
-        $user = User::where('firebase_uid', $claims['uid'])->first();
+        $providerUidCol = $providerKey === 'facebook' ? 'facebook_uid' : 'google_uid';
+        $providerEmailCol = $providerKey === 'facebook' ? 'facebook_email' : 'google_email';
+
+        $user = User::where($providerUidCol, $claims['uid'])
+            ->orWhere('firebase_uid', $claims['uid'])
+            ->first();
         if (! $user && ! empty($claims['email']) && $claims['email_verified'] === true) {
             $user = User::where('email', $claims['email'])->first();
         }
@@ -477,7 +651,7 @@ class AuthController extends Controller
         $resolvedAvatarUrl = $this->resolveSocialAvatarUrl($request, $claims, $oauthAccessToken, $providerKey);
 
         $isNewUser = false;
-        $user = DB::transaction(function () use ($user, $claims, $validated, $request, $consentAccepted, $providerKey, $providerLabel, $resolvedAvatarUrl, &$isNewUser): User {
+        $user = DB::transaction(function () use ($user, $claims, $validated, $request, $consentAccepted, $providerKey, $providerLabel, $providerUidCol, $providerEmailCol, $resolvedAvatarUrl, &$isNewUser): User {
             if (! $user) {
                 $isNewUser = true;
                 $assignEmail = ($claims['email_verified'] ?? false) === true ? $claims['email'] : null;
@@ -496,6 +670,8 @@ class AuthController extends Controller
                     'is_verified' => true,
                     'account_status' => 'active',
                     'firebase_uid' => $claims['uid'],
+                    $providerUidCol => $claims['uid'],
+                    $providerEmailCol => ($claims['email_verified'] ?? false) === true ? $claims['email'] : null,
                     'auth_provider' => $providerKey,
                     'privacy_consent_at' => now(),
                     'terms_accepted_at' => now(),
@@ -526,11 +702,17 @@ class AuthController extends Controller
             }
 
             $updates = [];
-            if ($user->firebase_uid !== $claims['uid']) {
-                $updates['firebase_uid'] = $claims['uid'];
+            if ($user->{$providerUidCol} !== $claims['uid']) {
+                $updates[$providerUidCol] = $claims['uid'];
                 if ($user->auth_provider === 'local' || empty($user->auth_provider)) {
                     $updates['auth_provider'] = $providerKey;
                 }
+            }
+            if (empty($user->firebase_uid)) {
+                $updates['firebase_uid'] = $claims['uid'];
+            }
+            if (($claims['email_verified'] ?? false) === true && ! empty($claims['email']) && $user->{$providerEmailCol} !== $claims['email']) {
+                $updates[$providerEmailCol] = $claims['email'];
             }
             $hasStaleFbSilhouetteUrl = is_string($user->avatar_url) && str_starts_with($user->avatar_url, 'https://graph.facebook.com/');
             if ($resolvedAvatarUrl !== null && (empty($user->avatar_url) || $hasStaleFbSilhouetteUrl || str_contains((string) $user->avatar_url, 'fbsbx.com'))) {
@@ -548,7 +730,7 @@ class AuthController extends Controller
 
             if ($updates !== []) {
                 $user->forceFill($updates)->save();
-                if (isset($updates['firebase_uid'])) {
+                if (isset($updates[$providerUidCol])) {
                     AuditLogger::log($user->id, 'user', $user->id, "{$providerKey}_account_linked", null, $providerKey, "Tautan akun {$providerLabel} terverifikasi");
                 }
                 if (isset($updates['privacy_consent_at'])) {
@@ -1310,6 +1492,10 @@ class AuthController extends Controller
                 'email' => null,
                 'phone' => null,
                 'firebase_uid' => null,
+                'google_uid' => null,
+                'google_email' => null,
+                'facebook_uid' => null,
+                'facebook_email' => null,
                 'password' => null,
                 'city' => 'Dihapus',
                 'avatar_url' => null,
@@ -1365,6 +1551,10 @@ class AuthController extends Controller
             'is_verified' => $user->is_verified,
             'has_password' => ! empty($user->password),
             'auth_provider' => $user->auth_provider ?? 'local',
+            'google_linked' => ! empty($user->google_uid),
+            'google_email' => $user->google_email,
+            'facebook_linked' => ! empty($user->facebook_uid),
+            'facebook_email' => $user->facebook_email,
             'account_status' => $user->account_status ?? 'active',
             'privacy_consent_at' => $user->privacy_consent_at,
             'terms_accepted_at' => $user->terms_accepted_at,

@@ -34,6 +34,10 @@ class User extends Authenticatable
         'privacy_consent_ip',
         'risk_note',
         'firebase_uid',
+        'google_uid',
+        'google_email',
+        'facebook_uid',
+        'facebook_email',
         'auth_provider',
     ];
 
@@ -42,6 +46,8 @@ class User extends Authenticatable
         'remember_token',
         'privacy_consent_ip',
         'firebase_uid',
+        'google_uid',
+        'facebook_uid',
     ];
 
     protected function casts(): array

@@ -1388,4 +1388,115 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringEndsWith('.webp', $savedAvatar);
         \App\Support\SafeUpload::deleteIfLocal($savedAvatar, 'avatars');
     }
+
+    public function test_authenticated_user_can_link_and_unlink_google_and_facebook_with_conflict_and_lockout_guards(): void
+    {
+        config()->set('services.firebase.project_id', 'gratoz');
+
+        $privKey = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        $csr = openssl_csr_new(['commonName' => 'securetoken.system.gserviceaccount.com'], $privKey);
+        $x509 = openssl_csr_sign($csr, null, $privKey, 30);
+        openssl_x509_export($x509, $certPem);
+
+        Http::fake([
+            'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com' => Http::response(['bind-kid-1' => $certPem], 200),
+        ]);
+
+        $signJwt = function (array $claims) use ($privKey): string {
+            $b64 = fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+            $h = $b64((string) json_encode(['alg' => 'RS256', 'typ' => 'JWT', 'kid' => 'bind-kid-1']));
+            $p = $b64((string) json_encode($claims));
+            $sig = '';
+            openssl_sign($h.'.'.$p, $sig, $privKey, OPENSSL_ALGO_SHA256);
+
+            return $h.'.'.$p.'.'.$b64($sig);
+        };
+
+        $now = time();
+        $budi = User::where('email', 'budi@gmail.com')->firstOrFail();
+        $googleJwt = $signJwt([
+            'aud' => 'gratoz',
+            'iss' => 'https://securetoken.google.com/gratoz',
+            'sub' => 'bind-google-uid-budi',
+            'email' => 'budi.google@example.test',
+            'email_verified' => true,
+            'auth_time' => $now - 5,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+            'firebase' => ['sign_in_provider' => 'google.com'],
+        ]);
+        $facebookJwt = $signJwt([
+            'aud' => 'gratoz',
+            'iss' => 'https://securetoken.google.com/gratoz',
+            'sub' => 'bind-fb-uid-budi',
+            'email' => 'budi.fb@example.test',
+            'email_verified' => true,
+            'auth_time' => $now - 5,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+            'firebase' => ['sign_in_provider' => 'facebook.com'],
+        ]);
+
+        Sanctum::actingAs($budi);
+
+        // 1. Bind Google & Facebook to same GRATOZ account
+        $this->postJson('/api/v1/auth/social/link', [
+            'provider' => 'google',
+            'id_token' => $googleJwt,
+        ])->assertOk()
+            ->assertJsonPath('user.google_linked', true)
+            ->assertJsonPath('user.google_email', 'budi.google@example.test')
+            ->assertJsonPath('user.facebook_linked', false);
+
+        $this->postJson('/api/v1/auth/social/link', [
+            'provider' => 'facebook',
+            'id_token' => $facebookJwt,
+        ])->assertOk()
+            ->assertJsonPath('user.google_linked', true)
+            ->assertJsonPath('user.facebook_linked', true)
+            ->assertJsonPath('user.facebook_email', 'budi.fb@example.test');
+
+        // 2. Another user cannot bind the same Facebook UID
+        $otherUser = User::where('id', '!=', $budi->id)->firstOrFail();
+        Sanctum::actingAs($otherUser);
+        $this->postJson('/api/v1/auth/social/link', [
+            'provider' => 'facebook',
+            'id_token' => $facebookJwt,
+        ])->assertStatus(422)->assertJsonValidationErrors(['provider']);
+
+        // 3. Logging in with the bound Facebook JWT returns Budi's account seamlessly
+        auth('sanctum')->forgetUser();
+        $this->postJson('/api/v1/auth/firebase-facebook', [
+            'id_token' => $facebookJwt,
+            'privacy_consent' => true,
+        ])->assertOk()->assertJsonPath('user.id', $budi->id);
+
+        // 4. Unlinking works when other login methods exist, and lockout guard blocks unlinking last login method
+        Sanctum::actingAs($budi->fresh());
+        $this->postJson('/api/v1/auth/social/unlink', ['provider' => 'facebook'])
+            ->assertOk()
+            ->assertJsonPath('user.facebook_linked', false)
+            ->assertJsonPath('user.google_linked', true);
+
+        $soloSocial = User::create([
+            'name' => 'Solo FB',
+            'email' => null,
+            'phone' => null,
+            'password' => null,
+            'role' => 'member',
+            'city' => 'Bekasi',
+            'is_verified' => true,
+            'account_status' => 'active',
+            'firebase_uid' => 'solo-fb-uid-1',
+            'facebook_uid' => 'solo-fb-uid-1',
+            'auth_provider' => 'facebook',
+        ]);
+        Sanctum::actingAs($soloSocial);
+        $this->postJson('/api/v1/auth/social/unlink', ['provider' => 'facebook'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['provider']);
+    }
 }

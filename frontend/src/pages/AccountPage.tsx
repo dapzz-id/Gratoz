@@ -42,6 +42,11 @@ import type { WalletSummaryResponse } from '../types/gratoz';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
+import {
+  mapFirebaseAuthError,
+  signInWithFacebookAndGetFirebaseToken,
+  signInWithGoogleAndGetFirebaseToken,
+} from '../lib/firebase';
 import { prepareSafeImageUpload } from '../utils/mediaUpload';
 
 type AccountPanelKey = 'profile' | 'security' | 'verification' | 'points' | 'location';
@@ -64,7 +69,16 @@ function getRolePillLabel(role?: string): string {
 }
 
 export function AccountPage() {
-  const { user, logout, refreshUser, unreadNotifications, isMobileView, mobilePreviewMode } = useAuth();
+  const {
+    user,
+    logout,
+    refreshUser,
+    linkSocialAccount,
+    unlinkSocialAccount,
+    unreadNotifications,
+    isMobileView,
+    mobilePreviewMode,
+  } = useAuth();
   const { openGuide } = useUserGuide();
   const { confirm } = useConfirm();
   const { showToast } = useToast();
@@ -73,6 +87,7 @@ export function AccountPage() {
   const [name, setName] = useState(user?.name || '');
   const [city, setCity] = useState(user?.city || 'Bekasi');
   const [saving, setSaving] = useState(false);
+  const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | null>(null);
 
   const [stats, setStats] = useState({
     activeVouchers: 0,
@@ -369,6 +384,50 @@ export function AccountPage() {
     location: 'Alamat & Lokasi',
   };
 
+  const handleBindSocial = async (provider: 'google' | 'facebook') => {
+    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+    setBindingProvider(provider);
+    try {
+      const socialRes =
+        provider === 'facebook'
+          ? await signInWithFacebookAndGetFirebaseToken()
+          : await signInWithGoogleAndGetFirebaseToken();
+      await linkSocialAccount({
+        provider,
+        idToken: socialRes.idToken,
+        oauthAccessToken: socialRes.oauthAccessToken,
+      });
+      showToast(`Akun ${label} berhasil ditautkan ke profil GRATOZ Anda.`, 'success');
+    } catch (err) {
+      const mapped = mapFirebaseAuthError(err, label);
+      showToast(mapped.message, mapped.type);
+    } finally {
+      setBindingProvider(null);
+    }
+  };
+
+  const handleUnbindSocial = async (provider: 'google' | 'facebook') => {
+    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+    const agreed = await confirm({
+      title: `Putuskan Tautan ${label}?`,
+      description: `Anda tidak akan bisa masuk menggunakan akun ${label} ini sampai menautkannya kembali.`,
+      confirmLabel: 'Ya, Putuskan',
+      cancelLabel: 'Batal',
+      tone: 'danger',
+    });
+    if (!agreed) return;
+
+    setBindingProvider(provider);
+    try {
+      await unlinkSocialAccount(provider);
+      showToast(`Tautan akun ${label} berhasil diputuskan.`, 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : `Gagal memutuskan tautan ${label}.`, 'error');
+    } finally {
+      setBindingProvider(null);
+    }
+  };
+
   const renderPanelContent = (panel: AccountPanelKey) => {
     if (panel === 'profile') {
       return (
@@ -497,6 +556,70 @@ export function AccountPage() {
               </div>
             )}
           </div>
+
+          <div className="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+            <div>
+              <p className="font-extrabold text-slate-900">Tautkan Akun Sosial</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Hubungkan Google dan/atau Facebook untuk masuk lebih cepat ke akun yang sama.
+              </p>
+            </div>
+            {(
+              [
+                {
+                  key: 'google' as const,
+                  label: 'Google',
+                  linked: Boolean(user.google_linked),
+                  detail: user.google_email || 'Masuk sekali ketuk via Google',
+                },
+                {
+                  key: 'facebook' as const,
+                  label: 'Facebook',
+                  linked: Boolean(user.facebook_linked),
+                  detail: user.facebook_email || 'Masuk & sinkronisasi foto profil Facebook',
+                },
+              ]
+            ).map((item) => {
+              const busy = bindingProvider === item.key;
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/80"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-extrabold text-slate-900">{item.label}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                          item.linked
+                            ? 'bg-emerald-100 text-[#0B7A4B]'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {item.linked ? 'Terhubung' : 'Belum Tertaut'}
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-slate-500 truncate mt-0.5">{item.detail}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={bindingProvider !== null}
+                    onClick={() =>
+                      item.linked ? void handleUnbindSocial(item.key) : void handleBindSocial(item.key)
+                    }
+                    className={`gratoz-press shrink-0 px-3 py-1.5 rounded-full text-[11px] font-extrabold cursor-pointer disabled:opacity-60 ${
+                      item.linked
+                        ? 'border border-rose-200 bg-white text-rose-600 hover:bg-rose-50'
+                        : 'bg-[#0B7A4B] text-white hover:bg-[#065F3B]'
+                    }`}
+                  >
+                    {busy ? 'Memproses...' : item.linked ? 'Putuskan' : 'Tautkan'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
           <p className="text-slate-600 leading-relaxed">
             GRATOZ mendukung masuk aman menggunakan kode OTP sekali pakai (berlaku 10 menit) serta QR sekali pakai saat penukaran voucher.
           </p>

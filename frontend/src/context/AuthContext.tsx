@@ -18,6 +18,7 @@ import {
   getRefreshToken,
   getSessionExpiresAt,
   saveSessionDeadlines,
+  setCachedUser,
 } from '../api/client';
 import type { User } from '../types/gratoz';
 import { signOutFirebase } from '../lib/firebase';
@@ -64,6 +65,12 @@ interface AuthContextValue {
     consentChallenge?: string | null,
     oauthAccessToken?: string | null
   ) => Promise<User>;
+  linkSocialAccount: (params: {
+    provider: 'google' | 'facebook';
+    idToken: string;
+    oauthAccessToken?: string | null;
+  }) => Promise<User>;
+  unlinkSocialAccount: (provider: 'google' | 'facebook') => Promise<User>;
   requestOtp: (identifier: string, name?: string, city?: string, turnstileToken?: string | null) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
   verifyOtp: (identifier: string, code: string, name?: string, city?: string, privacyConsent?: boolean) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
@@ -847,6 +854,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       oauthAccessToken
     );
 
+  const linkSocialAccount = async ({
+    provider,
+    idToken,
+    oauthAccessToken,
+  }: {
+    provider: 'google' | 'facebook';
+    idToken: string;
+    oauthAccessToken?: string | null;
+  }): Promise<User> => {
+    const res = await apiRequest<{ message: string; user: User }>('/auth/social/link', {
+      method: 'POST',
+      body: JSON.stringify({
+        provider,
+        id_token: idToken,
+        ...(oauthAccessToken ? { oauth_access_token: oauthAccessToken } : {}),
+      }),
+    });
+    setUser(res.user);
+    setCachedUser(res.user);
+    return res.user;
+  };
+
+  const unlinkSocialAccount = async (provider: 'google' | 'facebook'): Promise<User> => {
+    const res = await apiRequest<{ message: string; user: User }>('/auth/social/unlink', {
+      method: 'POST',
+      body: JSON.stringify({ provider }),
+    });
+    setUser(res.user);
+    setCachedUser(res.user);
+    return res.user;
+  };
+
   const requestOtp = async (identifier: string, name?: string, targetCity?: string, turnstileToken?: string | null) => {
     return apiRequest<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>('/auth/otp/request', {
       method: 'POST',
@@ -936,6 +975,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithPassword,
         loginWithGoogle,
         loginWithFacebook,
+        linkSocialAccount,
+        unlinkSocialAccount,
         requestOtp,
         verifyOtp,
         registerAccount,

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { Linking } from 'react-native';
 import {
   NavigationContainer,
   createNavigationContainerRef,
+  type LinkingOptions,
 } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -39,6 +41,48 @@ import { VouchersScreen } from './src/screens/VouchersScreen';
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['gratoz://', 'https://gratoz.com', 'https://www.gratoz.com', 'https://dev.gratoz.com'],
+  async getInitialURL() {
+    const url = await Linking.getInitialURL();
+    if (!url || url.startsWith('gratoz://auth')) {
+      return null;
+    }
+    return url;
+  },
+  subscribe(listener) {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      if (url && url.startsWith('gratoz://auth')) {
+        return;
+      }
+      listener(url);
+    });
+    return () => sub.remove();
+  },
+  config: {
+    screens: {
+      MainTabs: {
+        screens: {
+          HomeTab: '',
+          CategoriesTab: 'categories',
+          VouchersTab: 'vouchers',
+          FavoritesTab: 'fav-tab',
+          AccountTab: 'account',
+        },
+      },
+      CategoryOffers: 'category/:slug',
+      OfferDetail: 'offers/:slug',
+      PublicPartner: 'mitra/:slug',
+      VoucherQr: 'vouchers/:id',
+      Favorites: 'favorites',
+      Notifications: 'notifications',
+      HelpCenter: 'help',
+      Terms: 'terms',
+      PrivacyPolicy: 'privacy',
+    },
+  },
+};
 
 function MainTabs() {
   return (
@@ -87,7 +131,7 @@ export default function App() {
     <SafeAreaProvider>
       <ToastProvider>
         <AuthProvider>
-          <NavigationContainer ref={navigationRef}>
+          <NavigationContainer ref={navigationRef} linking={linking}>
             <StatusBar style="dark" />
             <Stack.Navigator screenOptions={{ headerShown: false }}>
               <Stack.Screen name="MainTabs" component={MainTabs} />

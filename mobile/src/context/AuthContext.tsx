@@ -81,6 +81,13 @@ interface AuthContextValue {
     privacyConsent?: boolean;
     consentChallenge?: string | null;
   }) => Promise<User>;
+  linkSocialAccount: (params: {
+    provider: 'google' | 'facebook';
+    idToken?: string;
+    handoffCode?: string;
+    handoffState?: string;
+  }) => Promise<User>;
+  unlinkSocialAccount: (provider: 'google' | 'facebook') => Promise<User>;
   requestOtp: (
     identifier: string,
     name?: string,
@@ -519,6 +526,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
+  const linkSocialAccount = async ({
+    provider,
+    idToken,
+    handoffCode,
+    handoffState,
+  }: {
+    provider: 'google' | 'facebook';
+    idToken?: string;
+    handoffCode?: string;
+    handoffState?: string;
+  }): Promise<User> => {
+    const res = await apiRequest<{ message: string; user: User }>('/auth/social/link', {
+      method: 'POST',
+      body: JSON.stringify({
+        provider,
+        ...(idToken ? { id_token: idToken } : {}),
+        ...(handoffCode ? { handoff_code: handoffCode, handoff_state: handoffState } : {}),
+      }),
+    });
+    setUser(res.user);
+    await setCachedUser(res.user);
+    return res.user;
+  };
+
+  const unlinkSocialAccount = async (provider: 'google' | 'facebook'): Promise<User> => {
+    const res = await apiRequest<{ message: string; user: User }>('/auth/social/unlink', {
+      method: 'POST',
+      body: JSON.stringify({ provider }),
+    });
+    setUser(res.user);
+    await setCachedUser(res.user);
+    return res.user;
+  };
+
   const requestOtp = async (
     identifier: string,
     name?: string,
@@ -618,6 +659,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithPassword,
         loginWithGoogle,
         loginWithFacebook,
+        linkSocialAccount,
+        unlinkSocialAccount,
         requestOtp,
         verifyOtp,
         registerAccount,

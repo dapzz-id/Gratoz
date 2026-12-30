@@ -45,7 +45,68 @@
             {
               "scheme": "gratoz",
               "host": "auth"
+            },
+            {
+              "scheme": "gratoz",
+              "host": "offers"
+            },
+            {
+              "scheme": "gratoz",
+              "host": "mitra"
+            },
+            {
+              "scheme": "gratoz",
+              "host": "vouchers"
+            },
+            {
+              "scheme": "gratoz",
+              "host": "category"
+            },
+            {
+              "scheme": "gratoz",
+              "host": "categories"
+            },
+            {
+              "scheme": "gratoz",
+              "host": "favorites"
+            },
+            {
+              "scheme": "gratoz",
+              "host": "notifications"
+            },
+            {
+              "scheme": "gratoz",
+              "host": "account"
+            },
+            {
+              "scheme": "gratoz",
+              "host": "help"
             }
+          ]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/offers" },
+            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/mitra" },
+            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/vouchers" },
+            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/category" },
+            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/categories" },
+            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/favorites" },
+            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/notifications" },
+            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/account" },
+            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/help" },
+            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/offers" },
+            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/mitra" },
+            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/vouchers" },
+            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/category" },
+            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/categories" },
+            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/favorites" },
+            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/notifications" },
+            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/account" },
+            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/help" }
           ]
         }
       ],

@@ -460,10 +460,12 @@ export function AuthScreen() {
       const queryPart = url.split('?')[1] || '';
       const params = new URLSearchParams(queryPart);
       const provider = params.get('provider');
+      const action = params.get('action') || 'login';
       const code = params.get('code');
       const state = params.get('state');
       if (
         provider === 'facebook' &&
+        action !== 'link' &&
         code &&
         state &&
         facebookStateRef.current &&
