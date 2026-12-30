@@ -5,16 +5,89 @@ namespace App\Services;
 use App\Models\AppNotification;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Models\WalletTopup;
 use App\Models\WalletTransaction;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class WalletService
 {
     private const VALID_STATUSES = ['pending', 'paid', 'expired', 'cancelled', 'failed'];
+
+    /**
+     * Charge the claim fee for a voucher. Must run inside the transaction that creates the
+     * voucher, so an insufficient balance rolls the whole claim back.
+     */
+    public function chargeVoucherClaim(Voucher $voucher, int $fee): void
+    {
+        if ($fee <= 0) {
+            return;
+        }
+
+        /** @var User $user */
+        $user = User::query()->whereKey($voucher->user_id)->lockForUpdate()->firstOrFail();
+
+        if ((int) $user->wallet_balance < $fee) {
+            throw ValidationException::withMessages([
+                'wallet' => [sprintf(
+                    'Saldo tidak cukup. Klaim voucher membutuhkan Rp%s, saldo Anda Rp%s. Silakan top-up terlebih dahulu.',
+                    number_format($fee, 0, ',', '.'),
+                    number_format((int) $user->wallet_balance, 0, ',', '.')
+                )],
+            ]);
+        }
+
+        $this->recordVoucherMovement($user, $voucher, 'debit', -$fee, "Klaim voucher {$voucher->voucher_code}");
+    }
+
+    /**
+     * Return the claim fee of a voucher once. Returns the refunded amount, or 0 when the
+     * voucher was never charged or has already been refunded.
+     */
+    public function refundVoucherClaim(Voucher $voucher): int
+    {
+        return DB::transaction(function () use ($voucher): int {
+            /** @var User $user */
+            $user = User::query()->whereKey($voucher->user_id)->lockForUpdate()->firstOrFail();
+
+            $movements = WalletTransaction::query()
+                ->where('reference_type', 'voucher')
+                ->where('reference_id', $voucher->id)
+                ->get();
+            $charge = $movements->firstWhere('type', 'debit');
+
+            if (! $charge || $movements->contains('type', 'refund')) {
+                return 0;
+            }
+
+            $amount = abs($charge->amount);
+            $this->recordVoucherMovement($user, $voucher, 'refund', $amount, "Refund voucher {$voucher->voucher_code} ditolak mitra");
+
+            return $amount;
+        });
+    }
+
+    private function recordVoucherMovement(User $lockedUser, Voucher $voucher, string $type, int $amount, string $description): void
+    {
+        $before = (int) $lockedUser->wallet_balance;
+        $lockedUser->wallet_balance = $before + $amount;
+        $lockedUser->save();
+
+        WalletTransaction::create([
+            'user_id' => $lockedUser->id,
+            'type' => $type,
+            'amount' => $amount,
+            'balance_before' => $before,
+            'balance_after' => $before + $amount,
+            'description' => $description,
+            'reference_type' => 'voucher',
+            'reference_id' => $voucher->id,
+        ]);
+    }
 
     /**
      * Atomically apply a FluxPay transaction state update and credit wallet balance once on paid.

@@ -287,7 +287,7 @@ class CatalogController extends Controller
 
         return response()->json([
             'offer' => $this->serializeOffer($offer, $isFavorited, $userLat, $userLng),
-            'eligibility' => $eligibility,
+            'eligibility' => [...$eligibility, 'claim_fee' => $this->claimPolicyService->claimFee()],
             'slot_availability' => $slotAvailability,
             'slot_date' => $date,
         ]);

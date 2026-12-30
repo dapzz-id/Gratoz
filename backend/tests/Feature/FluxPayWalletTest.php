@@ -24,7 +24,7 @@ class FluxPayWalletTest extends TestCase
             'services.fluxpay.base_url' => 'https://sandbox.fluxpay.id/v1',
             'services.fluxpay.slug' => 'gratoz-test',
             'services.fluxpay.api_key' => 'fp_test_secret_key_12345',
-            'services.fluxpay.min_topup' => 10000,
+            'services.fluxpay.min_topup' => 2000,
             'services.fluxpay.max_topup' => 10000000,
             'services.fluxpay.methods_cache_ttl' => 300,
         ]);
@@ -86,7 +86,7 @@ class FluxPayWalletTest extends TestCase
         Sanctum::actingAs($user);
 
         $this->postJson('/api/v1/wallet/topup', [
-            'amount' => 5000,
+            'amount' => 1999,
             'method_type' => 'qris',
         ])->assertStatus(422)->assertJsonValidationErrors(['amount']);
 

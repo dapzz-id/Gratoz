@@ -72,7 +72,8 @@ class GratozApiTest extends TestCase
         $funOffer = Offer::where('slug', 'karaoke-happy-time-1-jam-gratis')->firstOrFail();
         $biliarOffer = Offer::where('slug', 'biliar-star-main-1-jam-gratis')->firstOrFail();
 
-        $foodRes = $this->postJson("/api/v1/offers/{$foodOffer->id}/claim");
+        $siti->forceFill(['wallet_balance' => 5000])->save();
+        $foodRes = $this->postJson("/api/v1/offers/{$foodOffer->id}/claim", ['confirmed_fee' => 1000]);
         $foodRes->assertCreated()->assertJsonPath('voucher.status', 'active');
 
         $date = now()->addDays(2)->toDateString();
@@ -80,6 +81,7 @@ class GratozApiTest extends TestCase
             'reservation_date' => $date,
             'reservation_slot' => '14:00 - 15:00',
             'party_size' => 2,
+            'confirmed_fee' => 1000,
         ]);
         $funRes->assertCreated()->assertJsonPath('voucher.status', 'active');
 
@@ -88,6 +90,7 @@ class GratozApiTest extends TestCase
         $conflictRes = $this->postJson("/api/v1/offers/{$biliarOffer->id}/claim", [
             'reservation_date' => $date,
             'reservation_slot' => '14:00 - 15:00',
+            'confirmed_fee' => 1000,
         ]);
         $conflictRes->assertStatus(422)->assertJsonValidationErrors(['reservation_slot']);
     }

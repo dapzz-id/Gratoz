@@ -40,7 +40,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
     accentHex: '#0B7A4B',
     headerGradient: 'linear-gradient(135deg, #045A38 0%, #097A4B 55%, #13A765 100%)',
     overview:
-      'Sebagai Member GRATOZ, Anda dapat menjelajahi penawaran 100% GRATIS dari mitra FOOD (makanan & minuman) dan FUN (karaoke, biliar, wahana) di seluruh kota, mengklaim voucher QR dinamis tanpa wajib membeli menu lain, serta mengumpulkan Poin GRATOZ setiap kali menukarkan voucher.',
+      'Sebagai Member GRATOZ, Anda dapat menjelajahi penawaran 100% GRATIS dari mitra FOOD (makanan & minuman) dan FUN (karaoke, biliar, wahana) di seluruh kota, mengklaim voucher QR dinamis tanpa wajib membeli menu lain (biaya klaim Rp1.000 per voucher dari saldo), serta mengumpulkan Poin GRATOZ setiap kali menukarkan voucher.',
     quickSteps: [
       {
         title: 'Atur Lokasi atau Pilih di Peta',
@@ -53,9 +53,9 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
           'Gunakan Beranda, menu Kategori, atau kolom pencarian untuk menemukan penawaran gratis terdekat. Anda bisa menyimpan gerai favorit melalui ikon hati agar mudah ditemukan kembali.',
       },
       {
-        title: 'Klaim Voucher Gratis',
+        title: 'Klaim Voucher',
         description:
-          'Buka halaman detail penawaran yang masih memiliki kuota, baca ketentuan jam pengambilan dan batas klaim, lalu tekan tombol "Ambil Voucher".',
+          'Buka halaman detail penawaran yang masih memiliki kuota, baca ketentuan jam pengambilan dan batas klaim, lalu tekan tombol "Klaim Voucher". Setiap klaim memotong saldo Rp1.000; isi saldo minimal Rp2.000 di menu Akun.',
       },
       {
         title: 'Tunjukkan QR Dinamis di Kasir Mitra',
@@ -259,7 +259,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
     tips: [
       'Selalu pastikan Anda telah mengonfirmasi penukaran di sistem sebelum menyerahkan produk gratis.',
       'Jika menggunakan tablet/HP kasir bersama, selalu tekan Logout setelah shift berakhir.',
-      'Dilarang meminta biaya tambahan atau mewajibkan pembelian minimum untuk menukar voucher GRATIS.',
+      'Dilarang meminta biaya tambahan atau mewajibkan pembelian minimum untuk menukar voucher GRATIS. Biaya klaim Rp1.000 sudah dibayar member ke GRATOZ lewat saldo, bukan di kasir.',
       'Laporkan segera ke Owner Mitra jika ditemukan upaya penggunaan ulang QR atau kendala akses.',
     ],
     shortcuts: [

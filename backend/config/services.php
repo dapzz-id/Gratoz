@@ -41,9 +41,14 @@ return [
         'slug' => env('FLUXPAY_SLUG'),
         'api_key' => env('FLUXPAY_API_KEY'),
         'timeout' => (int) env('FLUXPAY_TIMEOUT', 15),
-        'min_topup' => (int) env('FLUXPAY_MIN_TOPUP', 10000),
+        'min_topup' => (int) env('FLUXPAY_MIN_TOPUP', 2000),
         'max_topup' => (int) env('FLUXPAY_MAX_TOPUP', 10000000),
         'methods_cache_ttl' => (int) env('FLUXPAY_METHODS_CACHE_TTL', 300),
+    ],
+
+    'voucher' => [
+        // Rupiah taken from the member's wallet for every voucher claim (0 disables the charge).
+        'claim_fee' => (int) env('VOUCHER_CLAIM_FEE', 1000),
     ],
 
     'turnstile' => [

@@ -12,6 +12,15 @@ use Illuminate\Validation\ValidationException;
 
 class ClaimPolicyService
 {
+    public function __construct(private readonly WalletService $walletService)
+    {
+    }
+
+    public function claimFee(): int
+    {
+        return max(0, (int) config('services.voucher.claim_fee', 1000));
+    }
+
     /**
      * Determine whether user is a new_customer or returning_customer for a partner.
      */
@@ -151,7 +160,19 @@ class ClaimPolicyService
      */
     public function claim(User $user, Offer $offer, array $payload): Voucher
     {
-        return DB::transaction(function () use ($user, $offer, $payload) {
+        $claimFee = $this->claimFee();
+
+        // Never charge a client that did not show this exact fee (e.g. app versions from when claims were free).
+        if ($claimFee > 0 && (int) ($payload['confirmed_fee'] ?? 0) !== $claimFee) {
+            throw ValidationException::withMessages([
+                'confirmed_fee' => [sprintf(
+                    'Klaim voucher kini dikenai biaya Rp%s dari saldo. Perbarui aplikasi atau muat ulang halaman, lalu coba lagi.',
+                    number_format($claimFee, 0, ',', '.')
+                )],
+            ]);
+        }
+
+        return DB::transaction(function () use ($user, $offer, $payload, $claimFee) {
             // Canonical lock order: User (serializes per-member limits/slots) -> Offer (serializes stock)
             /** @var User $lockedUser */
             $lockedUser = User::lockForUpdate()->findOrFail($user->id);
@@ -286,6 +307,8 @@ class ClaimPolicyService
                 'expires_at' => $expiresAt,
             ]);
 
+            $this->walletService->chargeVoucherClaim($voucher, $claimFee);
+
             AppNotification::create([
                 'user_id' => $lockedUser->id,
                 'type' => 'transaction',
@@ -313,6 +336,7 @@ class ClaimPolicyService
                     'offer_id' => $lockedOffer->id,
                     'segment' => $segment,
                     'branch_id' => $branchId,
+                    'claim_fee' => $claimFee,
                 ]
             );
 

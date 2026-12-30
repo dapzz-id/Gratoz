@@ -29,6 +29,7 @@ import { CustomSelect } from '../components/CustomSelect';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
+import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { dispatchAuthPrompt } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
@@ -39,7 +40,7 @@ import { applySeoMeta, getSiteUrl, resolveAbsoluteSeoUrl } from '../utils/seo';
 export function OfferDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { user, userCoords, isMobileView } = useAuth();
+  const { user, userCoords, isMobileView, refreshUser } = useAuth();
   const { showToast } = useToast();
 
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -55,6 +56,17 @@ export function OfferDetailPage() {
   const [partySize, setPartySize] = useState<number>(1);
   const [loading, setLoading] = useState(true);
   const [claiming, setClaiming] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const claimFee = eligibility?.claim_fee ?? 0;
+  const balance = Number(user?.wallet_balance ?? 0);
+  const claimFeeNoteEl = claimFee > 0 && (
+    <p className="text-xs text-center text-slate-600 leading-relaxed">
+      Biaya klaim <strong>{formatRupiah(claimFee)}</strong> dipotong dari saldo
+      {user && <> (saldo Anda {formatRupiah(balance)})</>}. Kembali otomatis jika ditolak mitra, tidak kembali jika Anda
+      membatalkan atau voucher kedaluwarsa.
+    </p>
+  );
+  const walletModalEl = <WalletTopupModal open={walletOpen} onClose={() => setWalletOpen(false)} />;
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const mapSectionRef = useRef<HTMLDivElement>(null);
   const reviewsSectionRef = useRef<HTMLDivElement>(null);
@@ -185,7 +197,7 @@ export function OfferDetailPage() {
           '@type': 'Offer',
           url: `${getSiteUrl()}${canonicalPath}`,
           priceCurrency: 'IDR',
-          price: '0',
+          price: String(claimFee),
           availability:
             offer.quota_remaining > 0
               ? 'https://schema.org/InStock'
@@ -193,7 +205,7 @@ export function OfferDetailPage() {
         },
       },
     });
-  }, [offer, slug]);
+  }, [offer, slug, claimFee]);
 
   const handleToggleFavorite = async () => {
     if (!offer) return;
@@ -222,8 +234,13 @@ export function OfferDetailPage() {
     if (!user) {
       dispatchAuthPrompt({
         reason: 'required',
-        feature: 'Mengklaim Penawaran Gratis',
+        feature: 'Mengklaim Voucher',
       });
+      return;
+    }
+    if (balance < claimFee) {
+      showToast(`Saldo Anda ${formatRupiah(balance)}. Klaim membutuhkan ${formatRupiah(claimFee)}, silakan top-up dulu.`, 'info');
+      setWalletOpen(true);
       return;
     }
     setClaiming(true);
@@ -237,10 +254,12 @@ export function OfferDetailPage() {
             reservation_date: offer.reservation_mode !== 'none' ? selectedDate : null,
             reservation_slot: offer.reservation_mode !== 'none' ? selectedSlot : null,
             party_size: partySize,
+            confirmed_fee: claimFee,
           }),
         }
       );
       showToast(res.message, 'success');
+      void refreshUser();
       navigate(`/vouchers/${res.voucher.uid || res.voucher.id}`, { state: { justClaimed: true }, replace: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Klaim voucher gagal.', 'error');
@@ -569,15 +588,17 @@ export function OfferDetailPage() {
         ) : offer.reservation_mode !== 'none' ? (
           <>
             <FunTicketsGlyph className="w-4 h-4" cutoutColor="#7C3AED" />
-            Pesan Jadwal & Klaim
+            Pesan Jadwal & Klaim{claimFee > 0 && ` • ${formatRupiah(claimFee)}`}
           </>
         ) : (
           <>
             <Ticket className="w-4 h-4" />
-            Klaim Voucher Gratis
+            {claimFee > 0 ? `Klaim Voucher • ${formatRupiah(claimFee)}` : 'Klaim Voucher Gratis'}
           </>
         )}
       </button>
+
+      {claimFeeNoteEl}
 
       <p className="text-[11px] text-center text-slate-400 leading-relaxed">
         Member boleh menggunakan GRATOZ FOOD & FUN di hari yang sama selama jadwal tidak bertabrakan.
@@ -605,6 +626,7 @@ export function OfferDetailPage() {
   // Clean Edge-to-Edge Native Mobile Layout
   if (isMobileView) {
     return (
+      <>
       <PullToRefresh onRefresh={reloadOffer} className="pb-4">
         {/* Full-bleed Hero Media */}
         <div className="relative h-56 w-full bg-slate-200 overflow-hidden">
@@ -697,10 +719,13 @@ export function OfferDetailPage() {
           {reviewsCardEl}
         </div>
       </PullToRefresh>
+      {walletModalEl}
+      </>
     );
   }
 
   return (
+    <>
     <PullToRefresh onRefresh={reloadOffer} className="max-w-6xl mx-auto w-full px-6 py-4 space-y-6">
       {/* Sub-header Bar matching Desktop Mockup */}
       <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/75">
@@ -1181,15 +1206,16 @@ export function OfferDetailPage() {
                 ) : offer.reservation_mode !== 'none' ? (
                   <>
                     <FunTicketsGlyph className="w-6 h-6" cutoutColor="#7C3AED" />
-                    Pesan Jadwal &amp; Klaim
+                    Pesan Jadwal &amp; Klaim{claimFee > 0 && ` • ${formatRupiah(claimFee)}`}
                   </>
                 ) : (
                   <>
                     <Ticket className="w-6 h-6 stroke-[2.2]" />
-                    Klaim Voucher Gratis
+                    {claimFee > 0 ? `Klaim Voucher • ${formatRupiah(claimFee)}` : 'Klaim Voucher Gratis'}
                   </>
                 )}
               </button>
+              {claimFeeNoteEl}
             </div>
           </div>
         );
@@ -1306,5 +1332,7 @@ export function OfferDetailPage() {
         {reviewsCardEl}
       </div>
     </PullToRefresh>
+    {walletModalEl}
+    </>
   );
 }

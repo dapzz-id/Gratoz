@@ -42,6 +42,7 @@ class MemberVoucherController extends Controller
             'reservation_date' => ['nullable', 'date', 'after_or_equal:today'],
             'reservation_slot' => ['nullable', 'string', 'max:60'],
             'party_size' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'confirmed_fee' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $voucher = $this->claimPolicyService->claim($request->user(), $offer, $validated);
@@ -194,7 +195,7 @@ class MemberVoucherController extends Controller
         }, 3);
 
         return response()->json([
-            'message' => 'Voucher berhasil dibatalkan dan kuota dikembalikan.',
+            'message' => 'Voucher berhasil dibatalkan. Biaya klaim tidak dikembalikan.',
             'voucher' => $voucher->fresh(['offer.category', 'partner', 'branch']),
         ]);
     }

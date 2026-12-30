@@ -17,7 +17,7 @@ export interface LegalDocumentContent {
   sections: LegalSection[];
 }
 
-export const LEGAL_POLICY_VERSION = '2026-12-v1';
+export const LEGAL_POLICY_VERSION = '2026-12-v2';
 
 export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
   id: {
@@ -67,6 +67,7 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
         heading: '4. Saldo Dompet GRATOZ & Pembayaran Top-Up',
         paragraphs: [
           'Fitur top-up saldo GRATOZ diproses secara aman melalui payment gateway FluxPay (QRIS, Virtual Account, E-Wallet, atau gerai ritel) sesuai batas minimum dan maksimum transaksi yang berlaku di aplikasi.',
+          'Setiap klaim voucher dikenai biaya klaim Rp1.000 yang dipotong dari saldo GRATOZ. Biaya ini adalah biaya layanan GRATOZ dan terpisah dari menu atau layanan gratis yang diberikan mitra. Biaya klaim dikembalikan otomatis ke saldo apabila mitra menolak reservasi atau voucher, dan tidak dikembalikan apabila member membatalkan sendiri, tidak hadir, atau voucher kedaluwarsa.',
           'Status transaksi top-up hanya diselesaikan berdasarkan konfirmasi webhook kriptografis yang terverifikasi. GRATOZ tidak menyimpan nomor kartu kredit atau PIN e-wallet/perbankan Anda secara langsung.',
         ],
       },
@@ -138,6 +139,7 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
         heading: '4. GRATOZ Wallet & FluxPay Top-Ups',
         paragraphs: [
           'Wallet top-ups are securely processed through our licensed payment gateway partner FluxPay (QRIS, Virtual Account, E-Wallet, or retail channels) within configured minimum and maximum limits.',
+          'Each voucher claim costs a Rp1,000 claim fee deducted from your GRATOZ balance. This is a GRATOZ service fee, separate from the free item or service provided by the partner. The fee is automatically returned to your balance if the partner rejects the reservation or voucher, and is not refunded if you cancel, do not show up, or let the voucher expire.',
           'Wallet balances are credited strictly upon cryptographically verified payment gateway callbacks or verified status queries. GRATOZ never directly stores your banking PIN, card number, or e-wallet password.',
         ],
       },
