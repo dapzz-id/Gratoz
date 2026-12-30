@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
-import { GratozLogo } from '../components/GratozLogo';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { ListRowSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
@@ -154,19 +153,15 @@ export function VouchersPage() {
         <div className="max-w-6xl mx-auto w-full px-6 py-4 space-y-4">
           {/* Desktop Sub-Header */}
           <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/75">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
                 aria-label="Kembali"
-                className="w-9 h-9 rounded-full hover:bg-white border border-transparent hover:border-slate-200 text-[#044B2F] flex items-center justify-center transition cursor-pointer shrink-0"
+                className="w-9 h-9 -ml-1 rounded-full hover:bg-white border border-transparent hover:border-slate-200 text-[#044B2F] flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
               </button>
-              <Link to="/" className="shrink-0">
-                <GratozLogo compact />
-              </Link>
-              <span className="h-5 w-px bg-slate-300 shrink-0" aria-hidden="true" />
               <span className="text-[19px] font-extrabold text-slate-900 tracking-tight truncate">
                 Voucher Saya
               </span>

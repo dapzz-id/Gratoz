@@ -493,25 +493,18 @@ export function VoucherQrPage() {
   if (!isMobileView) {
     return (
       <div className="max-w-6xl mx-auto w-full px-6 py-5 space-y-5 flex-1">
-        {/* Desktop Sub-header: ← GRATOZ | Detail Voucher ... ⋮ */}
+        {/* Desktop Sub-header: ← Detail Voucher ... ⋮ */}
         <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => navigate('/vouchers')}
               aria-label="Kembali ke Voucher Saya"
-              className="w-9 h-9 rounded-full hover:bg-white border border-transparent hover:border-slate-200 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
+              className="w-9 h-9 -ml-1 rounded-full hover:bg-white border border-transparent hover:border-slate-200 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
             >
               <ArrowLeft className="w-5 h-5 stroke-[2.3]" />
             </button>
-            <div className="inline-flex flex-col items-center leading-none shrink-0">
-              <span className="font-black text-[22px] tracking-tight text-[#044B2F]">GRATOZ</span>
-              <svg width="78" height="9" viewBox="0 0 110 14" fill="none" className="-mt-1" aria-hidden="true">
-                <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.2" strokeLinecap="round" />
-              </svg>
-            </div>
-            <span className="h-5 w-px bg-slate-300 mx-0.5 shrink-0" />
-            <span className="text-[16px] font-extrabold text-slate-900 truncate">Detail Voucher</span>
+            <span className="text-[19px] font-extrabold text-slate-900 tracking-tight truncate">Detail Voucher</span>
           </div>
 
           <div className="relative shrink-0" ref={menuRef}>

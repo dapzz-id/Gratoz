@@ -12,7 +12,6 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Defs,
   LinearGradient as SvgLinearGradient,
@@ -21,7 +20,6 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import {
-  ArrowLeft,
   Calendar,
   ChevronRight,
   Gamepad2,
@@ -33,8 +31,9 @@ import {
   Ticket,
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
-import { FoodGlyph, GratozSmileWordmark } from '../components/CategoryIcon';
+import { FoodGlyph } from '../components/CategoryIcon';
 import { ListRowSkeleton } from '../components/Skeleton';
+import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { SwipeToDismissRow } from '../components/SwipeToDismissRow';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -58,7 +57,6 @@ function getQuotaUnit(offer: Offer): string {
 
 export function FavoritesScreen() {
   const navigation = useNavigation<Nav>();
-  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { showToast } = useToast();
 
@@ -137,28 +135,10 @@ export function FavoritesScreen() {
     });
   }, [activeTab, favorites]);
 
-  const mobileHeader = (
-    <View style={[styles.header, { paddingTop: Math.max(insets.top + 6, 12) }]}>
-      <TouchableOpacity
-        onPress={() => {
-          if (navigation.canGoBack()) navigation.goBack();
-          else navigation.navigate('MainTabs', { screen: 'HomeTab' });
-        }}
-        style={styles.backBtn}
-      >
-        <ArrowLeft size={20} color={COLORS.forest} strokeWidth={2.2} />
-      </TouchableOpacity>
-      <GratozSmileWordmark size="sm" hideTagline />
-      <Text numberOfLines={1} style={styles.headerTitle}>
-        Favorit Saya
-      </Text>
-    </View>
-  );
-
   if (!user) {
     return (
       <View style={styles.root}>
-        {mobileHeader}
+        <MobileGlobalHeader />
         <View style={styles.guestCenter}>
           <View style={styles.guestHeartBox}>
             <Heart size={30} color={COLORS.rose500} fill={COLORS.rose500} />
@@ -192,7 +172,7 @@ export function FavoritesScreen() {
 
   return (
     <View style={styles.root}>
-      {mobileHeader}
+      <MobileGlobalHeader />
 
       <ScrollView
         contentContainerStyle={styles.body}

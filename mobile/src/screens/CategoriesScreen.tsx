@@ -11,15 +11,15 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
-import { ArrowLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import {
   BlueprintCategoryIcon,
   CalendarComingSoonEmblem,
 } from '../components/CategoryIcon';
 import { ComingSoonModal } from '../components/ComingSoonModal';
+import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
@@ -159,7 +159,6 @@ function CategoriesHeroBanner() {
 
 export function CategoriesScreen() {
   const navigation = useNavigation<Nav>();
-  const insets = useSafeAreaInsets();
   const { showToast } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -192,16 +191,7 @@ export function CategoriesScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Clean white header replacing global GRATOZ header (matches CategoriesPage.tsx mobile) */}
-      <View style={[styles.header, { paddingTop: Math.max(insets.top + 6, 12) }]}>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
-          style={styles.backBtn}
-        >
-          <ArrowLeft size={20} color={COLORS.forest} strokeWidth={2.2} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Jelajahi Kategori</Text>
-      </View>
+      <MobileGlobalHeader />
 
       <ScrollView
         contentContainerStyle={styles.body}

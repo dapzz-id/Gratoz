@@ -126,30 +126,9 @@ export function FavoritesPage() {
     });
   }, [favorites, activeTab]);
 
-  const mobileHeader = isMobileView && (
-    <header className="sticky top-0 z-30 bg-white border-b border-slate-100 px-3 h-13 flex items-center gap-2 shrink-0">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        aria-label="Kembali"
-        className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0"
-      >
-        <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
-      </button>
-      <Link to="/" className="inline-flex flex-col items-center leading-none shrink-0">
-        <span className="font-black text-[19px] tracking-tight text-[#044B2F]">GRATOZ</span>
-        <svg width="68" height="8" viewBox="0 0 110 14" fill="none" className="-mt-1" aria-hidden="true">
-          <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.4" strokeLinecap="round" />
-        </svg>
-      </Link>
-      <h1 className="text-[14px] font-extrabold text-slate-900 truncate">Favorit Saya</h1>
-    </header>
-  );
-
   if (!user) {
     return (
       <div className="flex-1 flex flex-col bg-[#F7FAF8]">
-        {mobileHeader}
         <div className="gratoz-pop flex-1 flex flex-col items-center justify-center max-w-sm mx-auto w-full px-6 py-8 text-center space-y-4">
           <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mx-auto shadow-2xs">
             <Heart className="w-8 h-8 fill-rose-500" />
@@ -183,32 +162,23 @@ export function FavoritesPage() {
 
   return (
     <PullToRefresh onRefresh={loadFavorites} className="flex-1 flex flex-col bg-[#F7FAF8]">
-      {mobileHeader}
-
       <div
         className={`${
           isMobileView ? 'max-w-5xl px-3.5 py-3 space-y-3' : 'max-w-7xl px-6 py-5 space-y-4'
         } mx-auto w-full flex-1 flex flex-col`}
       >
-        {/* Desktop Sub-header: ← GRATOZ | Favorit Saya */}
+        {/* Desktop Sub-header: ← Favorit Saya */}
         {!isMobileView && (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => navigate(-1)}
               aria-label="Kembali"
-              className="w-9 h-9 rounded-full hover:bg-white border border-transparent hover:border-slate-200 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
+              className="w-9 h-9 -ml-1 rounded-full hover:bg-white border border-transparent hover:border-slate-200 flex items-center justify-center text-[#044B2F] cursor-pointer shrink-0 transition"
             >
               <ArrowLeft className="w-5 h-5 stroke-[2.3]" />
             </button>
-            <Link to="/" className="inline-flex flex-col items-center leading-none shrink-0">
-              <span className="font-black text-[22px] tracking-tight text-[#044B2F]">GRATOZ</span>
-              <svg width="78" height="9" viewBox="0 0 110 14" fill="none" className="-mt-1" aria-hidden="true">
-                <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.2" strokeLinecap="round" />
-              </svg>
-            </Link>
-            <span className="h-5 w-px bg-slate-300 mx-0.5 shrink-0" />
-            <h1 className="text-[16px] font-extrabold text-slate-900">Favorit Saya</h1>
+            <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight">Favorit Saya</h1>
           </div>
         )}
 

@@ -92,10 +92,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hideMobileGlobalHeader =
     isFullBleedMobileAuth ||
     (isMobileView &&
-      (location.pathname === '/categories' ||
-        location.pathname === '/category/food' ||
+      (location.pathname === '/category/food' ||
         location.pathname === '/category/fun' ||
-        location.pathname === '/favorites' ||
         location.pathname === '/notifications' ||
         location.pathname === '/account' ||
         location.pathname === '/help' ||

@@ -1052,7 +1052,7 @@ export function AccountPage() {
         <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col px-6 pt-4 pb-10 space-y-5">
           {/* Desktop Sub-Header Row */}
           <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
@@ -1061,13 +1061,6 @@ export function AccountPage() {
               >
                 <ArrowLeft className="w-5 h-5 stroke-[2.4]" />
               </button>
-              <Link to="/" className="inline-flex flex-col items-center leading-none shrink-0">
-                <span className="font-black text-[23px] tracking-tight text-[#044B2F]">GRATOZ</span>
-                <svg width="80" height="8" viewBox="0 0 110 14" fill="none" className="-mt-1" aria-hidden="true">
-                  <path d="M12 3C34 12.5 76 12.5 98 3" stroke="#F5B700" strokeWidth="5.4" strokeLinecap="round" />
-                </svg>
-              </Link>
-              <span className="h-5 w-px bg-slate-300 mx-0.5 shrink-0" />
               <h1 className="text-[19px] font-extrabold text-slate-900 truncate">Akun Saya</h1>
             </div>
 

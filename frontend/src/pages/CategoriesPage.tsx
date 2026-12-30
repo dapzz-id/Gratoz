@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { BlueprintCategoryIcon } from '../components/CategoryIcon';
@@ -380,20 +380,6 @@ export function CategoriesPage() {
   if (isMobileView) {
     return (
       <div className="flex-1 bg-[#F7F9F8]">
-        {/* Custom clean mobile header replacing global GRATOZ header (matches Image 1) */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-100 px-3.5 h-13 flex items-center gap-2.5">
-          <Link
-            to="/"
-            aria-label="Kembali ke Beranda"
-            className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#044B2F] shrink-0"
-          >
-            <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
-          </Link>
-          <h1 className="text-[17px] font-extrabold text-[#044B2F] tracking-tight">
-            Jelajahi Kategori
-          </h1>
-        </header>
-
         <div className="px-3.5 py-3.5 space-y-3">
           <CategoriesHeroBanner compact />
 

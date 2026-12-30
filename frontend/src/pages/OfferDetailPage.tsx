@@ -26,7 +26,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { FunTicketsGlyph } from '../components/CategoryIcon';
 import { CustomSelect } from '../components/CustomSelect';
-import { GratozLogo } from '../components/GratozLogo';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
@@ -659,19 +658,15 @@ export function OfferDetailPage() {
     <PullToRefresh onRefresh={reloadOffer} className="max-w-6xl mx-auto w-full px-6 py-4 space-y-6">
       {/* Sub-header Bar matching Desktop Mockup */}
       <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/75">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => navigate(-1)}
             aria-label="Kembali"
-            className="w-9 h-9 rounded-full hover:bg-white border border-transparent hover:border-slate-200 text-[#044B2F] flex items-center justify-center transition cursor-pointer shrink-0"
+            className="w-9 h-9 -ml-1 rounded-full hover:bg-white border border-transparent hover:border-slate-200 text-[#044B2F] flex items-center justify-center transition cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
           </button>
-          <Link to="/" className="shrink-0">
-            <GratozLogo compact />
-          </Link>
-          <span className="h-5 w-px bg-slate-200 shrink-0" aria-hidden="true" />
           <h2 className="text-[19px] font-extrabold text-slate-900 tracking-tight truncate">
             Detail Penawaran
           </h2>
