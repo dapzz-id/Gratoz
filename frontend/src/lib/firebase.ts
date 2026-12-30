@@ -1,9 +1,19 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { GoogleAuthProvider, getAuth, signInWithPopup, signOut } from 'firebase/auth';
 
+const defaultAuthDomain =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'gratoz.com' ||
+    window.location.hostname === 'www.gratoz.com' ||
+    window.location.hostname === 'dev.gratoz.com')
+    ? window.location.hostname === 'www.gratoz.com'
+      ? 'gratoz.com'
+      : window.location.hostname
+    : 'gratoz.firebaseapp.com';
+
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDlrYnuhkLibBnWNrqVe0KGWKCl7ADq_R0',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'gratoz.firebaseapp.com',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || defaultAuthDomain,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'gratoz',
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'gratoz.firebasestorage.app',
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '695351621017',

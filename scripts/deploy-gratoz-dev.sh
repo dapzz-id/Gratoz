@@ -24,9 +24,6 @@ if [ ! -d "$APP_DIR/.git" ]; then
   exit 1
 fi
 
-# shellcheck source=scripts/lib-deploy-vps.sh
-source "$SCRIPT_DIR/lib-deploy-vps.sh"
-
 cd "$APP_DIR"
 git config --global --add safe.directory "$APP_DIR" >/dev/null 2>&1 || true
 
@@ -36,6 +33,13 @@ echo "============================================================"
 git fetch origin main --prune
 git checkout -f origin/main
 
+# Source helper setelah git checkout agar perubahan script deploy langsung aktif di run yang sama
+if [ ! -f "$SCRIPT_DIR/lib-deploy-vps.sh" ] && [ -f "$APP_DIR/scripts/lib-deploy-vps.sh" ]; then
+  SCRIPT_DIR="$APP_DIR/scripts"
+fi
+# shellcheck source=scripts/lib-deploy-vps.sh
+source "$SCRIPT_DIR/lib-deploy-vps.sh"
+
 deploy_gratoz_backend_and_frontend \
   "$APP_DIR" \
   "https://dev.gratoz.com" \
@@ -43,7 +47,8 @@ deploy_gratoz_backend_and_frontend \
   "dev.gratoz.com" \
   "/etc/nginx/sites-available/dev.gratoz.com" \
   "$FORCE_NPM" \
-  "sandbox"
+  "sandbox" \
+  "dev.gratoz.com"
 
 echo "============================================================"
 echo "[5/5] Verifikasi Endpoint DEV"

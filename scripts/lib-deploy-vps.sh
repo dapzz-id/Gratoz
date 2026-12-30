@@ -21,6 +21,7 @@ deploy_gratoz_backend_and_frontend() {
   local nginx_site="$5"
   local force_npm="${6:-false}"
   local fluxpay_env="${7:-sandbox}"
+  local default_auth_domain="${8:-}"
 
   local backend_dir="$app_dir/backend"
   local frontend_dir="$app_dir/frontend"
@@ -71,10 +72,12 @@ deploy_gratoz_backend_and_frontend() {
 
   local auth_domain="${VITE_FIREBASE_AUTH_DOMAIN:-}"
   if [ -z "$auth_domain" ]; then
-    if [ -f "$nginx_site" ] && grep -qE "location[[:space:]]+(\^~[[:space:]]+)?/__/auth/" "$nginx_site"; then
+    if [ -n "$default_auth_domain" ]; then
+      auth_domain="$default_auth_domain"
+    elif [ -f "$nginx_site" ] && grep -qE "location[[:space:]]+(\^~[[:space:]]+)?/__/auth/" "$nginx_site"; then
       auth_domain="$domain_host"
     else
-      auth_domain="gratoz.firebaseapp.com"
+      auth_domain="$domain_host"
     fi
   fi
 
