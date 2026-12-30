@@ -185,7 +185,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       const duration = options?.duration ?? (type === 'error' ? 4600 : 3800);
       const title = options?.title ?? TOAST_THEME[type].defaultTitle;
       const safeMessage =
-        type === 'error' ? sanitizeUserErrorMessage(message) : message;
+        type === 'error' || type === 'warning' ? sanitizeUserErrorMessage(message) : message;
 
       setToasts((prev) => {
         const next = [...prev, { id, type, title, message: safeMessage, duration }];

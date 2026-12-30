@@ -62,6 +62,84 @@ export async function signInWithFacebookAndGetFirebaseToken() {
   return signInWithFirebaseProviderPopup(provider);
 }
 
+export function mapFirebaseAuthError(
+  err: unknown,
+  providerLabel = 'akun sosial'
+): { message: string; type: 'info' | 'warning' | 'error' } {
+  const code =
+    typeof err === 'object' && err && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  const rawMessage = err instanceof Error ? err.message : '';
+
+  if (
+    code === 'auth/user-cancelled' ||
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    code === 'auth/redirect-cancelled-by-user' ||
+    /IdP denied access|user refuses to grant permission|\(auth\/user-cancelled\)/i.test(rawMessage)
+  ) {
+    return {
+      message: `Masuk dengan ${providerLabel} dibatalkan atau akses profil tidak diberikan.`,
+      type: 'info',
+    };
+  }
+
+  if (code === 'auth/popup-blocked') {
+    return {
+      message: `Jendela login ${providerLabel} diblokir browser. Izinkan popup untuk situs ini lalu coba lagi.`,
+      type: 'warning',
+    };
+  }
+
+  if (
+    code === 'auth/account-exists-with-different-credential' ||
+    code === 'auth/credential-already-in-use'
+  ) {
+    return {
+      message: `Email akun ${providerLabel} ini sudah terdaftar dengan metode lain (Google atau kata sandi). Silakan masuk dengan metode tersebut.`,
+      type: 'warning',
+    };
+  }
+
+  if (code === 'auth/network-request-failed' || code === 'auth/timeout') {
+    return {
+      message: 'Koneksi ke layanan autentikasi terputus. Periksa jaringan Anda lalu coba lagi.',
+      type: 'error',
+    };
+  }
+
+  if (code === 'auth/too-many-requests') {
+    return {
+      message: 'Terlalu banyak percobaan masuk. Silakan tunggu beberapa saat lalu coba lagi.',
+      type: 'warning',
+    };
+  }
+
+  if (code === 'auth/user-disabled') {
+    return {
+      message: 'Akun ini sedang dinonaktifkan. Silakan hubungi Pusat Bantuan GRATOZ.',
+      type: 'error',
+    };
+  }
+
+  if (
+    code.startsWith('auth/') ||
+    /^Firebase:/i.test(rawMessage) ||
+    /\(auth\/[a-z0-9-]+\)/i.test(rawMessage)
+  ) {
+    return {
+      message: `Layanan masuk ${providerLabel} sedang tidak tersedia atau dibatalkan. Silakan coba lagi beberapa saat.`,
+      type: 'error',
+    };
+  }
+
+  return {
+    message: rawMessage || `Gagal masuk dengan ${providerLabel}. Silakan coba lagi.`,
+    type: 'error',
+  };
+}
+
 export async function signOutFirebase(): Promise<void> {
   try {
     if (getApps().length > 0) {

@@ -240,7 +240,7 @@ const FRIENDLY_PAYLOAD_TOO_LARGE_ERROR =
   'Ukuran berkas atau data terlalu besar. Silakan perkecil ukuran berkas Anda.';
 
 const TECHNICAL_ERROR_PATTERN =
-  /sqlstate|no such table|connection:|select\s+[\s\S]*\s+from\s+|insert\s+into\s+|delete\s+from\s+|pdoexception|queryexception|stack\s*trace|database\.sqlite|\.php\b|vendor[\\/]|[a-z]:\\|\/var\/|\/home\/|call to undefined|syntax error|undefined property|class .* not found|uncaught |csrf token mismatch|no query results|the route .* could not be found/i;
+  /sqlstate|no such table|connection:|select\s+[\s\S]*\s+from\s+|insert\s+into\s+|delete\s+from\s+|pdoexception|queryexception|stack\s*trace|database\.sqlite|\.php\b|vendor[\\/]|[a-z]:\\|\/var\/|\/home\/|call to undefined|syntax error|undefined property|class .* not found|uncaught |csrf token mismatch|no query results|the route .* could not be found|^firebase:|idp denied access|\(auth\/[a-z0-9-]+\)|^(typeerror|referenceerror|syntaxerror|rangeerror|chunkloaderror|quotaexceedederror|axioserror|aborterror):|json\.parse|unexpected token|econnrefused|etimedout|enotfound/i;
 
 export function sanitizeUserErrorMessage(raw: string | null | undefined, status?: number): string {
   const clean = typeof raw === 'string' ? raw.replace(/\s*\(and \d+ more errors?\)\s*$/i, '').trim() : '';
@@ -252,8 +252,17 @@ export function sanitizeUserErrorMessage(raw: string | null | undefined, status?
     if (status === 429) return FRIENDLY_RATE_LIMIT_ERROR;
     return FRIENDLY_SERVER_ERROR;
   }
-  if (/failed to fetch|networkerror|network request failed|load failed/i.test(clean)) {
+  if (/failed to fetch|networkerror|network request failed|load failed|auth\/network-request-failed/i.test(clean)) {
     return FRIENDLY_NETWORK_ERROR;
+  }
+  if (/auth\/user-cancelled|auth\/popup-closed-by-user|auth\/cancelled-popup-request|idp denied access/i.test(clean)) {
+    return 'Proses masuk sosial dibatalkan.';
+  }
+  if (/auth\/account-exists-with-different-credential/i.test(clean)) {
+    return 'Email akun ini sudah terdaftar menggunakan metode masuk lain. Silakan masuk dengan Google atau kata sandi.';
+  }
+  if (/auth\/popup-blocked/i.test(clean)) {
+    return 'Jendela login diblokir oleh browser. Izinkan popup untuk situs ini lalu coba lagi.';
   }
   if (status === 401 || /^unauthenticated\.?$/i.test(clean)) {
     return FRIENDLY_UNAUTHENTICATED_ERROR;
@@ -265,16 +274,27 @@ export function sanitizeUserErrorMessage(raw: string | null | undefined, status?
   ) {
     return FRIENDLY_FORBIDDEN_ERROR;
   }
-  if (/^too many attempts\.?$/i.test(clean) || /^too many requests\.?$/i.test(clean)) {
+  if (/^too many attempts\.?$/i.test(clean) || /^too many requests\.?$/i.test(clean) || /auth\/too-many-requests/i.test(clean)) {
     return FRIENDLY_RATE_LIMIT_ERROR;
   }
-  if (/^not found\.?$/i.test(clean) || /^page expired\.?$/i.test(clean)) {
+  if (
+    /^not found\.?$/i.test(clean) ||
+    /^page expired\.?$/i.test(clean) ||
+    /^method not allowed\.?$/i.test(clean) ||
+    /^server error\.?$/i.test(clean) ||
+    /^service unavailable\.?$/i.test(clean)
+  ) {
     return status === 419
       ? 'Sesi Anda telah berakhir. Silakan muat ulang halaman dan coba lagi.'
-      : FRIENDLY_NOT_FOUND_ERROR;
+      : status && status >= 500
+        ? FRIENDLY_SERVER_ERROR
+        : FRIENDLY_NOT_FOUND_ERROR;
   }
   if (/^payload too large\.?$/i.test(clean) || /^content too large\.?$/i.test(clean)) {
     return FRIENDLY_PAYLOAD_TOO_LARGE_ERROR;
+  }
+  if (/^the given data was invalid\.?$/i.test(clean)) {
+    return 'Data yang Anda masukkan belum lengkap atau kurang tepat. Silakan periksa kembali.';
   }
   if (TECHNICAL_ERROR_PATTERN.test(clean)) {
     if (status === 404) return FRIENDLY_NOT_FOUND_ERROR;

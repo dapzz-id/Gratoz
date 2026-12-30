@@ -88,8 +88,18 @@ export async function signInWithGoogleAndGetFirebaseToken(): Promise<{
       }
     }
     const msg = err instanceof Error ? err.message : '';
+    const fbCode =
+      typeof err === 'object' && err && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
     if (/TurboModule|RNGoogleSignin|not linked/i.test(msg)) {
       throw new Error('Login Google memerlukan build aplikasi Android native (.apk / .aab).');
+    }
+    if (fbCode === 'auth/network-request-failed') {
+      throw new Error('Koneksi ke layanan Google terputus. Periksa jaringan Anda lalu coba lagi.');
+    }
+    if (fbCode.startsWith('auth/') || /^Firebase:/i.test(msg) || /\(auth\/[a-z0-9-]+\)/i.test(msg)) {
+      throw new Error('Masuk dengan Google sedang mengalami kendala. Silakan coba lagi beberapa saat.');
     }
     throw err;
   }

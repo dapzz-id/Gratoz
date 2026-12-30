@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AlertCircle, AlertTriangle, Check, Info, X } from 'lucide-react-native';
+import { sanitizeUserErrorMessage } from '../api/client';
 import { COLORS, SHADOWS } from '../theme';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
@@ -225,9 +226,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       const id = Date.now() + Math.floor(Math.random() * 10000);
       const duration = options?.duration ?? (type === 'error' ? 4600 : 3800);
       const title = options?.title ?? TOAST_THEME[type].defaultTitle;
+      const safeMessage =
+        type === 'error' || type === 'warning' ? sanitizeUserErrorMessage(message) : message;
 
       setToasts((prev) => {
-        const next = [...prev, { id, type, title, message, duration }];
+        const next = [...prev, { id, type, title, message: safeMessage, duration }];
         if (next.length > MAX_VISIBLE_TOASTS) {
           const evicted = next[0];
           const old = timersRef.current.get(evicted.id);

@@ -26,6 +26,7 @@ import { TurnstileWidget, useTurnstileConfig } from '../components/TurnstileWidg
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
+  mapFirebaseAuthError,
   signInWithFacebookAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
 } from '../lib/firebase';
@@ -551,17 +552,8 @@ export function AuthPage() {
         return;
       }
       setTurnstileResetKey((k) => k + 1);
-      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        showToast(`Login ${label} dibatalkan.`, 'info');
-      } else if (code === 'auth/account-exists-with-different-credential') {
-        showToast(
-          `Email akun ${label} ini sudah terdaftar menggunakan Google atau kata sandi. Silakan masuk dengan metode tersebut.`,
-          'warning'
-        );
-      } else {
-        showToast(err instanceof Error ? err.message : `Gagal masuk dengan ${label}.`, 'error');
-      }
+      const mapped = mapFirebaseAuthError(err, label);
+      showToast(mapped.message, mapped.type);
     } finally {
       setSubmitting(false);
     }
@@ -582,12 +574,8 @@ export function AuthPage() {
       const deepLink = `gratoz://auth?provider=facebook&code=${encodeURIComponent(handoff.handoff_code)}&state=${encodeURIComponent(mobileSocialState)}`;
       window.location.href = deepLink;
     } catch (err) {
-      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        showToast('Login Facebook dibatalkan.', 'info');
-      } else {
-        showToast(err instanceof Error ? err.message : 'Gagal menghubungkan Facebook ke aplikasi.', 'error');
-      }
+      const mapped = mapFirebaseAuthError(err, 'Facebook');
+      showToast(mapped.message, mapped.type);
     } finally {
       setSubmitting(false);
     }
