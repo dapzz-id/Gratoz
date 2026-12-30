@@ -8,7 +8,11 @@ set -euo pipefail
 #   --force-npm   : Paksa jalankan `npm ci` meskipun package-lock.json tidak berubah
 
 APP_DIR="/var/www/gratoz-prod"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RESOLVED_SCRIPT="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "$RESOLVED_SCRIPT")" && pwd)"
+if [ ! -f "$SCRIPT_DIR/lib-deploy-vps.sh" ] && [ -f "$APP_DIR/scripts/lib-deploy-vps.sh" ]; then
+  SCRIPT_DIR="$APP_DIR/scripts"
+fi
 FORCE_NPM=false
 
 for arg in "$@"; do

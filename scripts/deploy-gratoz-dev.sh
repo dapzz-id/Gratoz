@@ -5,7 +5,11 @@ set -euo pipefail
 # Catatan: GitHub Actions (gratoz-dev.yml) juga otomatis men-deploy DEV setiap push ke origin/main.
 
 APP_DIR="/var/www/gratoz-dev"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RESOLVED_SCRIPT="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "$RESOLVED_SCRIPT")" && pwd)"
+if [ ! -f "$SCRIPT_DIR/lib-deploy-vps.sh" ] && [ -f "$APP_DIR/scripts/lib-deploy-vps.sh" ]; then
+  SCRIPT_DIR="$APP_DIR/scripts"
+fi
 FORCE_NPM=false
 
 for arg in "$@"; do
