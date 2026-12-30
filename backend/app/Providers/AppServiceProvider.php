@@ -74,15 +74,15 @@ class AppServiceProvider extends ServiceProvider
             $key = $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
 
             return [
-                Limit::perMinute(10)->by($key),
-                Limit::perHour(60)->by($key),
+                Limit::perMinute(20)->by($key),
+                Limit::perHour(100)->by($key),
             ];
         });
 
         RateLimiter::for('topup-read', function (Request $request) {
             $key = $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
 
-            return Limit::perMinute(45)->by($key);
+            return Limit::perMinute(120)->by($key);
         });
 
         RateLimiter::for('fluxpay-webhook', function (Request $request) {

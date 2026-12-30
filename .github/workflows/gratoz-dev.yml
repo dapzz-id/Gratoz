@@ -129,7 +129,7 @@ jobs:
           VITE_SITE_URL: https://dev.gratoz.com
         run: |
           set -euo pipefail
-          if [ -f /etc/nginx/sites-available/dev.gratoz.com ] && grep -q "location /__/auth/" /etc/nginx/sites-available/dev.gratoz.com; then
+          if [ -f /etc/nginx/sites-available/dev.gratoz.com ] && grep -qE "location[[:space:]]+(\^~[[:space:]]+)?/__/auth/" /etc/nginx/sites-available/dev.gratoz.com; then
             export VITE_FIREBASE_AUTH_DOMAIN="dev.gratoz.com"
           fi
           npm ci

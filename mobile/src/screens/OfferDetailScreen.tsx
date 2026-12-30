@@ -95,12 +95,12 @@ export function OfferDetailScreen() {
   }, [refreshUser, user]);
 
   useEffect(() => {
-    if (!user) {
+    if (!user?.id) {
       setSyncedBalance(null);
       return;
     }
     void syncLiveBalance();
-  }, [syncLiveBalance, user]);
+  }, [user?.id, user?.wallet_balance]);
 
   const loadDetail = useCallback(async (forceRefresh = false) => {
     try {

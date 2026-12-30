@@ -294,6 +294,8 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const autoRenewGuardRef = useRef<string | null>(null);
+  const methodsLoadedRef = useRef(false);
+  const balanceSyncedRef = useRef<number | null>(null);
 
   const minTopup = summary?.min_topup ?? 2000;
   const maxTopup = summary?.max_topup ?? 10000000;
@@ -345,7 +347,12 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
     try {
       const data = await apiRequest<WalletSummaryResponse>('/wallet');
       setSummary(data);
-      if (typeof data.wallet_balance === 'number' && data.wallet_balance !== Number(user?.wallet_balance ?? 0)) {
+      if (
+        typeof data.wallet_balance === 'number' &&
+        data.wallet_balance !== Number(user?.wallet_balance ?? 0) &&
+        balanceSyncedRef.current !== data.wallet_balance
+      ) {
+        balanceSyncedRef.current = data.wallet_balance;
         void refreshUser();
       }
 
@@ -365,11 +372,12 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
         }
       }
 
-      if (data.fluxpay_configured) {
+      if (data.fluxpay_configured && !methodsLoadedRef.current) {
         const methodRes = await apiRequest<{ methods?: FluxPayPaymentMethod[] }>('/wallet/payment-methods').catch(
           () => null,
         );
         if (methodRes?.methods && methodRes.methods.length > 0) {
+          methodsLoadedRef.current = true;
           setMethods(methodRes.methods);
         }
       }
@@ -402,7 +410,7 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
     setReceiptData(null);
     setCustomerPhone(user.phone || '');
     loadWallet(false);
-  }, [open, user, initialTab]);
+  }, [open, user?.id, initialTab]);
 
   // Live 1s countdown ticker while modal is open on an active order
   useEffect(() => {
@@ -472,14 +480,18 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
 
   // Auto-generate new gateway charge (same Order ID & nominal) when 30m TTL expires inside 24h window
   useEffect(() => {
-    if (!open || !activeTopup || retrying) return;
-    const chargeSecs = getSecondsUntil(activeTopup.expires_at, nowMs);
+    if (!open || !activeTopup || loading || retrying) return;
+    const expiresAtMs = activeTopup.expires_at ? new Date(activeTopup.expires_at).getTime() : NaN;
     const windowSecs = getSecondsUntil(activeTopup.order_expires_at, nowMs);
     const within24h = Boolean(activeTopup.is_within_order_window) || windowSecs > 0;
+    const pendingPastGrace =
+      activeTopup.status === 'pending' &&
+      !Number.isNaN(expiresAtMs) &&
+      nowMs - expiresAtMs >= 3000;
     const chargeExpired =
       activeTopup.status === 'expired' ||
       activeTopup.status === 'failed' ||
-      (activeTopup.status === 'pending' && Boolean(activeTopup.expires_at) && chargeSecs <= 0);
+      pendingPastGrace;
 
     if (within24h && chargeExpired && activeTopup.status !== 'paid' && activeTopup.status !== 'cancelled') {
       const guardKey = `${activeTopup.id}:${activeTopup.attempt_count ?? 1}`;
@@ -490,6 +502,7 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
     }
   }, [
     open,
+    loading,
     activeTopup?.id,
     activeTopup?.status,
     activeTopup?.expires_at,

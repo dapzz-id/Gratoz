@@ -71,7 +71,7 @@ deploy_gratoz_backend_and_frontend() {
 
   local auth_domain="${VITE_FIREBASE_AUTH_DOMAIN:-}"
   if [ -z "$auth_domain" ]; then
-    if [ -f "$nginx_site" ] && grep -q "location /__/auth/" "$nginx_site"; then
+    if [ -f "$nginx_site" ] && grep -qE "location[[:space:]]+(\^~[[:space:]]+)?/__/auth/" "$nginx_site"; then
       auth_domain="$domain_host"
     else
       auth_domain="gratoz.firebaseapp.com"
