@@ -13,7 +13,7 @@ class SeoController extends Controller
 {
     public function sitemap(): Response
     {
-        $frontendBase = rtrim((string) env('FRONTEND_URL', 'https://gratoz.com'), '/');
+        $frontendBase = rtrim((string) config('app.frontend_url', 'https://gratoz.com'), '/');
         if ($frontendBase === '') {
             $frontendBase = 'https://gratoz.com';
         }
