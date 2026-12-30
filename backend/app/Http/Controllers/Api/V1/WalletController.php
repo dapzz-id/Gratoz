@@ -39,7 +39,7 @@ class WalletController extends Controller
 
         return response()->json([
             'wallet_balance' => (int) $user->wallet_balance,
-            'min_topup' => (int) config('services.fluxpay.min_topup', 10000),
+            'min_topup' => (int) config('services.fluxpay.min_topup', 2000),
             'max_topup' => (int) config('services.fluxpay.max_topup', 10000000),
             'fluxpay_configured' => $this->fluxPay->isConfigured(),
             'transactions' => $transactions,
@@ -95,7 +95,7 @@ class WalletController extends Controller
             ], 503);
         }
 
-        $minTopup = (int) config('services.fluxpay.min_topup', 10000);
+        $minTopup = (int) config('services.fluxpay.min_topup', 2000);
         $maxTopup = (int) config('services.fluxpay.max_topup', 10000000);
 
         $validated = $request->validate([

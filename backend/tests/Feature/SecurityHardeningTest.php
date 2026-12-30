@@ -301,8 +301,8 @@ class SecurityHardeningTest extends TestCase
             'privacy_consent' => true,
         ]);
         $regRes->assertCreated()
-            ->assertJsonPath('user.privacy_consent_version', '2026-12-v1')
-            ->assertJsonPath('user.terms_version', '2026-12-v1');
+            ->assertJsonPath('user.privacy_consent_version', '2026-12-v2')
+            ->assertJsonPath('user.terms_version', '2026-12-v2');
 
         $token1 = $regRes->json('token');
         $user = User::where('email', 'dewi.pdp@example.test')->firstOrFail();
@@ -334,7 +334,7 @@ class SecurityHardeningTest extends TestCase
             ->getJson('/api/v1/auth/export-data');
         $exportRes->assertOk()
             ->assertJsonPath('profile.email', 'dewi.pdp@example.test')
-            ->assertJsonPath('legal_consent.privacy_consent_version', '2026-12-v1')
+            ->assertJsonPath('legal_consent.privacy_consent_version', '2026-12-v2')
             ->assertJsonStructure(['exported_at', 'regulation_reference', 'profile', 'legal_consent', 'vouchers', 'wallet_topups', 'wallet_transactions', 'support_tickets']);
     }
 
@@ -414,7 +414,8 @@ class SecurityHardeningTest extends TestCase
         // Claimed voucher generates UUIDv7 uid and resolves via /api/v1/vouchers/{uid}
         Sanctum::actingAs($user->fresh());
         $offer = Offer::where('slug', 'nasi-ayam-geprek-spesial')->firstOrFail();
-        $claimRes = $this->postJson("/api/v1/offers/{$offer->id}/claim");
+        $user->fresh()->forceFill(['wallet_balance' => 1000])->save();
+        $claimRes = $this->postJson("/api/v1/offers/{$offer->id}/claim", ['confirmed_fee' => 1000]);
         $claimRes->assertCreated();
         $voucherUid = (string) $claimRes->json('voucher.uid');
         $this->assertMatchesRegularExpression(
@@ -470,7 +471,7 @@ class SecurityHardeningTest extends TestCase
             'privacy_consent' => true,
         ])->assertOk()
             ->assertJsonStructure(['token', 'user'])
-            ->assertJsonPath('user.privacy_consent_version', '2026-12-v1');
+            ->assertJsonPath('user.privacy_consent_version', '2026-12-v2');
     }
 
     public function test_password_reset_prevents_account_enumeration_and_revokes_old_sessions(): void
@@ -618,7 +619,7 @@ class SecurityHardeningTest extends TestCase
             ->assertJsonStructure(['token', 'user'])
             ->assertJsonPath('user.email', 'sari.google@example.test')
             ->assertJsonPath('user.auth_provider', 'google')
-            ->assertJsonPath('user.privacy_consent_version', '2026-12-v1');
+            ->assertJsonPath('user.privacy_consent_version', '2026-12-v2');
 
         $created = User::where('email', 'sari.google@example.test')->firstOrFail();
         $this->assertSame('firebase-uid-sari-001', $created->firebase_uid);
@@ -1204,8 +1205,9 @@ class SecurityHardeningTest extends TestCase
         $this->assertNotEmpty(\Illuminate\Support\Facades\DB::table('v_partner_rating_summary')->get());
 
         // 2. Claim decrements stock atomically; double-cancel cannot inflate quota past initialRemaining
+        $member->forceFill(['wallet_balance' => 1000])->save();
         Sanctum::actingAs($member);
-        $claimRes = $this->postJson("/api/v1/offers/{$offer->id}/claim", [])->assertStatus(201);
+        $claimRes = $this->postJson("/api/v1/offers/{$offer->id}/claim", ['confirmed_fee' => 1000])->assertStatus(201);
         $voucherId = (int) $claimRes->json('voucher.id');
 
         $this->getJson("/api/v1/offers/live-stock?ids={$offer->id}")

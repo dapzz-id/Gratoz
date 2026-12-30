@@ -40,7 +40,7 @@ interface WalletTopupModalProps {
   onClose: () => void;
 }
 
-const PRESET_AMOUNTS = [25000, 50000, 100000, 250000, 500000];
+const PRESET_AMOUNTS = [2000, 5000, 10000, 25000, 50000, 100000];
 
 const FALLBACK_METHODS: FluxPayPaymentMethod[] = [
   { method: 'qris', type: 'qris', code: 'QRIS', name: 'QRIS (Semua E-Wallet & Mobile Banking)' },
@@ -65,7 +65,7 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
   const [methods, setMethods] = useState<FluxPayPaymentMethod[]>(FALLBACK_METHODS);
   const [loading, setLoading] = useState(false);
 
-  const [amountText, setAmountText] = useState('50000');
+  const [amountText, setAmountText] = useState('10000');
   const [selectedMethodType, setSelectedMethodType] = useState<FluxPayMethodType>('qris');
   const [selectedMethodCode, setSelectedMethodCode] = useState<string>('QRIS');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
@@ -139,11 +139,16 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
 
   const handleCreateTopup = async () => {
     const numericAmount = Number(amountText.replace(/\D/g, ''));
-    const min = summary?.min_topup ?? 10000;
+    const min = summary?.min_topup ?? 2000;
     const max = summary?.max_topup ?? 10000000;
 
     if (!Number.isInteger(numericAmount) || numericAmount < min || numericAmount > max) {
       showToast(`Nominal harus antara ${formatIdr(min)} dan ${formatIdr(max)}.`, 'error');
+      return;
+    }
+    const method = methods.find((m) => m.type === selectedMethodType && m.code === selectedMethodCode);
+    if (method?.min_amount && numericAmount < method.min_amount) {
+      showToast(`${method.name} menerima minimal ${formatIdr(method.min_amount)}. Pilih metode lain atau naikkan nominal.`, 'error');
       return;
     }
 

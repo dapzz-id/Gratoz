@@ -28,7 +28,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
-    public const LEGAL_POLICY_VERSION = '2026-12-v1';
+    public const LEGAL_POLICY_VERSION = '2026-12-v2';
 
     public function requestOtp(Request $request, TurnstileService $turnstile, PlayIntegrityService $playIntegrity): JsonResponse
     {
@@ -859,8 +859,8 @@ class AuthController extends Controller
             'legal_consent' => [
                 'privacy_consent_at' => $user->privacy_consent_at?->toIso8601String(),
                 'terms_accepted_at' => $user->terms_accepted_at?->toIso8601String(),
-                'privacy_consent_version' => $user->privacy_consent_version ?? self::LEGAL_POLICY_VERSION,
-                'terms_version' => $user->terms_version ?? self::LEGAL_POLICY_VERSION,
+                'privacy_consent_version' => $user->privacy_consent_version ?? '2026-12-v1',
+                'terms_version' => $user->terms_version ?? '2026-12-v1',
             ],
             'favorites_count' => $user->favorites()->count(),
             'vouchers' => $vouchers,

@@ -131,7 +131,7 @@ export function VoucherQrScreen() {
     if (!voucher) return;
     Alert.alert(
       'Batalkan Voucher?',
-      'Kuota akan dikembalikan dan voucher tidak dapat digunakan lagi.',
+      'Voucher tidak dapat digunakan lagi dan biaya klaim tidak dikembalikan ke saldo.',
       [
         { text: 'Tidak', style: 'cancel' },
         {

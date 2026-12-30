@@ -117,6 +117,7 @@ export function VoucherQrPage() {
   const handleCancel = async () => {
     if (!voucher) return;
     setMenuOpen(false);
+    if (!window.confirm('Batalkan voucher ini? Voucher tidak dapat digunakan lagi dan biaya klaim tidak dikembalikan ke saldo.')) return;
     try {
       const voucherKey = voucher.uid || voucher.id;
       const res = await apiRequest<{ message: string; voucher: Voucher }>(

@@ -13,6 +13,7 @@ use App\Models\PartnerStaff;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\AuditLogger;
+use App\Services\WalletService;
 use App\Support\SafeUpload;
 use App\Support\SafeUrl;
 use Illuminate\Http\JsonResponse;
@@ -551,7 +552,7 @@ class BusinessController extends Controller
         ]);
     }
 
-    public function reservationDecision(Request $request, Voucher $voucher): JsonResponse
+    public function reservationDecision(Request $request, Voucher $voucher, WalletService $walletService): JsonResponse
     {
         [$partners, $scopedBranchId, $staff] = $this->resolveScope($request->user());
         if ($request->user()->role === 'partner_staff' && ! $staff?->can_verify_vouchers) {
@@ -569,7 +570,9 @@ class BusinessController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
-        DB::transaction(function () use ($voucher, $validated, $request) {
+        DB::transaction(function () use ($voucher, $validated, $request, $walletService) {
+            // Same lock order as claiming (User -> Offer -> Voucher); a rejection also refunds the user's wallet.
+            User::whereKey($voucher->user_id)->lockForUpdate()->first();
             $offer = Offer::lockForUpdate()->find($voucher->offer_id);
             $lockedVoucher = Voucher::lockForUpdate()->findOrFail($voucher->id);
             $oldStatus = $lockedVoucher->status;
@@ -598,6 +601,10 @@ class BusinessController extends Controller
                 }
                 $notifTitle = 'Reservasi tidak dapat dipenuhi';
                 $notifBody = "Mohon maaf, reservasi {$lockedVoucher->voucher_code} dibatalkan oleh mitra.";
+                $refunded = $walletService->refundVoucherClaim($lockedVoucher);
+                if ($refunded > 0) {
+                    $notifBody .= ' Biaya klaim Rp'.number_format($refunded, 0, ',', '.').' sudah dikembalikan ke saldo Anda.';
+                }
             } elseif ($decision === 'no_show' && $oldStatus === 'active') {
                 $lockedVoucher->update([
                     'status' => 'no_show',
@@ -628,10 +635,10 @@ class BusinessController extends Controller
                 $lockedVoucher->id,
                 'reservation_' . $decision,
                 $oldStatus,
-                $voucher->status,
+                $lockedVoucher->status,
                 $validated['reason'] ?? null
             );
-        });
+        }, 3);
 
         return response()->json([
             'message' => 'Status reservasi berhasil diperbarui.',
