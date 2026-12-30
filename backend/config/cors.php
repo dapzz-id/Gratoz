@@ -50,6 +50,7 @@ return [
         'Origin',
         'X-Requested-With',
         'X-XSRF-TOKEN',
+        'X-Gratoz-Device-Id',
     ],
 
     'exposed_headers' => [

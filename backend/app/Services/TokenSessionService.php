@@ -59,6 +59,7 @@ class TokenSessionService
         if ($clientPlatform === '') {
             $clientPlatform = $tokenName === 'gratoz-mobile' ? 'android' : 'web';
         }
+        $deviceIdHash = $this->extractDeviceIdHash($request);
 
         RefreshToken::create([
             'user_id' => $user->id,
@@ -67,6 +68,7 @@ class TokenSessionService
             'token_hash' => $refreshHash,
             'device_name' => $this->resolveDeviceName($request, $clientPlatform),
             'client_platform' => mb_substr($clientPlatform, 0, 24),
+            'device_id_hash' => $deviceIdHash,
             'ip_address' => mb_substr((string) ($request->ip() ?? ''), 0, 45),
             'user_agent' => mb_substr((string) ($request->userAgent() ?? ''), 0, 255),
             'expires_at' => now()->addDays($refreshDays),
@@ -125,6 +127,42 @@ class TokenSessionService
                 $rt->forceFill(['revoked_at' => now()])->save();
 
                 return ['error' => 'Masa berlaku sesi telah berakhir. Silakan masuk kembali.'];
+            }
+
+            // Platform binding check: prevent stealing a web refresh_token and replaying it from mobile (or vice versa)
+            $reqPlatform = trim((string) $request->input('client_platform', ''));
+            if ($reqPlatform !== '' && $rt->client_platform && ! hash_equals((string) $rt->client_platform, $reqPlatform)) {
+                $this->revokeFamily($rt->family_id);
+                AuditLogger::log(
+                    $rt->user_id,
+                    'security',
+                    null,
+                    'refresh_token_platform_mismatch',
+                    (string) $rt->client_platform,
+                    $reqPlatform,
+                    "IP: {$request->ip()}"
+                );
+
+                return ['error' => 'Perbedaan platform perangkat terdeteksi. Demi keamanan, silakan masuk kembali.'];
+            }
+
+            // Device-instance binding check: if bound to X-Gratoz-Device-Id, reject missing/mismatched device IDs
+            if ($rt->device_id_hash) {
+                $incomingHash = $this->extractDeviceIdHash($request);
+                if (! $incomingHash || ! hash_equals((string) $rt->device_id_hash, $incomingHash)) {
+                    $this->revokeFamily($rt->family_id);
+                    AuditLogger::log(
+                        $rt->user_id,
+                        'security',
+                        null,
+                        'refresh_token_device_mismatch',
+                        null,
+                        $rt->family_id,
+                        "IP: {$request->ip()}"
+                    );
+
+                    return ['error' => 'Identitas perangkat tidak cocok. Demi keamanan, silakan masuk kembali.'];
+                }
             }
 
             $user = User::find($rt->user_id);
@@ -236,6 +274,16 @@ class TokenSessionService
     public function hashRefreshToken(string $plain): string
     {
         return hash_hmac('sha256', $plain, (string) config('app.key'));
+    }
+
+    private function extractDeviceIdHash(Request $request): ?string
+    {
+        $raw = trim((string) ($request->header('X-Gratoz-Device-Id') ?: $request->input('device_id', '')));
+        if ($raw === '' || strlen($raw) < 16 || strlen($raw) > 128) {
+            return null;
+        }
+
+        return hash_hmac('sha256', $raw, (string) config('app.key'));
     }
 
     private function resolveDeviceName(Request $request, string $clientPlatform): string

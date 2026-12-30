@@ -5,7 +5,43 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1';
 export const TOKEN_STORAGE_KEY = 'gratoz_auth_token';
 export const REFRESH_TOKEN_STORAGE_KEY = 'gratoz_refresh_token';
 export const USER_STORAGE_KEY = 'gratoz_auth_user';
+export const DEVICE_ID_STORAGE_KEY = 'gratoz_device_id';
 export const SESSION_EXPIRED_EVENT = 'gratoz:session-expired';
+
+function createRandomDeviceId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+let cachedWebDeviceId: string | null = null;
+
+export function getOrCreateDeviceId(): string {
+  if (cachedWebDeviceId) return cachedWebDeviceId;
+  try {
+    const existing = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (existing && existing.length >= 16) {
+      cachedWebDeviceId = existing;
+      return existing;
+    }
+    const generated = createRandomDeviceId();
+    localStorage.setItem(DEVICE_ID_STORAGE_KEY, generated);
+    cachedWebDeviceId = generated;
+    return generated;
+  } catch {
+    cachedWebDeviceId = createRandomDeviceId();
+    return cachedWebDeviceId;
+  }
+}
 
 const SKIP_REFRESH_PREFIXES = [
   '/auth/login',
@@ -147,6 +183,7 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
+          'X-Gratoz-Device-Id': getOrCreateDeviceId(),
         },
         body: JSON.stringify({
           refresh_token: refreshToken,
@@ -206,6 +243,7 @@ export async function apiRequest<T>(
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    'X-Gratoz-Device-Id': getOrCreateDeviceId(),
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers as Record<string, string> | undefined),
   };

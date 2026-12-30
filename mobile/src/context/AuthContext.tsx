@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import * as Location from 'expo-location';
+import { Platform } from 'react-native';
 import {
   ApiError,
   apiRequest,
@@ -388,6 +389,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         code,
         name,
         city: targetCity || city,
+        client_platform: Platform.OS === 'ios' ? 'ios' : 'android',
         privacy_consent: privacyConsent,
       }),
     });
@@ -399,7 +401,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const registerAccount = async (payload: Record<string, unknown>): Promise<User> => {
     const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        client_platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      }),
     });
     await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
     await refreshUnreadNotifications();

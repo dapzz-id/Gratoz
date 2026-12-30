@@ -628,6 +628,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({
         identifier,
         password,
+        client_platform: 'web',
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
         ...(privacyConsent ? { privacy_consent: true } : {}),
       }),
@@ -674,7 +675,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const verifyOtp = async (identifier: string, code: string, name?: string, targetCity?: string, privacyConsent?: boolean): Promise<User> => {
     const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/otp/verify', {
       method: 'POST',
-      body: JSON.stringify({ identifier, code, name, city: targetCity || city, privacy_consent: privacyConsent }),
+      body: JSON.stringify({
+        identifier,
+        code,
+        name,
+        city: targetCity || city,
+        client_platform: 'web',
+        privacy_consent: privacyConsent,
+      }),
     });
     persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
     await refreshUnreadNotifications();
@@ -684,7 +692,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const registerAccount = async (payload: Record<string, unknown>): Promise<User> => {
     const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, client_platform: 'web' }),
     });
     persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
     await refreshUnreadNotifications();

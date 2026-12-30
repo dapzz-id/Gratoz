@@ -10,6 +10,16 @@ export const WEB_ORIGIN = API_BASE.replace(/\/api\/v1\/?$/, '');
 const TOKEN_STORAGE_KEY = 'gratoz_auth_token';
 const REFRESH_TOKEN_STORAGE_KEY = 'gratoz_refresh_token';
 const USER_STORAGE_KEY = 'gratoz_auth_user';
+const DEVICE_ID_STORAGE_KEY = 'gratoz_device_id';
+
+function generateMobileDeviceId(): string {
+  const randomUuid = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID;
+  if (typeof randomUuid === 'function') {
+    return randomUuid();
+  }
+  const part = () => Math.floor((1 + Math.random()) * 0x10000000).toString(16).slice(1);
+  return `${part()}-${part()}-${part()}-${part()}-${Date.now().toString(16)}`;
+}
 
 const SKIP_REFRESH_PREFIXES = [
   '/auth/login',
@@ -23,6 +33,7 @@ const SKIP_REFRESH_PREFIXES = [
 let cachedToken: string | null = null;
 let cachedRefreshToken: string | null = null;
 let cachedUserSnapshot: User | null = null;
+let cachedDeviceId: string | null = null;
 let tokenHydrated = false;
 let sessionExpiredListener: (() => void) | null = null;
 
@@ -32,13 +43,20 @@ export function setOnSessionExpired(cb: (() => void) | null): void {
 
 export async function hydrateAuthToken(): Promise<string | null> {
   try {
-    const [token, refresh, rawUser] = await Promise.all([
+    const [token, refresh, rawUser, storedDeviceId] = await Promise.all([
       AsyncStorage.getItem(TOKEN_STORAGE_KEY),
       AsyncStorage.getItem(REFRESH_TOKEN_STORAGE_KEY),
       AsyncStorage.getItem(USER_STORAGE_KEY),
+      AsyncStorage.getItem(DEVICE_ID_STORAGE_KEY),
     ]);
     cachedToken = token;
     cachedRefreshToken = refresh;
+    if (storedDeviceId && storedDeviceId.length >= 16) {
+      cachedDeviceId = storedDeviceId;
+    } else {
+      cachedDeviceId = generateMobileDeviceId();
+      await AsyncStorage.setItem(DEVICE_ID_STORAGE_KEY, cachedDeviceId).catch(() => {});
+    }
     if (rawUser) {
       try {
         const parsed = JSON.parse(rawUser) as Partial<User>;
@@ -153,6 +171,7 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
+          ...(cachedDeviceId ? { 'X-Gratoz-Device-Id': cachedDeviceId } : {}),
         },
         body: JSON.stringify({
           refresh_token: rt,
@@ -212,6 +231,7 @@ export async function apiRequest<T>(
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    ...(cachedDeviceId ? { 'X-Gratoz-Device-Id': cachedDeviceId } : {}),
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...((options.headers as Record<string, string>) || {}),
   };

@@ -17,6 +17,7 @@ class RefreshToken extends Model
         'token_hash',
         'device_name',
         'client_platform',
+        'device_id_hash',
         'ip_address',
         'user_agent',
         'expires_at',
@@ -27,6 +28,7 @@ class RefreshToken extends Model
 
     protected $hidden = [
         'token_hash',
+        'device_id_hash',
     ];
 
     protected function casts(): array

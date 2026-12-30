@@ -951,4 +951,65 @@ class SecurityHardeningTest extends TestCase
             'to_status' => $sessionId,
         ]);
     }
+
+    public function test_multi_device_sessions_are_isolated_and_device_binding_blocks_stolen_tokens(): void
+    {
+        // 1. User logs in on Web AND on Mobile independently
+        $webLogin = $this->withHeaders(['X-Gratoz-Device-Id' => 'web-device-uuid-0001'])
+            ->postJson('/api/v1/auth/login', [
+                'identifier' => 'budi@gmail.com',
+                'password' => 'password',
+                'client_platform' => 'web',
+            ])->assertOk();
+
+        $mobLogin = $this->withHeaders(['X-Gratoz-Device-Id' => 'mob-device-uuid-0002'])
+            ->postJson('/api/v1/auth/login', [
+                'identifier' => 'budi@gmail.com',
+                'password' => 'password',
+                'client_platform' => 'android',
+            ])->assertOk();
+
+        $webAccess = (string) $webLogin->json('access_token');
+        $webRefresh = (string) $webLogin->json('refresh_token');
+        $mobAccess = (string) $mobLogin->json('access_token');
+        $mobRefresh = (string) $mobLogin->json('refresh_token');
+
+        // 2. Refreshing or logging out Mobile does NOT log out Web
+        $mobRefreshRes = $this->withHeaders(['X-Gratoz-Device-Id' => 'mob-device-uuid-0002'])
+            ->postJson('/api/v1/auth/refresh', [
+                'refresh_token' => $mobRefresh,
+                'client_platform' => 'android',
+            ])->assertOk();
+        $mobAccess2 = (string) $mobRefreshRes->json('access_token');
+        $mobRefresh2 = (string) $mobRefreshRes->json('refresh_token');
+
+        \Illuminate\Support\Facades\Auth::forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$mobAccess2)
+            ->postJson('/api/v1/auth/logout', [
+                'refresh_token' => $mobRefresh2,
+            ])->assertOk();
+
+        // Web access_token & refresh_token remain 100% valid
+        \Illuminate\Support\Facades\Auth::forgetGuards();
+        $this->withHeaders([
+            'Authorization' => 'Bearer '.$webAccess,
+            'X-Gratoz-Device-Id' => 'web-device-uuid-0001',
+        ])->getJson('/api/v1/auth/me')->assertOk();
+
+        // 3. Stolen web refresh_token replayed from an attacker's device/platform is blocked & revokes web session
+        $this->withHeaders(['X-Gratoz-Device-Id' => 'attacker-device-9999'])
+            ->postJson('/api/v1/auth/refresh', [
+                'refresh_token' => $webRefresh,
+                'client_platform' => 'web',
+            ])->assertUnauthorized();
+
+        \Illuminate\Support\Facades\Auth::forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$webAccess)
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'refresh_token_device_mismatch',
+        ]);
+    }
 }
