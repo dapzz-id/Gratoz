@@ -57,4 +57,23 @@ return [
         )),
     ],
 
+    'firebase' => [
+        'project_id' => env('FIREBASE_PROJECT_ID', 'gratoz'),
+        'certs_url' => env('FIREBASE_CERTS_URL', 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'),
+        'certs_cache_ttl' => (int) env('FIREBASE_CERTS_CACHE_TTL', 3600),
+        'allowed_providers' => ['google.com'],
+    ],
+
+    'play_integrity' => [
+        'enabled' => filter_var(env('PLAY_INTEGRITY_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'package_name' => env('PLAY_INTEGRITY_PACKAGE_NAME', 'ncs.transkreasi.gratoz'),
+        'cloud_project_number' => env('PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER', '695351621017'),
+        'service_account_path' => env('PLAY_INTEGRITY_SERVICE_ACCOUNT_PATH'),
+        'service_account_json' => env('PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON'),
+        'allow_unrecognized_version' => filter_var(env('PLAY_INTEGRITY_ALLOW_UNRECOGNIZED_VERSION', false), FILTER_VALIDATE_BOOLEAN),
+        'require_licensed' => filter_var(env('PLAY_INTEGRITY_REQUIRE_LICENSED', false), FILTER_VALIDATE_BOOLEAN),
+        'nonce_ttl' => (int) env('PLAY_INTEGRITY_NONCE_TTL', 300),
+        'max_token_age_seconds' => (int) env('PLAY_INTEGRITY_MAX_TOKEN_AGE_SECONDS', 300),
+    ],
+
 ];

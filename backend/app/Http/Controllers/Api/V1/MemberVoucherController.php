@@ -11,6 +11,7 @@ use App\Models\SupportTicket;
 use App\Models\Voucher;
 use App\Services\AuditLogger;
 use App\Services\ClaimPolicyService;
+use App\Services\PlayIntegrityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,12 +20,23 @@ use Illuminate\Validation\ValidationException;
 
 class MemberVoucherController extends Controller
 {
-    public function __construct(private readonly ClaimPolicyService $claimPolicyService)
-    {
+    public function __construct(
+        private readonly ClaimPolicyService $claimPolicyService,
+        private readonly PlayIntegrityService $playIntegrity,
+    ) {
     }
 
     public function claim(Request $request, Offer $offer): JsonResponse
     {
+        if ($this->playIntegrity->isEnabled() && ($request->input('client_platform') === 'android' || $request->filled('play_integrity_token'))) {
+            $this->playIntegrity->verify(
+                $request->input('play_integrity_token'),
+                $request->input('play_integrity_nonce'),
+                $request->ip(),
+                true
+            );
+        }
+
         $validated = $request->validate([
             'branch_id' => ['nullable', 'integer', 'exists:partner_branches,id'],
             'reservation_date' => ['nullable', 'date', 'after_or_equal:today'],

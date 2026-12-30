@@ -12,6 +12,7 @@ import {
   setCachedUser,
 } from '../api/client';
 import type { User } from '../types/gratoz';
+import { signOutFirebase } from '../lib/firebase';
 import { haversineDistanceKm, reverseGeocodeArea } from '../utils/geo';
 import { useToast } from './ToastContext';
 
@@ -41,6 +42,7 @@ interface AuthContextValue {
   refreshUnreadNotifications: () => Promise<void>;
   refreshUser: () => Promise<void>;
   loginWithPassword: (identifier: string, password: string, turnstileToken?: string | null, privacyConsent?: boolean) => Promise<User>;
+  loginWithGoogle: (idToken: string, turnstileToken?: string | null, privacyConsent?: boolean, consentChallenge?: string | null) => Promise<User>;
   requestOtp: (identifier: string, name?: string, city?: string, turnstileToken?: string | null) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
   verifyOtp: (identifier: string, code: string, name?: string, city?: string, privacyConsent?: boolean) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
@@ -620,6 +622,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
+  const loginWithGoogle = async (
+    idToken: string,
+    turnstileToken?: string | null,
+    privacyConsent?: boolean,
+    consentChallenge?: string | null
+  ): Promise<User> => {
+    const res = await apiRequest<{ token: string; user: User }>('/auth/firebase-google', {
+      method: 'POST',
+      body: JSON.stringify({
+        id_token: idToken,
+        city,
+        client_platform: 'web',
+        ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
+        ...(privacyConsent ? { privacy_consent: true } : {}),
+        ...(consentChallenge ? { consent_challenge: consentChallenge } : {}),
+      }),
+    });
+    persistSession(res.token, res.user);
+    await refreshUnreadNotifications();
+    return res.user;
+  };
+
   const requestOtp = async (identifier: string, name?: string, targetCity?: string, turnstileToken?: string | null) => {
     return apiRequest<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>('/auth/otp/request', {
       method: 'POST',
@@ -660,6 +684,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore logout network errors
     } finally {
+      await signOutFirebase();
       clearSession();
     }
   };
@@ -695,6 +720,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshUnreadNotifications,
         refreshUser,
         loginWithPassword,
+        loginWithGoogle,
         requestOtp,
         verifyOtp,
         registerAccount,

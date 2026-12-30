@@ -50,6 +50,10 @@ import {
 import { LegalConsentModal } from '../components/LegalConsentModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import {
+  GoogleSignInCancelledError,
+  signInWithGoogleAndGetFirebaseToken,
+} from '../lib/firebase';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
 import { LOCAL_IMAGES } from '../utils/format';
@@ -61,7 +65,7 @@ export function AuthScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Rt>();
   const insets = useSafeAreaInsets();
-  const { loginWithPassword, requestOtp, verifyOtp, registerAccount } = useAuth();
+  const { loginWithPassword, loginWithGoogle, requestOtp, verifyOtp, registerAccount } = useAuth();
   const { showToast } = useToast();
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>(
@@ -105,7 +109,8 @@ export function AuthScreen() {
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
-  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | null>(null);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | 'google' | null>(null);
+  const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{ idToken: string; consentChallenge?: string } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useMobileTurnstileConfig();
@@ -359,7 +364,53 @@ export function AuthScreen() {
     }
   };
 
-  const handleSocialPlaceholder = (provider: 'Google' | 'Apple') => {
+  const handleGoogleLogin = async (
+    forceConsent?: boolean,
+    overrideAuth?: { idToken: string; consentChallenge?: string }
+  ) => {
+    if (!overrideAuth && turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'error');
+      return;
+    }
+    setSubmitting(true);
+    let activeIdToken = overrideAuth?.idToken;
+    try {
+      if (!activeIdToken) {
+        const googleRes = await signInWithGoogleAndGetFirebaseToken();
+        activeIdToken = googleRes.idToken;
+      }
+
+      const loggedUser = await loginWithGoogle(
+        activeIdToken,
+        overrideAuth ? null : turnstileToken,
+        forceConsent,
+        overrideAuth?.consentChallenge
+      );
+      setPendingGoogleAuth(null);
+      showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
+      navigateAfterLogin(loggedUser.role);
+    } catch (err) {
+      if (err instanceof GoogleSignInCancelledError) {
+        showToast(err.message, 'info');
+        return;
+      }
+      if (err instanceof ApiError && err.requiresConsent && activeIdToken) {
+        setPendingGoogleAuth({
+          idToken: activeIdToken,
+          consentChallenge: err.consentChallenge,
+        });
+        setConsentModalTarget('google');
+        showToast(err.message, 'error');
+        return;
+      }
+      setTurnstileResetKey((k) => k + 1);
+      showToast(err instanceof Error ? err.message : 'Gagal masuk dengan Google.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSocialPlaceholder = (provider: 'Apple') => {
     showToast(
       `Masuk dengan ${provider} segera hadir. Silakan gunakan Nomor HP/Email atau OTP terlebih dahulu.`,
       'info'
@@ -759,7 +810,8 @@ export function AuthScreen() {
 
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <TouchableOpacity
-                    onPress={() => handleSocialPlaceholder('Google')}
+                    onPress={() => void handleGoogleLogin()}
+                    disabled={submitting}
                     style={styles.socialBtn}
                   >
                     <GoogleIconSvg size={17} />
@@ -1257,6 +1309,8 @@ export function AuthScreen() {
           } else if (target === 'otp-verify') {
             setOtpPrivacyConsent(true);
             void handleVerifyOtp(true);
+          } else if (target === 'google' && pendingGoogleAuth) {
+            void handleGoogleLogin(true, pendingGoogleAuth);
           }
         }}
       />

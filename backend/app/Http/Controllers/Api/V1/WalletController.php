@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\WalletTopup;
 use App\Services\FluxPayService;
+use App\Services\PlayIntegrityService;
 use App\Services\WalletService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +20,7 @@ class WalletController extends Controller
     public function __construct(
         private readonly FluxPayService $fluxPay,
         private readonly WalletService $walletService,
+        private readonly PlayIntegrityService $playIntegrity,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -70,6 +72,15 @@ class WalletController extends Controller
 
     public function storeTopup(Request $request): JsonResponse
     {
+        if ($this->playIntegrity->isEnabled() && ($request->input('client_platform') === 'android' || $request->filled('play_integrity_token'))) {
+            $this->playIntegrity->verify(
+                $request->input('play_integrity_token'),
+                $request->input('play_integrity_nonce'),
+                $request->ip(),
+                true
+            );
+        }
+
         $user = $request->user();
 
         if ($user->account_status !== 'active') {

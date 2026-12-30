@@ -33,6 +33,7 @@ import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { getPlayIntegrityPayload } from '../lib/playIntegrity';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
 import type { EligibilityInfo, Offer, SlotAvailability, Voucher } from '../types/gratoz';
@@ -132,6 +133,7 @@ export function OfferDetailScreen() {
     }
     setClaiming(true);
     try {
+      const integrity = await getPlayIntegrityPayload('voucher_claim');
       const res = await apiRequest<{ message: string; voucher: Voucher }>(
         `/offers/${offer.id}/claim`,
         {
@@ -141,6 +143,7 @@ export function OfferDetailScreen() {
             reservation_date: offer.reservation_mode !== 'none' ? selectedDate : null,
             reservation_slot: offer.reservation_mode !== 'none' ? selectedSlot : null,
             party_size: partySize,
+            ...integrity,
           }),
         }
       );

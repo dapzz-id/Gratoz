@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "695351621017",
+    "project_id": "gratoz",
+    "storage_bucket": "gratoz.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:695351621017:android:853a7fe968dbf00d1e4f08",
+        "android_client_info": {
+          "package_name": "ncs.transkreasi.gratoz"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "695351621017-9sk9p62blpp8967gg8hd3u207crsmms4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ncs.transkreasi.gratoz",
+            "certificate_hash": "3194a2144041c17f411340570fa7fdfa197a23fd"
+          }
+        },
+        {
+          "client_id": "695351621017-6bc88sdguojept2k9scu55glntie0m3n.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChIwNyjEQqwAS3-UiSpL99lOzb3BylxcU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "695351621017-6bc88sdguojept2k9scu55glntie0m3n.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

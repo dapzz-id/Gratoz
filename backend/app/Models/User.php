@@ -33,12 +33,15 @@ class User extends Authenticatable
         'terms_version',
         'privacy_consent_ip',
         'risk_note',
+        'firebase_uid',
+        'auth_provider',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
         'privacy_consent_ip',
+        'firebase_uid',
     ];
 
     protected function casts(): array

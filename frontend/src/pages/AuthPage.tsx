@@ -25,6 +25,7 @@ import { LegalConsentModal } from '../components/LegalConsentModal';
 import { TurnstileWidget, useTurnstileConfig } from '../components/TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { signInWithGoogleAndGetFirebaseToken } from '../lib/firebase';
 
 function GratozSmileWordmark({
   compact = false,
@@ -190,7 +191,7 @@ function AppleIcon() {
 export function AuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { loginWithPassword, requestOtp, verifyOtp, registerAccount, isMobileView } = useAuth();
+  const { loginWithPassword, loginWithGoogle, requestOtp, verifyOtp, registerAccount, isMobileView } = useAuth();
   const { showToast } = useToast();
 
   const isRegisterRoute = location.pathname === '/register';
@@ -249,7 +250,8 @@ export function AuthPage() {
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
-  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | null>(null);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | 'google' | null>(null);
+  const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{ idToken: string; consentChallenge?: string } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useTurnstileConfig();
@@ -469,7 +471,64 @@ export function AuthPage() {
     }
   };
 
-  const handleSocialPlaceholder = (provider: 'Google' | 'Apple') => {
+  const handleGoogleLogin = async (
+    forcedConsent?: boolean,
+    overrideAuth?: { idToken: string; consentChallenge?: string }
+  ) => {
+    if (!overrideAuth && turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi anti-bot Cloudflare Turnstile terlebih dahulu.', 'warning');
+      return;
+    }
+    setSubmitting(true);
+    let activeIdToken = overrideAuth?.idToken;
+    try {
+      if (!activeIdToken) {
+        const googleRes = await signInWithGoogleAndGetFirebaseToken();
+        activeIdToken = googleRes.idToken;
+      }
+
+      const loggedUser = await loginWithGoogle(
+        activeIdToken,
+        overrideAuth ? null : turnstileToken,
+        forcedConsent,
+        overrideAuth?.consentChallenge
+      );
+      setPendingGoogleAuth(null);
+      showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
+      navigate(
+        loggedUser.role === 'admin'
+          ? '/admin'
+          : loggedUser.role === 'partner_owner' || loggedUser.role === 'partner_staff'
+          ? '/business'
+          : loggedUser.role === 'marketing'
+          ? '/marketing'
+          : loggedUser.role === 'management'
+          ? '/management'
+          : '/'
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.requiresConsent && activeIdToken) {
+        setPendingGoogleAuth({
+          idToken: activeIdToken,
+          consentChallenge: err.consentChallenge,
+        });
+        setConsentModalTarget('google');
+        showToast(err.message, 'warning');
+        return;
+      }
+      setTurnstileResetKey((k) => k + 1);
+      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        showToast('Login Google dibatalkan.', 'info');
+      } else {
+        showToast(err instanceof Error ? err.message : 'Gagal masuk dengan Google.', 'error');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSocialPlaceholder = (provider: 'Apple') => {
     showToast(
       `Masuk dengan ${provider} segera hadir. Silakan gunakan Nomor HP/Email atau OTP terlebih dahulu.`,
       'info'
@@ -616,8 +675,9 @@ export function AuthPage() {
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={() => handleSocialPlaceholder('Google')}
-              className="gratoz-press py-2.5 px-4 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition"
+              disabled={submitting}
+              onClick={() => void handleGoogleLogin()}
+              className="gratoz-press py-2.5 px-4 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
             >
               <GoogleIcon />
               <span>Google</span>
@@ -1117,6 +1177,8 @@ export function AuthPage() {
           } else if (target === 'otp-verify') {
             setOtpPrivacyConsent(true);
             void handleVerifyOtp(undefined, true);
+          } else if (target === 'google' && pendingGoogleAuth) {
+            void handleGoogleLogin(true, pendingGoogleAuth);
           }
         }}
       />

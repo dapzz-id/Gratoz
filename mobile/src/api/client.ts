@@ -42,17 +42,20 @@ export class ApiError extends Error {
   status: number;
   errors?: Record<string, string[]>;
   requiresConsent?: boolean;
+  consentChallenge?: string;
 
   constructor(
     message: string,
     status: number,
     errors?: Record<string, string[]>,
-    requiresConsent?: boolean
+    requiresConsent?: boolean,
+    consentChallenge?: string
   ) {
     super(message);
     this.status = status;
     this.errors = errors;
     this.requiresConsent = requiresConsent;
+    this.consentChallenge = consentChallenge;
   }
 }
 
@@ -90,7 +93,8 @@ export async function apiRequest<T>(
       firstFieldError || data?.message || 'Terjadi kesalahan pada server GRATOZ.',
       response.status,
       data?.errors,
-      Boolean(data?.requires_consent)
+      Boolean(data?.requires_consent),
+      typeof data?.consent_challenge === 'string' ? data.consent_challenge : undefined
     );
   }
 

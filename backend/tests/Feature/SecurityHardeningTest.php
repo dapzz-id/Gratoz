@@ -498,4 +498,195 @@ class SecurityHardeningTest extends TestCase
             'id' => explode('|', $oldToken)[0],
         ]);
     }
+
+    public function test_firebase_google_auth_verifies_rs256_jwt_and_enforces_pdp_consent(): void
+    {
+        config()->set('services.firebase.project_id', 'gratoz');
+
+        // Generate an ephemeral RSA-2048 keypair + self-signed X.509 certificate for JWT verification test
+        $privKey = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        $csr = openssl_csr_new(['commonName' => 'securetoken.system.gserviceaccount.com'], $privKey);
+        $x509 = openssl_csr_sign($csr, null, $privKey, 30);
+        openssl_x509_export($x509, $certPem);
+
+        $certsUrl = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+        Http::fake([
+            $certsUrl => Http::response(['test-kid-1' => $certPem], 200),
+        ]);
+
+        $signJwt = function (array $claims, array $header = ['alg' => 'RS256', 'typ' => 'JWT', 'kid' => 'test-kid-1']) use ($privKey): string {
+            $b64 = fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+            $h = $b64((string) json_encode($header));
+            $p = $b64((string) json_encode($claims));
+            $sig = '';
+            openssl_sign($h.'.'.$p, $sig, $privKey, OPENSSL_ALGO_SHA256);
+
+            return $h.'.'.$p.'.'.$b64($sig);
+        };
+
+        $now = time();
+
+        // 1. Algorithm downgrade (alg: none) rejected
+        $noneToken = rtrim(strtr(base64_encode((string) json_encode(['alg' => 'none', 'typ' => 'JWT'])), '+/', '-_'), '=')
+            .'.'.rtrim(strtr(base64_encode((string) json_encode([
+                'aud' => 'gratoz',
+                'iss' => 'https://securetoken.google.com/gratoz',
+                'sub' => 'uid-none',
+                'email' => 'evil@example.test',
+                'email_verified' => true,
+                'auth_time' => $now - 5,
+                'iat' => $now - 5,
+                'exp' => $now + 3600,
+                'firebase' => ['sign_in_provider' => 'google.com'],
+            ])), '+/', '-_'), '=')
+            .'.';
+
+        $this->postJson('/api/v1/auth/firebase-google', [
+            'id_token' => $noneToken,
+            'privacy_consent' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors(['id_token']);
+
+        // 2. Unverified email rejected even with valid signature
+        $unverifiedJwt = $signJwt([
+            'aud' => 'gratoz',
+            'iss' => 'https://securetoken.google.com/gratoz',
+            'sub' => 'firebase-uid-unverified',
+            'email' => 'unverified@gmail.com',
+            'email_verified' => false,
+            'auth_time' => $now - 5,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+            'firebase' => ['sign_in_provider' => 'google.com'],
+        ]);
+
+        $this->postJson('/api/v1/auth/firebase-google', [
+            'id_token' => $unverifiedJwt,
+            'privacy_consent' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors(['id_token']);
+
+        // 3. New verified Google user WITHOUT privacy_consent gets 428 and NO account is created
+        $validJwt = $signJwt([
+            'aud' => 'gratoz',
+            'iss' => 'https://securetoken.google.com/gratoz',
+            'sub' => 'firebase-uid-sari-001',
+            'name' => 'Sari Google',
+            'email' => 'sari.google@example.test',
+            'email_verified' => true,
+            'picture' => 'https://lh3.googleusercontent.com/a/avatar',
+            'auth_time' => $now - 5,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+            'firebase' => ['sign_in_provider' => 'google.com'],
+        ]);
+
+        $this->postJson('/api/v1/auth/firebase-google', [
+            'id_token' => $validJwt,
+        ])->assertStatus(428)
+            ->assertJsonPath('requires_consent', true)
+            ->assertJsonMissingPath('token');
+
+        $this->assertDatabaseMissing('users', ['email' => 'sari.google@example.test']);
+
+        // 4. With privacy_consent=true, account is created with UUIDv7, consent recorded, and token issued
+        $okRes = $this->postJson('/api/v1/auth/firebase-google', [
+            'id_token' => $validJwt,
+            'privacy_consent' => true,
+        ]);
+        $okRes->assertOk()
+            ->assertJsonStructure(['token', 'user'])
+            ->assertJsonPath('user.email', 'sari.google@example.test')
+            ->assertJsonPath('user.auth_provider', 'google')
+            ->assertJsonPath('user.privacy_consent_version', '2026-12-v1');
+
+        $created = User::where('email', 'sari.google@example.test')->firstOrFail();
+        $this->assertSame('firebase-uid-sari-001', $created->firebase_uid);
+    }
+
+    public function test_play_integrity_challenge_and_server_verification_prevents_replay_and_tampering(): void
+    {
+        $privKey = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        openssl_pkey_export($privKey, $privPem);
+
+        config()->set('services.play_integrity.enabled', true);
+        config()->set('services.play_integrity.package_name', 'ncs.transkreasi.gratoz');
+        config()->set('services.play_integrity.cloud_project_number', '695351621017');
+        config()->set('services.play_integrity.service_account_json', json_encode([
+            'client_email' => 'gratoz-play-integrity@gratoz.iam.gserviceaccount.com',
+            'private_key' => $privPem,
+            'token_uri' => 'https://oauth2.googleapis.com/token',
+        ]));
+
+        // Challenge endpoint issues a cryptographic nonce
+        $c1 = $this->postJson('/api/v1/security/play-integrity/challenge', ['purpose' => 'auth']);
+        $c1->assertOk()
+            ->assertJsonPath('enabled', true)
+            ->assertJsonPath('cloud_project_number', '695351621017')
+            ->assertJsonPath('package_name', 'ncs.transkreasi.gratoz');
+        $nonce1 = (string) $c1->json('nonce');
+        $this->assertGreaterThanOrEqual(32, strlen($nonce1));
+
+        $c2 = $this->postJson('/api/v1/security/play-integrity/challenge', ['purpose' => 'auth']);
+        $nonce2 = (string) $c2->json('nonce');
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'ya29.fake-oauth', 'expires_in' => 3600], 200),
+            'https://playintegrity.googleapis.com/v1/ncs.transkreasi.gratoz:decodeIntegrityToken' => Http::sequence()
+                ->push([
+                    'tokenPayloadExternal' => [
+                        'requestDetails' => [
+                            'requestPackageName' => 'ncs.transkreasi.gratoz',
+                            'timestampMillis' => (string) (int) (microtime(true) * 1000),
+                            'nonce' => $nonce1,
+                        ],
+                        'appIntegrity' => ['appRecognitionVerdict' => 'PLAY_RECOGNIZED'],
+                        'deviceIntegrity' => ['deviceRecognitionVerdict' => ['MEETS_DEVICE_INTEGRITY']],
+                        'accountDetails' => ['appLicensingVerdict' => 'LICENSED'],
+                    ],
+                ], 200)
+                ->push([
+                    'tokenPayloadExternal' => [
+                        'requestDetails' => [
+                            'requestPackageName' => 'ncs.transkreasi.gratoz',
+                            'timestampMillis' => (string) (int) (microtime(true) * 1000),
+                            'nonce' => $nonce2,
+                        ],
+                        'appIntegrity' => ['appRecognitionVerdict' => 'UNRECOGNIZED_VERSION'],
+                        'deviceIntegrity' => ['deviceRecognitionVerdict' => []],
+                    ],
+                ], 200),
+        ]);
+
+        // Valid Play Integrity token allows Android login without Turnstile
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'android',
+            'play_integrity_token' => 'valid-integrity-token-1',
+            'play_integrity_nonce' => $nonce1,
+        ])->assertOk()->assertJsonStructure(['token', 'user']);
+
+        // Replay of the exact same nonce is blocked
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'android',
+            'play_integrity_token' => 'valid-integrity-token-1',
+            'play_integrity_nonce' => $nonce1,
+        ])->assertStatus(422)->assertJsonValidationErrors(['play_integrity_token']);
+
+        // Tampered / unrecognized APK verdict is rejected
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'android',
+            'play_integrity_token' => 'tampered-integrity-token-2',
+            'play_integrity_nonce' => $nonce2,
+        ])->assertStatus(422)->assertJsonValidationErrors(['play_integrity_token']);
+    }
 }

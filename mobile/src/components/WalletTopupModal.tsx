@@ -25,6 +25,7 @@ import {
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { getPlayIntegrityPayload } from '../lib/playIntegrity';
 import { COLORS } from '../theme';
 import type {
   FluxPayMethodType,
@@ -135,6 +136,7 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
 
     setSubmitting(true);
     try {
+      const integrity = await getPlayIntegrityPayload('wallet_topup');
       const res = await apiRequest<{ topup: WalletTopup; wallet_balance: number }>('/wallet/topup', {
         method: 'POST',
         body: JSON.stringify({
@@ -142,6 +144,7 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
           method_type: selectedMethodType,
           method_code: selectedMethodType === 'qris' ? undefined : selectedMethodCode,
           customer_phone: selectedMethodType === 'ewallet' ? customerPhone.trim() : undefined,
+          ...integrity,
         }),
       });
       setActiveTopup(res.topup);

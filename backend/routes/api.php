@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\FluxPayWebhookController;
 use App\Http\Controllers\Api\V1\MemberVoucherController;
 use App\Http\Controllers\Api\V1\OperationsController;
 use App\Http\Controllers\Api\V1\WalletController;
+use App\Services\PlayIntegrityService;
 use App\Services\TurnstileService;
 use Illuminate\Support\Facades\Route;
 
@@ -20,14 +21,27 @@ Route::prefix('v1')->group(function () {
         'turnstile' => $turnstile->publicConfig(),
     ]));
 
-    Route::get('/security/config', fn (TurnstileService $turnstile) => response()->json([
+    Route::get('/security/config', fn (TurnstileService $turnstile, PlayIntegrityService $playIntegrity) => response()->json([
         'turnstile' => $turnstile->publicConfig(),
+        'firebase' => [
+            'enabled' => ! empty(config('services.firebase.project_id')),
+            'project_id' => (string) config('services.firebase.project_id', ''),
+        ],
+        'play_integrity' => [
+            'enabled' => $playIntegrity->isEnabled(),
+            'cloud_project_number' => (string) config('services.play_integrity.cloud_project_number', ''),
+            'package_name' => (string) config('services.play_integrity.package_name', ''),
+        ],
     ]))->middleware('throttle:120,1');
 
-    // Auth (OTP without KTP + password login + anti-enumeration reset + partner registration) with strict rate limiting
+    Route::post('/security/play-integrity/challenge', [AuthController::class, 'playIntegrityChallenge'])
+        ->middleware('throttle:120,1');
+
+    // Auth (OTP without KTP + password login + Firebase Google + anti-enumeration reset + partner registration)
     Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware('throttle:auth-otp-request');
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:auth-otp-verify');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
+    Route::post('/auth/firebase-google', [AuthController::class, 'firebaseGoogle'])->middleware('throttle:auth-login');
     Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-otp-request');
     Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-otp-verify');
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');

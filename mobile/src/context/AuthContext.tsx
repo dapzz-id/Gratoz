@@ -14,6 +14,8 @@ import {
   setAuthToken,
 } from '../api/client';
 import type { User } from '../types/gratoz';
+import { signOutFirebaseAndGoogle } from '../lib/firebase';
+import { getPlayIntegrityPayload } from '../lib/playIntegrity';
 import { haversineDistanceKm, reverseGeocodeArea } from '../utils/geo';
 import { useToast } from './ToastContext';
 
@@ -46,6 +48,12 @@ interface AuthContextValue {
     password: string,
     turnstileToken?: string | null,
     privacyConsent?: boolean
+  ) => Promise<User>;
+  loginWithGoogle: (
+    idToken: string,
+    turnstileToken?: string | null,
+    privacyConsent?: boolean,
+    consentChallenge?: string | null
   ) => Promise<User>;
   requestOtp: (
     identifier: string,
@@ -261,13 +269,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     turnstileToken?: string | null,
     privacyConsent?: boolean
   ): Promise<User> => {
+    const integrity = await getPlayIntegrityPayload('auth');
     const res = await apiRequest<{ token: string; user: User }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({
         identifier,
         password,
+        ...integrity,
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
         ...(privacyConsent ? { privacy_consent: true } : {}),
+      }),
+    });
+    await setAuthToken(res.token);
+    setUser(res.user);
+    await refreshUnreadNotifications();
+    return res.user;
+  };
+
+  const loginWithGoogle = async (
+    idToken: string,
+    turnstileToken?: string | null,
+    privacyConsent?: boolean,
+    consentChallenge?: string | null
+  ): Promise<User> => {
+    const integrity = privacyConsent ? {} : await getPlayIntegrityPayload('auth');
+    const res = await apiRequest<{ token: string; user: User }>('/auth/firebase-google', {
+      method: 'POST',
+      body: JSON.stringify({
+        id_token: idToken,
+        city,
+        ...integrity,
+        ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
+        ...(privacyConsent ? { privacy_consent: true } : {}),
+        ...(consentChallenge ? { consent_challenge: consentChallenge } : {}),
       }),
     });
     await setAuthToken(res.token);
@@ -282,6 +316,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     targetCity?: string,
     turnstileToken?: string | null
   ) => {
+    const integrity = await getPlayIntegrityPayload('auth');
     return apiRequest<{
       demo_otp?: string;
       message: string;
@@ -293,6 +328,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         identifier,
         name,
         city: targetCity || city,
+        ...integrity,
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
       }),
     });
@@ -340,6 +376,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     } finally {
+      await signOutFirebaseAndGoogle();
       await setAuthToken(null);
       setUser(null);
       setUnreadNotifications(0);
@@ -366,6 +403,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshUnreadNotifications,
         refreshUser,
         loginWithPassword,
+        loginWithGoogle,
         requestOtp,
         verifyOtp,
         registerAccount,
