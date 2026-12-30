@@ -61,6 +61,10 @@ export function AuthPromptProvider({ children }: { children: React.ReactNode }) 
           return;
         }
         lastExpiredShownAtRef.current = now;
+        // Auto-redirect immediately to Beranda (/), never forcing the user onto /login
+        if (location.pathname !== '/') {
+          navigate('/', { replace: true });
+        }
       }
       onContinueRef.current = options.onContinue;
       setState({

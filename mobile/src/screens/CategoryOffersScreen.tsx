@@ -538,7 +538,7 @@ export function CategoryOffersScreen() {
   }, [search]);
 
   const loadOffers = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, forceRefresh = false) => {
       if (!isFood && !isFun) {
         setLoading(false);
         return;
@@ -556,6 +556,7 @@ export function CategoryOffersScreen() {
 
         const res = await apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`, {
           signal,
+          forceRefresh,
         });
         setOffers(res.offers || []);
       } catch (e: unknown) {
@@ -737,7 +738,7 @@ export function CategoryOffersScreen() {
               refreshing={refreshing}
               onRefresh={() => {
                 setRefreshing(true);
-                loadOffers();
+                loadOffers(undefined, true);
               }}
               colors={[COLORS.violet600]}
             />
@@ -1144,7 +1145,7 @@ export function CategoryOffersScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              loadOffers();
+              loadOffers(undefined, true);
             }}
             colors={[COLORS.green]}
           />

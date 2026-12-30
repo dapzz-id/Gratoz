@@ -516,9 +516,9 @@ export function HomeScreen() {
     return () => clearInterval(timer);
   }, [currentCarouselCount, guestBannerW, memberBannerW, user]);
 
-  const loadBanners = useCallback(async () => {
+  const loadBanners = useCallback(async (forceRefresh = false) => {
     try {
-      const res = await apiRequest<{ banners: HomeBanner[] }>('/banners');
+      const res = await apiRequest<{ banners: HomeBanner[] }>('/banners', { forceRefresh });
       setHomeBanners(res.banners || []);
       setBannersLoaded(true);
     } catch {
@@ -552,7 +552,7 @@ export function HomeScreen() {
     }
   }, [user]);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     try {
       const qs = new URLSearchParams();
       qs.set('city', effectiveCity);
@@ -565,8 +565,8 @@ export function HomeScreen() {
       }
 
       const [catRes, offersRes] = await Promise.all([
-        apiRequest<{ categories: Category[] }>('/categories'),
-        apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`),
+        apiRequest<{ categories: Category[] }>('/categories', { forceRefresh }),
+        apiRequest<{ offers: Offer[] }>(`/offers?${qs.toString()}`, { forceRefresh }),
       ]);
 
       setCategories(catRes.categories || []);
@@ -755,8 +755,8 @@ export function HomeScreen() {
               refreshing={refreshing}
               onRefresh={() => {
                 setRefreshing(true);
-                loadData();
-                loadBanners();
+                loadData(true);
+                loadBanners(true);
                 loadMemberStats();
               }}
               colors={[COLORS.green]}
@@ -1726,8 +1726,8 @@ export function HomeScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              loadData();
-              loadBanners();
+              loadData(true);
+              loadBanners(true);
             }}
             colors={[COLORS.green]}
           />

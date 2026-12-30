@@ -70,7 +70,7 @@ export function OfferDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [claiming, setClaiming] = useState(false);
 
-  const loadDetail = useCallback(async () => {
+  const loadDetail = useCallback(async (forceRefresh = false) => {
     try {
       const qs = new URLSearchParams();
       qs.set('date', selectedDate);
@@ -83,7 +83,7 @@ export function OfferDetailScreen() {
         offer: Offer;
         eligibility?: EligibilityInfo;
         slot_availability?: SlotAvailability[];
-      }>(`/offers/${slug}?${qs.toString()}`);
+      }>(`/offers/${slug}?${qs.toString()}`, { forceRefresh });
 
       setOffer(res.offer);
       setEligibility(res.eligibility || null);
@@ -240,7 +240,7 @@ export function OfferDetailScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              void loadDetail();
+              void loadDetail(true);
             }}
             colors={[COLORS.green]}
             tintColor={COLORS.green}

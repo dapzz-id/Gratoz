@@ -292,16 +292,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = useCallback(async () => {
     const token = await hydrateAuthToken();
     const rt = getRefreshToken();
+    const cached = getCachedUser();
     const exp = getSessionExpiresAt();
     if (exp && Date.now() >= exp) {
-      const wasSignedIn = Boolean(userRef.current);
+      const wasSignedIn = Boolean(userRef.current || cached || token || rt);
       await clearMobileSession();
       setLoading(false);
       if (wasSignedIn) promptMobileAuth({ reason: 'expired' });
       return;
     }
-    const cached = getCachedUser();
     if (cached && (token || rt)) {
+      userRef.current = cached;
       setUser(cached);
       if (cached.city) setFallbackCity(cached.city);
     }
@@ -316,13 +317,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (res.session) {
         await saveSessionDeadlines(res.session);
       }
+      userRef.current = res.user;
       setUser(res.user);
       if (res.user.city) setFallbackCity(res.user.city);
       await refreshUnreadNotifications();
     } catch (err) {
       // Only clear session when server explicitly rejects auth (401/403); stay signed in across offline blips
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        const wasSignedIn = Boolean(userRef.current);
+        const wasSignedIn = Boolean(userRef.current || cached);
         await clearMobileSession();
         if (wasSignedIn) promptMobileAuth({ reason: 'expired' });
       }

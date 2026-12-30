@@ -165,9 +165,9 @@ export function CategoriesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedComingSoon, setSelectedComingSoon] = useState<Category | null>(null);
 
-  const loadCategories = useCallback(async () => {
+  const loadCategories = useCallback(async (forceRefresh = false) => {
     try {
-      const res = await apiRequest<{ categories: Category[] }>('/categories');
+      const res = await apiRequest<{ categories: Category[] }>('/categories', { forceRefresh });
       const sorted = [...(res.categories || [])].sort((a, b) => {
         const aActive = a.status === 'active' ? 0 : 1;
         const bActive = b.status === 'active' ? 0 : 1;
@@ -201,7 +201,7 @@ export function CategoriesScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              loadCategories();
+              loadCategories(true);
             }}
             colors={[COLORS.green]}
           />

@@ -56,6 +56,18 @@ export function MobileAuthPromptHost({
           return;
         }
         lastExpiredShownAtRef.current = now;
+        // Redirect immediately to Beranda (HomeTab), never forcing the user onto the Login screen
+        if (navigationRef.isReady()) {
+          navigationRef.reset({
+            index: 0,
+            routes: [
+              {
+                name: 'MainTabs',
+                params: { screen: 'HomeTab' },
+              },
+            ],
+          });
+        }
       }
       onContinueRef.current = options.onContinue;
       setState({

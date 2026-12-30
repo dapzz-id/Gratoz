@@ -1,6 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import type { User } from '../types/gratoz';
+import {
+  invalidateDiskCachePrefix,
+  readDiskCache,
+  writeDiskCache,
+} from '../utils/diskCache';
 
 export const API_BASE =
   process.env.EXPO_PUBLIC_API_URL || 'https://api-dev.gratoz.com/api/v1';
@@ -397,9 +402,55 @@ export async function ensureFreshAccessToken(): Promise<string | null> {
   return refreshAccessTokenSingleFlight();
 }
 
-export async function apiRequest<T>(
+export interface ApiRequestOptions extends RequestInit {
+  forceRefresh?: boolean;
+  cacheMode?: 'auto' | 'network-only';
+}
+
+interface CachePolicy {
+  ttlMs: number;
+  maxStaleMs: number;
+}
+
+const NEVER_CACHE_PREFIXES = [
+  '/auth/',
+  '/vouchers',
+  '/favorites',
+  '/wallet',
+  '/notifications',
+  '/support-tickets',
+  '/feedback',
+  '/business',
+  '/admin',
+  '/marketing',
+  '/management',
+];
+
+function resolveCachePolicy(path: string, method: string): CachePolicy | null {
+  if (method.toUpperCase() !== 'GET') return null;
+  if (NEVER_CACHE_PREFIXES.some((prefix) => path.startsWith(prefix))) return null;
+
+  if (path.startsWith('/categories')) {
+    return { ttlMs: 5 * 60_000, maxStaleMs: 24 * 3600_000 };
+  }
+  if (path.startsWith('/home-banners') || path.startsWith('/banners')) {
+    return { ttlMs: 2 * 60_000, maxStaleMs: 6 * 3600_000 };
+  }
+  if (path.startsWith('/offers') || path.startsWith('/partners')) {
+    return { ttlMs: 60_000, maxStaleMs: 6 * 3600_000 };
+  }
+  if (path.startsWith('/search/suggest')) {
+    return { ttlMs: 45_000, maxStaleMs: 3600_000 };
+  }
+  return null;
+}
+
+const inflightGetRequests = new Map<string, Promise<unknown>>();
+const backgroundRevalidatingKeys = new Set<string>();
+
+async function executeNetworkRequest<T>(
   path: string,
-  options: RequestInit = {},
+  options: ApiRequestOptions,
   _retried = false
 ): Promise<T> {
   if (!tokenHydrated) {
@@ -441,7 +492,7 @@ export async function apiRequest<T>(
     if (!_retried && cachedRefreshToken) {
       const nextToken = await refreshAccessTokenSingleFlight();
       if (nextToken) {
-        return apiRequest<T>(path, options, true);
+        return executeNetworkRequest<T>(path, options, true);
       }
     } else if (token && !cachedRefreshToken) {
       await clearStoredAuthSession();
@@ -465,4 +516,65 @@ export async function apiRequest<T>(
   }
 
   return data as T;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+  _retried = false
+): Promise<T> {
+  if (!tokenHydrated) {
+    await hydrateAuthToken();
+  }
+
+  const method = (options.method || 'GET').toUpperCase();
+  const policy = options.cacheMode === 'network-only' ? null : resolveCachePolicy(path, method);
+  const scopePrefix = `u_${cachedUserSnapshot?.id ?? 'guest'}_`;
+  const cacheKey = `${scopePrefix}${path}`;
+
+  if (policy && !options.forceRefresh && !_retried) {
+    const cached = await readDiskCache<T>(cacheKey);
+    if (cached) {
+      if (!cached.fresh && !backgroundRevalidatingKeys.has(cacheKey)) {
+        backgroundRevalidatingKeys.add(cacheKey);
+        void executeNetworkRequest<T>(path, options)
+          .then((freshData) =>
+            writeDiskCache(cacheKey, freshData, policy.ttlMs, policy.maxStaleMs)
+          )
+          .catch(() => {})
+          .finally(() => {
+            backgroundRevalidatingKeys.delete(cacheKey);
+          });
+      }
+      return cached.data;
+    }
+  }
+
+  if (method === 'GET' && !options.forceRefresh) {
+    const existing = inflightGetRequests.get(cacheKey);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+  }
+
+  const networkPromise = executeNetworkRequest<T>(path, options, _retried)
+    .then(async (result) => {
+      if (policy) {
+        await writeDiskCache(cacheKey, result, policy.ttlMs, policy.maxStaleMs);
+      } else if (method !== 'GET') {
+        if (path.includes('/claim') || path.includes('/favorites/') || path.startsWith('/vouchers')) {
+          await invalidateDiskCachePrefix(scopePrefix);
+        }
+      }
+      return result;
+    })
+    .finally(() => {
+      inflightGetRequests.delete(cacheKey);
+    });
+
+  if (method === 'GET' && !options.forceRefresh) {
+    inflightGetRequests.set(cacheKey, networkPromise);
+  }
+
+  return networkPromise;
 }
