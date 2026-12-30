@@ -2022,7 +2022,7 @@ export function AdminPortalPage() {
       {typeof document !== 'undefined' &&
         createPortal(
           <div
-            aria-hidden={!drawerOpen}
+            inert={!drawerOpen}
             className={`${mobilePreviewMode ? 'absolute' : 'fixed'} inset-0 z-50 transition-opacity duration-300 ${
               drawerOpen
                 ? 'opacity-100 pointer-events-auto'

@@ -1748,7 +1748,7 @@ export function BusinessPortalPage() {
       {typeof document !== 'undefined' &&
         createPortal(
           <div
-            aria-hidden={!bizDrawerOpen}
+            inert={!bizDrawerOpen}
             className={`${isMobileView && mobilePreviewMode ? 'absolute' : 'fixed'} inset-0 z-50 transition-opacity duration-300 ${
               bizDrawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
             }`}

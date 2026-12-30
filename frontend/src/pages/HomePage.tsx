@@ -1358,7 +1358,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
           {typeof document !== 'undefined' &&
             createPortal(
               <div
-                aria-hidden={!memberDrawerOpen}
+                inert={!memberDrawerOpen}
                 className={`${mobilePreviewMode ? 'absolute' : 'fixed'} inset-0 z-50 transition-opacity duration-300 ${
                   memberDrawerOpen
                     ? 'opacity-100 pointer-events-auto'
@@ -2404,7 +2404,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
         {typeof document !== 'undefined' &&
           createPortal(
             <div
-              aria-hidden={!memberDrawerOpen}
+              inert={!memberDrawerOpen}
               className={`fixed inset-0 z-50 transition-opacity duration-300 ${
                 memberDrawerOpen
                   ? 'opacity-100 pointer-events-auto'
