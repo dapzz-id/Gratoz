@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasUuidV7;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -45,6 +46,19 @@ class Voucher extends Model
             'verified_at' => 'datetime',
             'is_flagged' => 'boolean',
         ];
+    }
+
+    /**
+     * Mark unused vouchers past their validity as expired. Runs on read, so statuses stay
+     * correct without a scheduler. Pass a constraint to limit it to the rows being shown.
+     */
+    public static function expireOverdue(?\Closure $constraint = null): void
+    {
+        static::query()
+            ->whereIn('status', ['pending', 'active'])
+            ->where('expires_at', '<=', now())
+            ->when($constraint, fn (Builder $query) => $constraint($query))
+            ->update(['status' => 'expired']);
     }
 
     public function offer(): BelongsTo

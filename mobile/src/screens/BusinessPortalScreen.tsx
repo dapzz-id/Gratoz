@@ -769,7 +769,7 @@ export function BusinessPortalScreen() {
                         ) : (
                           <Text style={styles.warnText}>
                             {lookupResult.qr_expired
-                              ? 'Token QR sudah kedaluwarsa. Minta member menekan Perbarui QR.'
+                              ? 'Voucher ini sudah kedaluwarsa dan tidak dapat ditukar.'
                               : 'Voucher ini sudah tidak berstatus aktif dan tidak dapat ditebus.'}
                           </Text>
                         )}
@@ -1315,7 +1315,7 @@ export function BusinessPortalScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.headerTitle}>Scan QR Voucher Member</Text>
               <Text style={styles.headerSub}>
-                Arahkan kamera ke QR dinamis pada layar member GRATOZ
+                Arahkan kamera ke QR pada layar member GRATOZ
               </Text>
             </View>
           </View>

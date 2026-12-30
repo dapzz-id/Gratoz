@@ -242,7 +242,7 @@ export function SearchCommandModal({
       },
       {
         id: 'cmd-vouchers',
-        title: 'Voucher Saya & QR Dinamis',
+        title: 'Voucher Saya & QR',
         subtitle: 'Tunjukkan QR saat datang ke kasir mitra',
         keywords: 'voucher qr tiket kupon',
         badge: 'Akun',

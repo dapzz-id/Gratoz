@@ -475,7 +475,7 @@ export function StaffMitraPortal({
           </div>
           <div className="grid grid-cols-12 gap-1">
             <dt className="col-span-4 text-slate-500 flex items-center gap-1"><Calendar className="w-3.5 h-3.5 text-[#0B7A4B]" /> Berlaku</dt>
-            <dd className="col-span-8 font-semibold text-slate-800">: s.d. {formatDateId(voucher.expires_at)}</dd>
+            <dd className="col-span-8 font-semibold text-slate-800">: s.d. {formatDateTimeId(voucher.expires_at)}</dd>
           </div>
           <div className="grid grid-cols-12 gap-1">
             <dt className="col-span-4 text-slate-500 flex items-center gap-1"><Ticket className="w-3.5 h-3.5 text-[#0B7A4B]" /> Kuota</dt>
@@ -1488,7 +1488,7 @@ export function StaffMitraPortal({
               </dt>
               <span className="text-slate-400">:</span>
               <dd className="font-semibold text-slate-800">
-                s.d. {formatDateId(voucher.expires_at)}
+                s.d. {formatDateTimeId(voucher.expires_at)}
               </dd>
             </div>
             <div className="grid grid-cols-[132px_14px_1fr] gap-1 items-start">
@@ -2717,7 +2717,7 @@ export function StaffMitraPortal({
 
                           <p className="text-[9.5px] font-semibold text-slate-500 leading-tight">
                             {lookup
-                              ? `Berlaku s.d. ${formatDateId(lookup.voucher.expires_at)}`
+                              ? `Berlaku s.d. ${formatDateTimeId(lookup.voucher.expires_at)}`
                               : 'Arahkan kode QR ke dalam bingkai'}
                           </p>
                         </div>
@@ -2884,7 +2884,7 @@ export function StaffMitraPortal({
                                 <span>Berlaku</span>
                               </dt>
                               <dd className="col-span-8 font-bold text-slate-800 truncate">
-                                : s.d. {formatDateId(lookup.voucher.expires_at)}
+                                : s.d. {formatDateTimeId(lookup.voucher.expires_at)}
                               </dd>
                             </div>
                             <div className="grid grid-cols-12 items-center gap-2">
@@ -3128,7 +3128,7 @@ export function StaffMitraPortal({
                           <span>Periode Berlaku</span>
                         </dt>
                         <dd className="col-span-7 font-bold text-slate-900 truncate">
-                          : s.d. {formatDateId(lookup.voucher.expires_at)}
+                          : s.d. {formatDateTimeId(lookup.voucher.expires_at)}
                         </dd>
                       </div>
                       <div className="grid grid-cols-12 items-center gap-2">

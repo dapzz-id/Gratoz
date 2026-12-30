@@ -68,7 +68,7 @@ const FAQ_LIST: Array<{ topic: HelpTopicKey; q: string; a: string }> = [
   {
     topic: 'voucher',
     q: 'Bagaimana cara klaim voucher?',
-    a: 'Pilih penawaran FOOD atau FUN yang masih memiliki kuota, buka detail penawaran, lalu tekan tombol Klaim Voucher. Setiap klaim memotong saldo Rp1.000, jadi pastikan saldo Anda cukup (top-up minimal Rp2.000 di menu Akun). Setelah klaim berhasil, QR dinamis langsung tersedia di menu Voucher Saya.',
+    a: 'Pilih penawaran FOOD atau FUN yang masih memiliki kuota, buka detail penawaran, lalu tekan tombol Klaim Voucher. Setiap klaim memotong saldo Rp1.000, jadi pastikan saldo Anda cukup (top-up minimal Rp2.000 di menu Akun). Setelah klaim berhasil, QR langsung tersedia di menu Voucher Saya.',
   },
   {
     topic: 'voucher',
@@ -83,7 +83,7 @@ const FAQ_LIST: Array<{ topic: HelpTopicKey; q: string; a: string }> = [
   {
     topic: 'voucher',
     q: 'Kapan voucher saya kedaluwarsa?',
-    a: 'Setiap voucher memiliki tanggal berlaku serta jam pengambilan yang tertera pada kartu dan halaman Detail Voucher. Gunakan sebelum tanggal berakhir agar tidak hangus otomatis.',
+    a: 'Voucher berlaku 24 jam sejak diklaim, atau sampai penawaran berakhir jika lebih cepat. Voucher reservasi berlaku sampai akhir hari reservasi. Voucher yang lewat masa berlakunya hangus dan biaya klaim tidak dikembalikan.',
   },
   {
     topic: 'promo',

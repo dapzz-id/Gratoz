@@ -40,7 +40,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
     accentHex: '#0B7A4B',
     headerGradient: 'linear-gradient(135deg, #045A38 0%, #097A4B 55%, #13A765 100%)',
     overview:
-      'Sebagai Member GRATOZ, Anda dapat menjelajahi penawaran 100% GRATIS dari mitra FOOD (makanan & minuman) dan FUN (karaoke, biliar, wahana) di seluruh kota, mengklaim voucher QR dinamis tanpa wajib membeli menu lain (biaya klaim Rp1.000 per voucher dari saldo), serta mengumpulkan Poin GRATOZ setiap kali menukarkan voucher.',
+      'Sebagai Member GRATOZ, Anda dapat menjelajahi penawaran 100% GRATIS dari mitra FOOD (makanan & minuman) dan FUN (karaoke, biliar, wahana) di seluruh kota, mengklaim voucher QR tanpa wajib membeli menu lain (biaya klaim Rp1.000 per voucher dari saldo), serta mengumpulkan Poin GRATOZ setiap kali menukarkan voucher.',
     quickSteps: [
       {
         title: 'Atur Lokasi atau Pilih di Peta',
@@ -58,9 +58,9 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
           'Buka halaman detail penawaran yang masih memiliki kuota, baca ketentuan jam pengambilan dan batas klaim, lalu tekan tombol "Klaim Voucher". Setiap klaim memotong saldo Rp1.000; isi saldo minimal Rp2.000 di menu Akun.',
       },
       {
-        title: 'Tunjukkan QR Dinamis di Kasir Mitra',
+        title: 'Tunjukkan QR di Kasir Mitra',
         description:
-          'Masuk ke menu Voucher Saya dan buka voucher aktif Anda. Tunjukkan QR dinamis (atau sebutkan Kode Voucher GRZ-...) kepada kasir mitra untuk dipindai dan diverifikasi.',
+          'Masuk ke menu Voucher Saya dan buka voucher aktif Anda. Tunjukkan QR (atau sebutkan Kode Voucher GRZ-...) kepada kasir mitra untuk dipindai dan diverifikasi.',
       },
       {
         title: 'Kumpulkan Poin & Pantau Notifikasi',
@@ -83,10 +83,10 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
         ],
       },
       {
-        title: 'Voucher Saya & QR Dinamis',
+        title: 'Voucher Saya & QR',
         items: [
-          'Tab Aktif menampilkan voucher siap pakai, lengkap dengan timer penyegaran QR.',
-          'Jika waktu hitung mundur QR habis (00:00), tekan tombol Perbarui agar QR kembali valid.',
+          'Tab Aktif menampilkan voucher siap pakai, lengkap dengan sisa masa berlakunya.',
+          'Voucher berlaku 24 jam sejak diklaim; voucher reservasi berlaku sampai akhir hari reservasi. Setelah itu voucher hangus.',
           'Tab Riwayat mencatat voucher yang sudah terpakai atau kedaluwarsa.',
         ],
       },
@@ -220,7 +220,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       {
         title: 'Arahkan QR Member ke Dalam Bingkai',
         description:
-          'Posisikan QR dinamis di layar ponsel pelanggan ke dalam area garis laser hijau. Aktifkan lampu senter (torch) jika kondisi pencahayaan kasir redup.',
+          'Posisikan QR di layar ponsel pelanggan ke dalam area garis laser hijau. Aktifkan lampu senter (torch) jika kondisi pencahayaan kasir redup.',
       },
       {
         title: 'Gunakan Pencarian Manual Bila Perlu',
@@ -250,7 +250,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       {
         title: 'Menangani Kendala Umum di Kasir',
         items: [
-          'QR kedaluwarsa (00:00): minta pelanggan menekan tombol "Perbarui" pada halaman Voucher Saya.',
+          'Voucher kedaluwarsa: voucher sudah hangus dan tidak dapat ditukar. Pelanggan perlu mengklaim voucher baru.',
           'QR sudah terpakai: periksa waktu dan cabang penukaran yang tampil di hasil verifikasi, lalu jelaskan dengan sopan kepada pelanggan.',
           'Koneksi lambat: tunggu proses verifikasi selesai sebelum menyerahkan produk untuk mencegah klaim ganda.',
         ],

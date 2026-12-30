@@ -22,7 +22,7 @@ import { ListRowSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Voucher } from '../types/gratoz';
-import { formatDateId, getOfferFallbackSvg } from '../utils/format';
+import { formatDateId, formatDateTimeId, getOfferFallbackSvg } from '../utils/format';
 
 const STATUS_BADGES: Record<string, { label: string; cls: string }> = {
   active: { label: 'Aktif', cls: 'bg-[#DCFCE7] text-[#065F3B]' },
@@ -38,7 +38,7 @@ type CatFilter = 'all' | 'food' | 'fun';
 function isExpiringSoon(expiresAt?: string | null): boolean {
   if (!expiresAt) return false;
   const diffMs = new Date(expiresAt).getTime() - Date.now();
-  return diffMs > 0 && diffMs <= 3 * 86400000;
+  return diffMs > 0 && diffMs <= 6 * 3600000;
 }
 
 export function VouchersPage() {
@@ -230,7 +230,7 @@ export function VouchersPage() {
                   Voucher Saya
                 </h1>
                 <p className="text-[14.5px] text-emerald-50/95 leading-snug max-w-xl">
-                  Tunjukkan QR dinamis ke petugas mitra saat menukarkan manfaat di lokasi.
+                  Tunjukkan QR ke petugas mitra saat menukarkan manfaat di lokasi.
                 </p>
               </div>
             </div>
@@ -463,7 +463,7 @@ export function VouchersPage() {
                               ) : (
                                 <span className="text-[11.5px] text-slate-500 inline-flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                                  Berlaku hingga {formatDateId(v.expires_at)}
+                                  Berlaku hingga {formatDateTimeId(v.expires_at)}
                                 </span>
                               )}
 
@@ -669,7 +669,7 @@ export function VouchersPage() {
                 Voucher Saya
               </h1>
               <p className="text-[10.5px] text-emerald-50/95 leading-snug mt-0.5 line-clamp-2">
-                Tunjukkan QR dinamis ke kasir mitra saat penukaran.
+                Tunjukkan QR ke kasir mitra saat penukaran.
               </p>
             </div>
           </div>
@@ -890,7 +890,7 @@ export function VouchersPage() {
                       ) : (
                         <p className="text-[10px] text-slate-500 flex items-center gap-1 truncate">
                           <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
-                          <span className="truncate">Berlaku hingga {formatDateId(v.expires_at)}</span>
+                          <span className="truncate">Berlaku hingga {formatDateTimeId(v.expires_at)}</span>
                         </p>
                       )}
 

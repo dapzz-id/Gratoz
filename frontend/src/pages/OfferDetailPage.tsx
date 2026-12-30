@@ -62,8 +62,9 @@ export function OfferDetailPage() {
   const claimFeeNoteEl = claimFee > 0 && (
     <p className="text-xs text-center text-slate-600 leading-relaxed">
       Biaya klaim <strong>{formatRupiah(claimFee)}</strong> dipotong dari saldo
-      {user && <> (saldo Anda {formatRupiah(balance)})</>}. Kembali otomatis jika ditolak mitra, tidak kembali jika Anda
-      membatalkan atau voucher kedaluwarsa.
+      {user && <> (saldo Anda {formatRupiah(balance)})</>}. Voucher berlaku{' '}
+      {offer?.reservation_mode && offer.reservation_mode !== 'none' ? 'sampai akhir hari reservasi' : 'maksimal 24 jam'}. Biaya
+      kembali otomatis jika ditolak mitra, tidak kembali jika Anda membatalkan atau voucher kedaluwarsa.
     </p>
   );
   const walletModalEl = <WalletTopupModal open={walletOpen} onClose={() => setWalletOpen(false)} />;
