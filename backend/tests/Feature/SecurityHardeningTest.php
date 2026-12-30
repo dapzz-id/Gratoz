@@ -708,6 +708,109 @@ class SecurityHardeningTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors(['play_integrity_token']);
     }
 
+    public function test_play_integrity_extended_anti_bot_and_malware_verdicts_are_enforced(): void
+    {
+        $privKey = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        openssl_pkey_export($privKey, $privPem);
+
+        config()->set('services.play_integrity.enabled', true);
+        config()->set('services.play_integrity.package_name', 'ncs.transkreasi.gratoz');
+        config()->set('services.play_integrity.cloud_project_number', '695351621017');
+        config()->set('services.play_integrity.service_account_json', json_encode([
+            'client_email' => 'gratoz-play-integrity@gratoz.iam.gserviceaccount.com',
+            'private_key' => $privPem,
+            'token_uri' => 'https://oauth2.googleapis.com/token',
+        ]));
+
+        // Extended anti-bot & anti-malware signals: strong integrity + benign levels pass, abusive/malware signals reject
+        $cStrong = $this->postJson('/api/v1/security/play-integrity/challenge', ['purpose' => 'auth'])->assertOk();
+        $cBot = $this->postJson('/api/v1/security/play-integrity/challenge', ['purpose' => 'auth'])->assertOk();
+        $cMalware = $this->postJson('/api/v1/security/play-integrity/challenge', ['purpose' => 'auth'])->assertOk();
+        $cRisk = $this->postJson('/api/v1/security/play-integrity/challenge', ['purpose' => 'auth'])->assertOk();
+
+        $nowMs = (string) (int) (microtime(true) * 1000);
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'ya29.fake-oauth', 'expires_in' => 3600], 200),
+            'https://playintegrity.googleapis.com/v1/ncs.transkreasi.gratoz:decodeIntegrityToken' => Http::sequence()
+                ->push([
+                    'tokenPayloadExternal' => [
+                        'requestDetails' => ['requestPackageName' => 'ncs.transkreasi.gratoz', 'timestampMillis' => $nowMs, 'nonce' => (string) $cStrong->json('nonce')],
+                        'appIntegrity' => ['appRecognitionVerdict' => 'PLAY_RECOGNIZED'],
+                        'deviceIntegrity' => [
+                            'deviceRecognitionVerdict' => ['MEETS_STRONG_INTEGRITY'],
+                            'recentDeviceActivity' => ['deviceActivityLevel' => 'LEVEL_1'],
+                        ],
+                        'accountDetails' => ['appLicensingVerdict' => 'LICENSED'],
+                        'environmentDetails' => [
+                            'playProtectVerdict' => 'NO_ISSUES',
+                            'appAccessRiskVerdict' => ['appsDetected' => ['KNOWN_INSTALLED']],
+                        ],
+                    ],
+                ], 200)
+                ->push([
+                    'tokenPayloadExternal' => [
+                        'requestDetails' => ['requestPackageName' => 'ncs.transkreasi.gratoz', 'timestampMillis' => $nowMs, 'nonce' => (string) $cBot->json('nonce')],
+                        'appIntegrity' => ['appRecognitionVerdict' => 'PLAY_RECOGNIZED'],
+                        'deviceIntegrity' => [
+                            'deviceRecognitionVerdict' => ['MEETS_DEVICE_INTEGRITY'],
+                            'recentDeviceActivity' => ['deviceActivityLevel' => 'LEVEL_4'],
+                        ],
+                    ],
+                ], 200)
+                ->push([
+                    'tokenPayloadExternal' => [
+                        'requestDetails' => ['requestPackageName' => 'ncs.transkreasi.gratoz', 'timestampMillis' => $nowMs, 'nonce' => (string) $cMalware->json('nonce')],
+                        'appIntegrity' => ['appRecognitionVerdict' => 'PLAY_RECOGNIZED'],
+                        'deviceIntegrity' => ['deviceRecognitionVerdict' => ['MEETS_DEVICE_INTEGRITY']],
+                        'environmentDetails' => ['playProtectVerdict' => 'HIGH_RISK'],
+                    ],
+                ], 200)
+                ->push([
+                    'tokenPayloadExternal' => [
+                        'requestDetails' => ['requestPackageName' => 'ncs.transkreasi.gratoz', 'timestampMillis' => $nowMs, 'nonce' => (string) $cRisk->json('nonce')],
+                        'appIntegrity' => ['appRecognitionVerdict' => 'PLAY_RECOGNIZED'],
+                        'deviceIntegrity' => ['deviceRecognitionVerdict' => ['MEETS_DEVICE_INTEGRITY']],
+                        'environmentDetails' => ['appAccessRiskVerdict' => ['appsDetected' => ['UNKNOWN_CONTROLLING']]],
+                    ],
+                ], 200),
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'android',
+            'play_integrity_token' => 'strong-clean-token',
+            'play_integrity_nonce' => (string) $cStrong->json('nonce'),
+        ])->assertOk();
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'android',
+            'play_integrity_token' => 'bot-level4-token',
+            'play_integrity_nonce' => (string) $cBot->json('nonce'),
+        ])->assertStatus(422)->assertJsonValidationErrors(['play_integrity_token']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'android',
+            'play_integrity_token' => 'malware-high-risk-token',
+            'play_integrity_nonce' => (string) $cMalware->json('nonce'),
+        ])->assertStatus(422)->assertJsonValidationErrors(['play_integrity_token']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'android',
+            'play_integrity_token' => 'autoclicker-controlling-token',
+            'play_integrity_nonce' => (string) $cRisk->json('nonce'),
+        ])->assertStatus(422)->assertJsonValidationErrors(['play_integrity_token']);
+    }
+
     public function test_seo_sitemap_and_robots_headers_work_and_exclude_inactive_entries(): void
     {
         $health = $this->getJson('/api/v1/health');

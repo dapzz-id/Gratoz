@@ -37,7 +37,7 @@ class PlayIntegrityService
      * Verify a Google Play Integrity token server-side via Google's official
      * decodeIntegrityToken API. Rejects tampered apps, replay nonces, or uncertified devices.
      *
-     * @return array{verified: bool, skipped?: bool, app_recognition?: string, device_recognition?: array<int, string>, licensing?: string}
+     * @return array{verified: bool, skipped?: bool, app_recognition?: string, device_recognition?: array<int, string>, licensing?: string, activity_level?: string|null, play_protect?: string|null, access_risks?: array<int, string>}
      */
     public function verify(?string $integrityToken, ?string $expectedNonce, ?string $ip = null, bool $requireWhenEnabled = true): array
     {
@@ -103,6 +103,7 @@ class PlayIntegrityService
         $appIntegrity = $payload['appIntegrity'] ?? [];
         $deviceIntegrity = $payload['deviceIntegrity'] ?? [];
         $accountDetails = $payload['accountDetails'] ?? [];
+        $environmentDetails = $payload['environmentDetails'] ?? [];
 
         $reqPackage = (string) ($requestDetails['requestPackageName'] ?? '');
         $reqNonce = (string) ($requestDetails['nonce'] ?? '');
@@ -155,11 +156,50 @@ class PlayIntegrityService
             ]);
         }
 
+        // Anti-bot: detect hyperactive device request rate (e.g. LEVEL_4 bot farm)
+        $activityLevel = is_array($deviceIntegrity['recentDeviceActivity'] ?? null)
+            ? (string) ($deviceIntegrity['recentDeviceActivity']['deviceActivityLevel'] ?? '')
+            : '';
+        $blockedActivityLevels = (array) config('services.play_integrity.blocked_activity_levels', ['LEVEL_4']);
+        if ($activityLevel !== '' && in_array($activityLevel, $blockedActivityLevels, true)) {
+            AuditLogger::log(null, 'security', null, 'play_integrity_activity_rejected', null, $activityLevel, "IP: {$ip}");
+            throw ValidationException::withMessages([
+                'play_integrity_token' => ['Aktivitas perangkat terdeteksi tidak wajar. Silakan coba lagi beberapa saat lagi.'],
+            ]);
+        }
+
+        // Anti-malware: check Google Play Protect verdict (e.g. HIGH_RISK dangerous app detected)
+        $playProtectVerdict = (string) ($environmentDetails['playProtectVerdict'] ?? '');
+        $blockedPlayProtect = (array) config('services.play_integrity.blocked_play_protect_verdicts', ['HIGH_RISK']);
+        if ($playProtectVerdict !== '' && in_array($playProtectVerdict, $blockedPlayProtect, true)) {
+            AuditLogger::log(null, 'security', null, 'play_integrity_malware_rejected', null, $playProtectVerdict, "IP: {$ip}");
+            throw ValidationException::withMessages([
+                'play_integrity_token' => ['Perangkat terdeteksi memiliki aplikasi berbahaya oleh Google Play Protect.'],
+            ]);
+        }
+
+        // Anti-auto-clicker / overlay bot: reject risky unverified screen-controlling apps
+        $accessRisks = array_values(array_filter(
+            (array) ($environmentDetails['appAccessRiskVerdict']['appsDetected'] ?? []),
+            'is_string'
+        ));
+        $blockedAccessRisks = (array) config('services.play_integrity.blocked_access_risk_verdicts', ['UNKNOWN_CONTROLLING']);
+        $matchedRisks = array_values(array_intersect($accessRisks, $blockedAccessRisks));
+        if ($matchedRisks !== []) {
+            AuditLogger::log(null, 'security', null, 'play_integrity_access_risk_rejected', null, implode(',', $matchedRisks), "IP: {$ip}");
+            throw ValidationException::withMessages([
+                'play_integrity_token' => ['Terdeteksi aplikasi pengendali layar berisiko aktif di perangkat Anda. Matikan aplikasi tersebut lalu coba lagi.'],
+            ]);
+        }
+
         return [
             'verified' => true,
             'app_recognition' => $appVerdict,
             'device_recognition' => $deviceVerdicts,
             'licensing' => $licensing,
+            'activity_level' => $activityLevel !== '' ? $activityLevel : null,
+            'play_protect' => $playProtectVerdict !== '' ? $playProtectVerdict : null,
+            'access_risks' => $accessRisks,
         ];
     }
 

@@ -72,6 +72,18 @@ return [
         'service_account_json' => env('PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON'),
         'allow_unrecognized_version' => filter_var(env('PLAY_INTEGRITY_ALLOW_UNRECOGNIZED_VERSION', false), FILTER_VALIDATE_BOOLEAN),
         'require_licensed' => filter_var(env('PLAY_INTEGRITY_REQUIRE_LICENSED', false), FILTER_VALIDATE_BOOLEAN),
+        'blocked_activity_levels' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('PLAY_INTEGRITY_BLOCKED_ACTIVITY_LEVELS', 'LEVEL_4'))
+        ))),
+        'blocked_play_protect_verdicts' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('PLAY_INTEGRITY_BLOCKED_PLAY_PROTECT_VERDICTS', 'HIGH_RISK'))
+        ))),
+        'blocked_access_risk_verdicts' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('PLAY_INTEGRITY_BLOCKED_ACCESS_RISK_VERDICTS', 'UNKNOWN_CONTROLLING'))
+        ))),
         'nonce_ttl' => (int) env('PLAY_INTEGRITY_NONCE_TTL', 300),
         'max_token_age_seconds' => (int) env('PLAY_INTEGRITY_MAX_TOKEN_AGE_SECONDS', 300),
     ],
