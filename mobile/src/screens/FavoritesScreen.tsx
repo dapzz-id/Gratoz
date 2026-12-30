@@ -30,7 +30,7 @@ import {
   MapPin,
   Ticket,
 } from 'lucide-react-native';
-import { apiRequest } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import { FoodGlyph } from '../components/CategoryIcon';
 import { ListRowSkeleton } from '../components/Skeleton';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
@@ -76,6 +76,9 @@ export function FavoritesScreen() {
       const res = await apiRequest<{ favorites: Offer[] }>('/favorites');
       setFavorites(res.favorites || []);
     } catch (e: unknown) {
+      if (e instanceof ApiError && e.status === 401) {
+        return;
+      }
       showToast(e instanceof Error ? e.message : 'Gagal memuat penawaran favorit', 'error');
     } finally {
       setLoading(false);
@@ -147,12 +150,27 @@ export function FavoritesScreen() {
           <Text style={styles.guestSub}>
             Masuk dengan akun member untuk menyimpan penawaran FOOD & FUN favorit Anda.
           </Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
-            style={styles.guestBtn}
-          >
-            <Text style={styles.guestBtnText}>Masuk / Daftar</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
+              style={{
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                backgroundColor: '#FFFFFF',
+                borderRadius: 999,
+                paddingHorizontal: 18,
+                paddingVertical: 11,
+              }}
+            >
+              <Text style={{ color: '#334155', fontSize: 13, fontWeight: '700' }}>Lanjut Jelajah</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
+              style={styles.guestBtn}
+            >
+              <Text style={styles.guestBtnText}>Masuk / Daftar</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     );

@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { dispatchAuthPrompt } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import { ROLE_GUIDES, getAllowedGuideRoles } from '../data/roleGuides';
 import type { UserRole } from '../types/gratoz';
@@ -107,8 +108,10 @@ export function UserGuideProvider({ children }: { children: React.ReactNode }) {
   const openGuide = useCallback(
     (role?: UserRole) => {
       if (!user) {
-        showToast('Silakan masuk terlebih dahulu untuk melihat panduan pengguna & unduh PDF.', 'info');
-        navigate('/login');
+        dispatchAuthPrompt({
+          reason: 'required',
+          feature: 'Membuka Panduan Pengguna',
+        });
         return;
       }
       const allowed = getAllowedGuideRoles(user.role);
@@ -118,7 +121,7 @@ export function UserGuideProvider({ children }: { children: React.ReactNode }) {
       setOpenedAutomatically(false);
       setOpen(true);
     },
-    [user, navigate, showToast]
+    [user]
   );
 
   // Close on Escape

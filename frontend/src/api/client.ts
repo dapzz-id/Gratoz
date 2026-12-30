@@ -6,7 +6,10 @@ export const TOKEN_STORAGE_KEY = 'gratoz_auth_token';
 export const REFRESH_TOKEN_STORAGE_KEY = 'gratoz_refresh_token';
 export const USER_STORAGE_KEY = 'gratoz_auth_user';
 export const DEVICE_ID_STORAGE_KEY = 'gratoz_device_id';
+export const SESSION_EXPIRES_AT_KEY = 'gratoz_session_expires_at';
+export const ACCESS_EXPIRES_AT_KEY = 'gratoz_access_expires_at';
 export const SESSION_EXPIRED_EVENT = 'gratoz:session-expired';
+export const SESSION_UPDATED_EVENT = 'gratoz:session-updated';
 
 function createRandomDeviceId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -118,6 +121,109 @@ export function setCachedUser(user: User | null): void {
   }
 }
 
+function parseTimestampMs(value: number | string | null | undefined): number | null {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const asNum = Number(value);
+    if (Number.isFinite(asNum) && asNum > 0) return asNum;
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return null;
+}
+
+export function getSessionExpiresAt(): number | null {
+  try {
+    return parseTimestampMs(localStorage.getItem(SESSION_EXPIRES_AT_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function setSessionExpiresAt(value: number | string | null): void {
+  const ms = parseTimestampMs(value);
+  try {
+    if (ms) {
+      localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(ms));
+    } else {
+      localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getAccessExpiresAt(): number | null {
+  try {
+    return parseTimestampMs(localStorage.getItem(ACCESS_EXPIRES_AT_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function setAccessExpiresAt(value: number | string | null): void {
+  const ms = parseTimestampMs(value);
+  try {
+    if (ms) {
+      localStorage.setItem(ACCESS_EXPIRES_AT_KEY, String(ms));
+    } else {
+      localStorage.removeItem(ACCESS_EXPIRES_AT_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export interface SessionDeadlinePayload {
+  expires_in?: number;
+  access_expires_in?: number | null;
+  access_expires_at?: string | null;
+  session_expires_in?: number;
+  refresh_expires_in?: number;
+  session_expires_at?: string | null;
+}
+
+export function saveSessionDeadlines(meta?: SessionDeadlinePayload | null): void {
+  if (!meta) return;
+  const accessMs =
+    parseTimestampMs(meta.access_expires_at) ||
+    (typeof meta.access_expires_in === 'number' && meta.access_expires_in > 0
+      ? Date.now() + meta.access_expires_in * 1000
+      : typeof meta.expires_in === 'number' && meta.expires_in > 0
+        ? Date.now() + meta.expires_in * 1000
+        : null);
+  if (accessMs) {
+    setAccessExpiresAt(accessMs);
+  }
+
+  const sessionSec =
+    typeof meta.session_expires_in === 'number' && meta.session_expires_in > 0
+      ? meta.session_expires_in
+      : typeof meta.refresh_expires_in === 'number' && meta.refresh_expires_in > 0
+        ? meta.refresh_expires_in
+        : null;
+  const sessionMs =
+    parseTimestampMs(meta.session_expires_at) ||
+    (sessionSec ? Date.now() + sessionSec * 1000 : null);
+  if (sessionMs) {
+    setSessionExpiresAt(sessionMs);
+  }
+
+  if (typeof window !== 'undefined' && (accessMs || sessionMs)) {
+    window.dispatchEvent(new CustomEvent(SESSION_UPDATED_EVENT));
+  }
+}
+
+export function clearStoredAuthSession(): void {
+  setAuthToken(null);
+  setRefreshToken(null);
+  setCachedUser(null);
+  setSessionExpiresAt(null);
+  setAccessExpiresAt(null);
+}
+
 const FRIENDLY_SERVER_ERROR =
   'Maaf, fitur ini sedang mengalami kendala teknis. Silakan coba beberapa saat lagi.';
 const FRIENDLY_NETWORK_ERROR =
@@ -204,9 +310,22 @@ export class ApiError extends Error {
 
 let inflightRefresh: Promise<string | null> | null = null;
 
+function notifySessionExpired(reason: 'expired' | 'revoked' = 'expired'): void {
+  clearStoredAuthSession();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { reason } }));
+  }
+}
+
 async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   if (inflightRefresh) {
     return inflightRefresh;
+  }
+
+  const sessionExpiresAt = getSessionExpiresAt();
+  if (sessionExpiresAt && Date.now() >= sessionExpiresAt) {
+    notifySessionExpired('expired');
+    return null;
   }
 
   inflightRefresh = (async () => {
@@ -233,12 +352,7 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
 
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
-          setAuthToken(null);
-          setRefreshToken(null);
-          setCachedUser(null);
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
-          }
+          notifySessionExpired('expired');
         }
         return null;
       }
@@ -259,6 +373,7 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
       if (data?.user && typeof data.user === 'object') {
         setCachedUser(data.user as User);
       }
+      saveSessionDeadlines(data as SessionDeadlinePayload);
 
       return nextAccess;
     } catch {
@@ -272,12 +387,33 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   return inflightRefresh;
 }
 
+export async function ensureFreshAccessToken(): Promise<string | null> {
+  const sessionExpiresAt = getSessionExpiresAt();
+  if (sessionExpiresAt && Date.now() >= sessionExpiresAt) {
+    if (getAuthToken() || getRefreshToken()) {
+      notifySessionExpired('expired');
+    }
+    return null;
+  }
+  return refreshAccessTokenSingleFlight();
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
   _retried = false
 ): Promise<T> {
-  const token = getAuthToken();
+  let token = getAuthToken();
+  const refreshToken = getRefreshToken();
+  const sessionExpiresAt = getSessionExpiresAt();
+  const isAuthEndpoint = SKIP_REFRESH_PREFIXES.some((prefix) => path.startsWith(prefix));
+
+  // Enforce hard Web session deadline in real time before sending requests
+  if (!isAuthEndpoint && (token || refreshToken) && sessionExpiresAt && Date.now() >= sessionExpiresAt) {
+    notifySessionExpired('expired');
+    token = null;
+  }
+
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -303,15 +439,15 @@ export async function apiRequest<T>(
     throw new ApiError(FRIENDLY_NETWORK_ERROR, 0);
   }
 
-  if (
-    response.status === 401 &&
-    !_retried &&
-    !SKIP_REFRESH_PREFIXES.some((prefix) => path.startsWith(prefix)) &&
-    getRefreshToken()
-  ) {
-    const newAccessToken = await refreshAccessTokenSingleFlight();
-    if (newAccessToken) {
-      return apiRequest<T>(path, options, true);
+  if (response.status === 401 && !isAuthEndpoint) {
+    if (!_retried && getRefreshToken()) {
+      const newAccessToken = await refreshAccessTokenSingleFlight();
+      if (newAccessToken) {
+        return apiRequest<T>(path, options, true);
+      }
+    } else if (token && !getRefreshToken()) {
+      // Stale/legacy access token rejected with no refresh token -> real-time auto-logout
+      notifySessionExpired('expired');
     }
   }
 

@@ -5,19 +5,24 @@ import {
   ApiError,
   REFRESH_TOKEN_STORAGE_KEY,
   SESSION_EXPIRED_EVENT,
+  SESSION_UPDATED_EVENT,
   TOKEN_STORAGE_KEY,
   USER_STORAGE_KEY,
+  type SessionDeadlinePayload,
   apiRequest,
+  clearStoredAuthSession,
+  ensureFreshAccessToken,
+  getAccessExpiresAt,
   getAuthToken,
   getCachedUser,
   getRefreshToken,
-  setAuthToken,
-  setCachedUser,
-  setRefreshToken,
+  getSessionExpiresAt,
+  saveSessionDeadlines,
 } from '../api/client';
 import type { User } from '../types/gratoz';
 import { signOutFirebase } from '../lib/firebase';
 import { haversineDistanceKm, reverseGeocodeArea } from '../utils/geo';
+import { dispatchAuthPrompt } from './AuthPromptContext';
 import { useToast } from './ToastContext';
 
 export interface GeoCoords {
@@ -59,6 +64,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const LOCATION_STORAGE_KEY = 'gratoz_location_pref_v1';
+const MAX_TIMEOUT_CHUNK_MS = 2_000_000_000; // < 2^31-1 (~23.1 days) to prevent 32-bit timer overflow
+const PROACTIVE_REFRESH_LEAD_MS = 60_000; // silently refresh 60s before access_token expires
 
 interface StoredLocationPref {
   mode: 'realtime' | 'manual';
@@ -113,9 +120,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [initialLoc] = useState<StoredLocationPref | null>(() => readStoredLocationPref());
 
   // Synchronously hydrate user from persistent cache so refreshes / app restarts never flash logged-out UI
-  const [user, setUser] = useState<User | null>(() =>
-    getAuthToken() || getRefreshToken() ? getCachedUser() : null
-  );
+  // (unless the hard 30-day session deadline has already passed locally).
+  const [user, setUser] = useState<User | null>(() => {
+    const exp = getSessionExpiresAt();
+    if (exp && Date.now() >= exp) {
+      clearStoredAuthSession();
+      return null;
+    }
+    return getAuthToken() || getRefreshToken() ? getCachedUser() : null;
+  });
   const [loading, setLoading] = useState<boolean>(() =>
     Boolean((getAuthToken() || getRefreshToken()) && !getCachedUser())
   );
@@ -479,27 +492,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isMobileView = isNarrowScreen || mobilePreviewMode;
 
   const clearSession = useCallback(() => {
-    setAuthToken(null);
-    setRefreshToken(null);
-    setCachedUser(null);
+    clearStoredAuthSession();
     setUser(null);
     setUnreadNotifications(0);
     prevUnreadRef.current = null;
   }, []);
 
-  const persistSession = useCallback((token: string, nextUser: User, refreshToken?: string | null) => {
-    setAuthToken(token);
-    if (refreshToken !== undefined) {
-      setRefreshToken(refreshToken);
-    }
-    setCachedUser(nextUser);
-    setUser(nextUser);
-    // Do not overwrite a city/pin that the user explicitly picked before logging in
-    if (nextUser.city && !explicitLocationChoiceRef.current) {
-      fallbackCityRef.current = nextUser.city;
-      setFallbackCity(nextUser.city);
-    }
-  }, []);
+  const [sessionSyncTick, setSessionSyncTick] = useState(0);
+  const userRef = useRef<User | null>(user);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  const persistSession = useCallback(
+    (
+      token: string,
+      nextUser: User,
+      refreshToken?: string | null,
+      sessionMeta?: SessionDeadlinePayload | null
+    ) => {
+      try {
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        if (refreshToken !== undefined) {
+          if (refreshToken) {
+            localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+          } else {
+            localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+          }
+        }
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+      } catch {
+        // ignore storage errors
+      }
+      saveSessionDeadlines(sessionMeta);
+      setUser(nextUser);
+      setSessionSyncTick((t) => t + 1);
+      // Do not overwrite a city/pin that the user explicitly picked before logging in
+      if (nextUser.city && !explicitLocationChoiceRef.current) {
+        fallbackCityRef.current = nextUser.city;
+        setFallbackCity(nextUser.city);
+      }
+    },
+    []
+  );
 
   const refreshUnreadNotifications = useCallback(async () => {
     if (!getAuthToken() && !getRefreshToken()) {
@@ -534,15 +569,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshUser = useCallback(async () => {
+    const exp = getSessionExpiresAt();
+    if (exp && Date.now() >= exp) {
+      const wasSignedIn = Boolean(userRef.current);
+      clearSession();
+      setLoading(false);
+      if (wasSignedIn) {
+        dispatchAuthPrompt({ reason: 'expired' });
+      }
+      return;
+    }
     if (!getAuthToken() && !getRefreshToken()) {
-      setCachedUser(null);
-      setUser(null);
+      clearSession();
       setLoading(false);
       return;
     }
     try {
-      const res = await apiRequest<{ user: User }>('/auth/me');
-      setCachedUser(res.user);
+      const res = await apiRequest<{ user: User; session?: SessionDeadlinePayload | null }>('/auth/me');
+      try {
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(res.user));
+      } catch {
+        // ignore
+      }
+      if (res.session) {
+        saveSessionDeadlines(res.session);
+      }
       setUser(res.user);
       // Only use account city as fallback when the user hasn't explicitly chosen a location
       if (res.user.city && !explicitLocationChoiceRef.current) {
@@ -555,7 +606,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // or reports the account as suspended/forbidden (403).
       // Keep the user signed in across offline blips, tab switches, timeouts, or 5xx/429 responses.
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        const wasSignedIn = Boolean(userRef.current);
         clearSession();
+        if (wasSignedIn) {
+          dispatchAuthPrompt({ reason: 'expired' });
+        }
       }
     } finally {
       setLoading(false);
@@ -565,6 +620,71 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshUser();
   }, [refreshUser]);
+
+  // Real-time auto-logout at hard Web session ceiling (30 days) + proactive access_token auto-refresh
+  useEffect(() => {
+    if (!user) return;
+
+    let sessionTimer: number | null = null;
+    let refreshTimer: number | null = null;
+    let cancelled = false;
+
+    const scheduleSessionExpiryTimer = () => {
+      if (sessionTimer !== null) window.clearTimeout(sessionTimer);
+      const sessionExp = getSessionExpiresAt();
+      if (!sessionExp) return;
+      const remaining = sessionExp - Date.now();
+      if (remaining <= 0) {
+        clearSession();
+        dispatchAuthPrompt({ reason: 'expired' });
+        return;
+      }
+      const delay = Math.min(remaining, MAX_TIMEOUT_CHUNK_MS);
+      sessionTimer = window.setTimeout(() => {
+        if (!cancelled) scheduleSessionExpiryTimer();
+      }, delay);
+    };
+
+    const scheduleProactiveRefresh = () => {
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+      const rt = getRefreshToken();
+      const accessExp = getAccessExpiresAt();
+      const sessionExp = getSessionExpiresAt();
+      if (!rt || !accessExp) return;
+      if (sessionExp && Date.now() >= sessionExp) return;
+
+      const triggerInMs = Math.max(5_000, accessExp - Date.now() - PROACTIVE_REFRESH_LEAD_MS);
+      const delay = Math.min(triggerInMs, MAX_TIMEOUT_CHUNK_MS);
+      refreshTimer = window.setTimeout(async () => {
+        if (cancelled) return;
+        const currentAccessExp = getAccessExpiresAt();
+        if (currentAccessExp && currentAccessExp - Date.now() > PROACTIVE_REFRESH_LEAD_MS + 10_000) {
+          scheduleProactiveRefresh();
+          return;
+        }
+        await ensureFreshAccessToken();
+        if (!cancelled) scheduleProactiveRefresh();
+      }, delay);
+    };
+
+    scheduleSessionExpiryTimer();
+    scheduleProactiveRefresh();
+
+    const onUpdated = () => {
+      if (!cancelled) {
+        scheduleSessionExpiryTimer();
+        scheduleProactiveRefresh();
+      }
+    };
+    window.addEventListener(SESSION_UPDATED_EVENT, onUpdated);
+
+    return () => {
+      cancelled = true;
+      if (sessionTimer !== null) window.clearTimeout(sessionTimer);
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+      window.removeEventListener(SESSION_UPDATED_EVENT, onUpdated);
+    };
+  }, [user, sessionSyncTick, clearSession]);
 
   // Keep session synchronized across multiple browser tabs & silently refresh when tab regains focus
   useEffect(() => {
@@ -584,29 +704,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     const onSessionExpired = () => {
+      const wasSignedIn = Boolean(userRef.current);
       clearSession();
+      if (wasSignedIn) {
+        dispatchAuthPrompt({ reason: 'expired' });
+      }
+    };
+
+    const checkSessionFreshness = async () => {
+      const exp = getSessionExpiresAt();
+      if (exp && Date.now() >= exp) {
+        if (getAuthToken() || getRefreshToken() || userRef.current) {
+          const wasSignedIn = Boolean(userRef.current);
+          clearSession();
+          if (wasSignedIn) dispatchAuthPrompt({ reason: 'expired' });
+        }
+        return;
+      }
+      if (getAuthToken() || getRefreshToken()) {
+        const accessExp = getAccessExpiresAt();
+        if (accessExp && Date.now() >= accessExp - PROACTIVE_REFRESH_LEAD_MS && getRefreshToken()) {
+          await ensureFreshAccessToken();
+        }
+        await refreshUser();
+      }
     };
 
     const onVisibility = () => {
-      if (document.visibilityState === 'visible' && (getAuthToken() || getRefreshToken())) {
-        refreshUser();
+      if (document.visibilityState === 'visible') {
+        void checkSessionFreshness();
       }
+    };
+
+    const onFocus = () => {
+      void checkSessionFreshness();
     };
 
     const onOnline = () => {
       if (getAuthToken() || getRefreshToken()) {
-        refreshUnreadNotifications();
+        void checkSessionFreshness();
       }
     };
 
     window.addEventListener('storage', onStorage);
     window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
     window.addEventListener('online', onOnline);
+    window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [clearSession, refreshUser, refreshUnreadNotifications]);
@@ -623,7 +772,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user, refreshUnreadNotifications]);
 
   const loginWithPassword = async (identifier: string, password: string, turnstileToken?: string | null, privacyConsent?: boolean): Promise<User> => {
-    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/login', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({
         identifier,
@@ -633,7 +782,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...(privacyConsent ? { privacy_consent: true } : {}),
       }),
     });
-    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
+    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
     await refreshUnreadNotifications();
     return res.user;
   };
@@ -644,7 +793,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     privacyConsent?: boolean,
     consentChallenge?: string | null
   ): Promise<User> => {
-    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/firebase-google', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/firebase-google', {
       method: 'POST',
       body: JSON.stringify({
         id_token: idToken,
@@ -655,7 +804,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...(consentChallenge ? { consent_challenge: consentChallenge } : {}),
       }),
     });
-    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
+    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
     await refreshUnreadNotifications();
     return res.user;
   };
@@ -673,7 +822,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const verifyOtp = async (identifier: string, code: string, name?: string, targetCity?: string, privacyConsent?: boolean): Promise<User> => {
-    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/otp/verify', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/otp/verify', {
       method: 'POST',
       body: JSON.stringify({
         identifier,
@@ -684,17 +833,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         privacy_consent: privacyConsent,
       }),
     });
-    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
+    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
     await refreshUnreadNotifications();
     return res.user;
   };
 
   const registerAccount = async (payload: Record<string, unknown>): Promise<User> => {
-    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/register', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ ...payload, client_platform: 'web' }),
     });
-    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
+    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
     await refreshUnreadNotifications();
     return res.user;
   };

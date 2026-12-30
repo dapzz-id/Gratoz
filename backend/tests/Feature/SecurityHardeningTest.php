@@ -1098,4 +1098,92 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringNotContainsString('field is required', strtolower($regMsg));
         $this->assertStringContainsString('wajib diisi', strtolower($regMsg));
     }
+
+    public function test_session_lifetime_is_capped_at_30_days_for_web_and_365_days_for_mobile_and_enforced_realtime(): void
+    {
+        $deviceWeb = 'web-session-ttl-device-0011';
+        $deviceMob = 'mob-session-ttl-device-0022';
+
+        // 1. Web login -> max_session_days = 30, absolute ceiling preserved across rotations
+        $webLogin = $this->withHeaders(['X-Gratoz-Device-Id' => $deviceWeb])
+            ->postJson('/api/v1/auth/login', [
+                'identifier' => 'budi@gmail.com',
+                'password' => 'password',
+                'client_platform' => 'web',
+            ])
+            ->assertOk();
+
+        $webLogin->assertJsonPath('max_session_days', 30);
+        $initialWebCeiling = (string) $webLogin->json('session_expires_at');
+        $webRefresh1 = (string) $webLogin->json('refresh_token');
+
+        // Advance 20 days & rotate -> still valid, and ceiling stays anchored (<= initialWebCeiling)
+        $this->travel(20)->days();
+        $rotatedWeb = $this->withHeaders(['X-Gratoz-Device-Id' => $deviceWeb])
+            ->postJson('/api/v1/auth/refresh', [
+                'refresh_token' => $webRefresh1,
+                'client_platform' => 'web',
+            ])
+            ->assertOk();
+
+        $rotatedWeb->assertJsonPath('max_session_days', 30);
+        $this->assertSame($initialWebCeiling, (string) $rotatedWeb->json('session_expires_at'));
+        $webAccess2 = (string) $rotatedWeb->json('access_token');
+        $webRefresh2 = (string) $rotatedWeb->json('refresh_token');
+
+        // /auth/me returns live session expiry metadata
+        $this->withHeaders(['Authorization' => "Bearer {$webAccess2}"])
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('session.max_session_days', 30)
+            ->assertJsonPath('session.session_expires_at', $initialWebCeiling);
+
+        // Advance another 11 days (total 31 days > 30-day Web cap) -> real-time 401 on refresh & API
+        $this->travel(11)->days();
+        $this->withHeaders(['X-Gratoz-Device-Id' => $deviceWeb])
+            ->postJson('/api/v1/auth/refresh', [
+                'refresh_token' => $webRefresh2,
+                'client_platform' => 'web',
+            ])
+            ->assertStatus(401);
+
+        $this->withHeaders(['Authorization' => "Bearer {$webAccess2}"])
+            ->getJson('/api/v1/auth/me')
+            ->assertStatus(401);
+
+        // 2. Mobile login -> max_session_days = 365 (1 year)
+        $this->travelBack();
+        $mobLogin = $this->withHeaders(['X-Gratoz-Device-Id' => $deviceMob])
+            ->postJson('/api/v1/auth/login', [
+                'identifier' => 'budi@gmail.com',
+                'password' => 'password',
+                'client_platform' => 'android',
+            ])
+            ->assertOk();
+
+        $mobLogin->assertJsonPath('max_session_days', 365);
+        $mobCeiling = (string) $mobLogin->json('session_expires_at');
+        $mobRefresh = (string) $mobLogin->json('refresh_token');
+
+        // At 180 days Mobile still refreshes smoothly with same hard 1-year ceiling
+        $this->travel(180)->days();
+        $mobRot = $this->withHeaders(['X-Gratoz-Device-Id' => $deviceMob])
+            ->postJson('/api/v1/auth/refresh', [
+                'refresh_token' => $mobRefresh,
+                'client_platform' => 'android',
+            ])
+            ->assertOk();
+        $this->assertSame($mobCeiling, (string) $mobRot->json('session_expires_at'));
+        $mobRefresh2 = (string) $mobRot->json('refresh_token');
+
+        // At 366 days (> 1 year Mobile cap), Mobile auto-logs out to renew server session_token
+        $this->travel(186)->days();
+        $this->withHeaders(['X-Gratoz-Device-Id' => $deviceMob])
+            ->postJson('/api/v1/auth/refresh', [
+                'refresh_token' => $mobRefresh2,
+                'client_platform' => 'android',
+            ])
+            ->assertStatus(401);
+        $this->travelBack();
+    }
 }

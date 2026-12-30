@@ -48,6 +48,7 @@ import {
 import { CityPickerModal } from '../components/CityPickerModal';
 import { OfferCard } from '../components/OfferCard';
 import { useAuth } from '../context/AuthContext';
+import { promptMobileAuth } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
@@ -613,8 +614,10 @@ export function CategoryOffersScreen() {
 
   const handleToggleFavorite = async (offerId: number) => {
     if (!user) {
-      showToast('Masuk terlebih dahulu untuk menyimpan favorit.', 'info');
-      navigation.navigate('Auth', { initialMode: 'login' });
+      promptMobileAuth({
+        reason: 'required',
+        feature: 'Menyimpan Favorit',
+      });
       return;
     }
     try {

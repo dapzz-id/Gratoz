@@ -12,7 +12,7 @@ import {
   Ticket,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { apiRequest } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import { FoodGlyph } from '../components/CategoryIcon';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { ListRowSkeleton } from '../components/Skeleton';
@@ -69,6 +69,9 @@ export function FavoritesPage() {
         if (active) setFavorites(res.favorites);
       })
       .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          return;
+        }
         if (active) {
           showToast(
             err instanceof Error ? err.message : 'Gagal memuat penawaran favorit',
@@ -137,12 +140,20 @@ export function FavoritesPage() {
           <p className="text-sm text-slate-500 leading-relaxed">
             Masuk dengan akun member untuk menyimpan penawaran FOOD &amp; FUN favorit Anda.
           </p>
-          <Link
-            to="/login"
-            className="gratoz-press inline-flex items-center justify-center px-6 py-3 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-sm font-bold shadow-sm"
-          >
-            Masuk / Daftar
-          </Link>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full">
+            <Link
+              to="/"
+              className="gratoz-press w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold"
+            >
+              Lanjut Jelajah
+            </Link>
+            <Link
+              to="/login"
+              className="gratoz-press w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-sm font-bold shadow-sm"
+            >
+              Masuk / Daftar
+            </Link>
+          </div>
         </div>
       </div>
     );

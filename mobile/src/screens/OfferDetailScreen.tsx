@@ -29,11 +29,12 @@ import {
   Ticket,
   Users,
 } from 'lucide-react-native';
-import { apiRequest } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
+import { promptMobileAuth } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import { getPlayIntegrityPayload } from '../lib/playIntegrity';
 import type { RootStackParamList } from '../navigation/types';
@@ -113,7 +114,10 @@ export function OfferDetailScreen() {
   const handleToggleFavorite = async () => {
     if (!offer) return;
     if (!user) {
-      navigation.navigate('Auth', { initialMode: 'login' });
+      promptMobileAuth({
+        reason: 'required',
+        feature: 'Menyimpan Favorit',
+      });
       return;
     }
     try {
@@ -124,6 +128,7 @@ export function OfferDetailScreen() {
       setOffer((prev) => (prev ? { ...prev, is_favorited: res.is_favorited } : prev));
       showToast(res.message, 'success');
     } catch (e: unknown) {
+      if (e instanceof ApiError && e.status === 401) return;
       showToast(e instanceof Error ? e.message : 'Gagal memperbarui favorit', 'error');
     }
   };
@@ -131,8 +136,10 @@ export function OfferDetailScreen() {
   const handleClaim = async () => {
     if (!offer) return;
     if (!user) {
-      showToast('Silakan masuk atau daftar cepat dengan OTP untuk mengklaim voucher.', 'info');
-      navigation.navigate('Auth', { initialMode: 'login' });
+      promptMobileAuth({
+        reason: 'required',
+        feature: 'Mengklaim Penawaran Gratis',
+      });
       return;
     }
     setClaiming(true);

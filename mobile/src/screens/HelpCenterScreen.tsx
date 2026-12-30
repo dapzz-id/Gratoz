@@ -34,6 +34,7 @@ import {
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { promptMobileAuth } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
@@ -178,8 +179,10 @@ export function HelpCenterScreen() {
 
   const submitTicket = async () => {
     if (!user) {
-      showToast('Silakan masuk terlebih dahulu untuk mengirim pengaduan.', 'info');
-      navigation.navigate('Auth', { initialMode: 'login' });
+      promptMobileAuth({
+        reason: 'required',
+        feature: 'Mengirim Pengaduan',
+      });
       return;
     }
     if (!subject.trim() || !message.trim()) {
@@ -336,8 +339,10 @@ export function HelpCenterScreen() {
             <TouchableOpacity
               onPress={() => {
                 if (!user) {
-                  showToast('Silakan masuk terlebih dahulu untuk mengirim pengaduan.', 'info');
-                  navigation.navigate('Auth', { initialMode: 'login' });
+                  promptMobileAuth({
+                    reason: 'required',
+                    feature: 'Mengirim Pengaduan',
+                  });
                   return;
                 }
                 setTicketModalOpen(true);

@@ -50,10 +50,12 @@ return [
     |
     */
 
-    // Default 365 days (525600 min) for legacy long-lived tokens, while new dual-token sessions
-    // issue short-lived access_tokens paired with 365-day single-use rotating refresh_tokens.
+    // Default 365 days (525600 min) for legacy long-lived tokens, while dual-token sessions
+    // issue short-lived access_tokens (15m) paired with single-use rotating refresh_tokens
+    // bounded by an absolute session ceiling: 30 days on Web and 365 days on Mobile.
     'expiration' => (int) env('SANCTUM_EXPIRATION', 525600),
     'access_token_ttl_minutes' => (int) env('ACCESS_TOKEN_TTL_MINUTES', 15),
+    'web_refresh_token_ttl_days' => (int) env('WEB_REFRESH_TOKEN_TTL_DAYS', 30),
     'refresh_token_ttl_days' => (int) env('REFRESH_TOKEN_TTL_DAYS', 365),
 
     /*

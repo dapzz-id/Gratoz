@@ -13,8 +13,9 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { apiRequest } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { dispatchAuthPrompt } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import { PaymentMethodLogo } from './PaymentMethodLogo';
 import type {
@@ -115,6 +116,10 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
         }
       }
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onClose();
+        return;
+      }
       showToast(err instanceof Error ? err.message : 'Gagal memuat data saldo.', 'error');
     } finally {
       setLoading(false);
@@ -123,9 +128,17 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
 
   useEffect(() => {
     if (!open) return;
-    setCustomerPhone(user?.phone || '');
+    if (!user) {
+      onClose();
+      dispatchAuthPrompt({
+        reason: 'required',
+        feature: 'Membuka Saldo Gratoz',
+      });
+      return;
+    }
+    setCustomerPhone(user.phone || '');
     loadWallet();
-  }, [open]);
+  }, [open, user]);
 
   // Auto-poll pending transaction every 12 seconds (respecting FluxPay 10s limit)
   useEffect(() => {

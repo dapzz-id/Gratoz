@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\PartnerStaff;
 use App\Models\RefreshToken;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +24,26 @@ class TokenSessionService
         return max(1, (int) config('sanctum.refresh_token_ttl_days', 365));
     }
 
+    public function webRefreshTokenTtlDays(): int
+    {
+        return max(1, (int) config('sanctum.web_refresh_token_ttl_days', 30));
+    }
+
+    public function isMobilePlatform(string $clientPlatform): bool
+    {
+        return in_array(strtolower(trim($clientPlatform)), ['android', 'ios', 'mobile'], true);
+    }
+
+    public function sessionMaxDaysForPlatform(string $clientPlatform): int
+    {
+        return $this->isMobilePlatform($clientPlatform)
+            ? $this->refreshTokenTtlDays()
+            : $this->webRefreshTokenTtlDays();
+    }
+
     /**
-     * Issue a fresh short-lived access_token (Sanctum) paired with a single-use rotating refresh_token.
+     * Issue a fresh short-lived access_token (Sanctum) paired with a single-use rotating refresh_token
+     * anchored to a hard non-extending session expiration ceiling (30d Web, 365d Mobile).
      *
      * @return array{
      *   token: string,
@@ -32,7 +51,12 @@ class TokenSessionService
      *   refresh_token: string,
      *   token_type: string,
      *   expires_in: int,
+     *   access_expires_at: string|null,
      *   refresh_expires_in: int,
+     *   session_expires_in: int,
+     *   session_expires_at: string,
+     *   max_session_days: int,
+     *   client_platform: string,
      *   session_id: string
      * }
      */
@@ -41,24 +65,36 @@ class TokenSessionService
         Request $request,
         string $tokenName = 'gratoz-spa',
         ?string $familyId = null,
+        ?CarbonInterface $sessionExpiresAt = null,
     ): array {
+        $clientPlatform = trim((string) $request->input('client_platform', ''));
+        if ($clientPlatform === '') {
+            $clientPlatform = $tokenName === 'gratoz-mobile' ? 'android' : 'web';
+        }
+        $normalizedPlatform = mb_substr(strtolower($clientPlatform), 0, 24);
         $accessMinutes = $this->accessTokenTtlMinutes();
-        $refreshDays = $this->refreshTokenTtlDays();
+        $maxDays = $this->sessionMaxDaysForPlatform($normalizedPlatform);
+        $maxCeiling = now()->addDays($maxDays);
+        // Never slide past the initial login ceiling (or legacy >30d Web ceiling).
+        $expiresAt = $sessionExpiresAt
+            ? ($sessionExpiresAt->gt($maxCeiling) ? $maxCeiling : $sessionExpiresAt)
+            : $maxCeiling;
+
         $family = $familyId ?: (string) Str::uuid7();
+        $accessExpiresAt = now()->addMinutes($accessMinutes);
+        if ($expiresAt->lt($accessExpiresAt)) {
+            $accessExpiresAt = $expiresAt;
+        }
 
         $accessToken = $user->createToken(
             $tokenName,
             ['*'],
-            now()->addMinutes($accessMinutes)
+            $accessExpiresAt
         );
 
         $plainRefresh = 'grz_rt_'.bin2hex(random_bytes(32));
         $refreshHash = $this->hashRefreshToken($plainRefresh);
 
-        $clientPlatform = trim((string) $request->input('client_platform', ''));
-        if ($clientPlatform === '') {
-            $clientPlatform = $tokenName === 'gratoz-mobile' ? 'android' : 'web';
-        }
         $deviceIdHash = $this->extractDeviceIdHash($request);
 
         RefreshToken::create([
@@ -66,23 +102,65 @@ class TokenSessionService
             'family_id' => $family,
             'access_token_id' => $accessToken->accessToken->id,
             'token_hash' => $refreshHash,
-            'device_name' => $this->resolveDeviceName($request, $clientPlatform),
-            'client_platform' => mb_substr($clientPlatform, 0, 24),
+            'device_name' => $this->resolveDeviceName($request, $normalizedPlatform),
+            'client_platform' => $normalizedPlatform,
             'device_id_hash' => $deviceIdHash,
             'ip_address' => mb_substr((string) ($request->ip() ?? ''), 0, 45),
             'user_agent' => mb_substr((string) ($request->userAgent() ?? ''), 0, 255),
-            'expires_at' => now()->addDays($refreshDays),
+            'expires_at' => $expiresAt,
             'last_used_at' => now(),
         ]);
+
+        $accessRemainingSeconds = max(0, (int) now()->diffInSeconds($accessExpiresAt, false));
+        $sessionRemainingSeconds = max(0, (int) now()->diffInSeconds($expiresAt, false));
 
         return [
             'token' => $accessToken->plainTextToken,
             'access_token' => $accessToken->plainTextToken,
             'refresh_token' => $plainRefresh,
             'token_type' => 'Bearer',
-            'expires_in' => $accessMinutes * 60,
-            'refresh_expires_in' => $refreshDays * 86400,
+            'expires_in' => $accessRemainingSeconds,
+            'access_expires_at' => $accessExpiresAt->toIso8601String(),
+            'refresh_expires_in' => $sessionRemainingSeconds,
+            'session_expires_in' => $sessionRemainingSeconds,
+            'session_expires_at' => $expiresAt->toIso8601String(),
+            'max_session_days' => $maxDays,
+            'client_platform' => $normalizedPlatform,
             'session_id' => $family,
+        ];
+    }
+
+    /**
+     * Return live expiration metadata for the active Sanctum access token's session family.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function sessionInfoForToken(?PersonalAccessToken $accessToken): ?array
+    {
+        if (! $accessToken) {
+            return null;
+        }
+
+        $rt = RefreshToken::where('access_token_id', $accessToken->id)->first();
+        if (! $rt) {
+            return null;
+        }
+
+        $platform = (string) ($rt->client_platform ?: 'web');
+        $maxDays = $this->sessionMaxDaysForPlatform($platform);
+        $maxCeiling = now()->addDays($maxDays);
+        $effectiveSessionExpiry = $rt->expires_at->gt($maxCeiling) ? $maxCeiling : $rt->expires_at;
+
+        return [
+            'session_id' => $rt->family_id,
+            'client_platform' => $platform,
+            'max_session_days' => $maxDays,
+            'session_expires_at' => $effectiveSessionExpiry->toIso8601String(),
+            'session_expires_in' => max(0, (int) now()->diffInSeconds($effectiveSessionExpiry, false)),
+            'access_expires_at' => $accessToken->expires_at?->toIso8601String(),
+            'access_expires_in' => $accessToken->expires_at
+                ? max(0, (int) now()->diffInSeconds($accessToken->expires_at, false))
+                : null,
         ];
     }
 
@@ -191,11 +269,11 @@ class TokenSessionService
                 PersonalAccessToken::where('id', $rt->access_token_id)->delete();
             }
 
-            $tokenName = $rt->client_platform === 'android' || $rt->client_platform === 'ios'
+            $tokenName = $rt->client_platform === 'android' || $rt->client_platform === 'ios' || $rt->client_platform === 'mobile'
                 ? 'gratoz-mobile'
                 : 'gratoz-spa';
 
-            $session = $this->issueSession($user, $request, $tokenName, $rt->family_id);
+            $session = $this->issueSession($user, $request, $tokenName, $rt->family_id, $rt->expires_at);
 
             return [
                 'user' => $user,

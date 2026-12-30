@@ -355,12 +355,27 @@ export function NotificationsScreen() {
           <Text style={styles.guestSub}>
             Masuk untuk melihat pembaruan klaim voucher, reservasi, dan promo mitra.
           </Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
-            style={styles.guestBtn}
-          >
-            <Text style={styles.guestBtnText}>Masuk Sekarang</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
+              style={{
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                backgroundColor: '#FFFFFF',
+                borderRadius: 999,
+                paddingHorizontal: 18,
+                paddingVertical: 11,
+              }}
+            >
+              <Text style={{ color: '#334155', fontSize: 13, fontWeight: '700' }}>Lanjut Jelajah</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
+              style={styles.guestBtn}
+            >
+              <Text style={styles.guestBtnText}>Masuk Sekarang</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : (
         <ScrollView

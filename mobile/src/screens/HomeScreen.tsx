@@ -61,6 +61,7 @@ import { OfferCard } from '../components/OfferCard';
 import { SearchCommandModal } from '../components/SearchCommandModal';
 import { OfferCardSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
+import { promptMobileAuth } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
@@ -589,8 +590,10 @@ export function HomeScreen() {
 
   const handleToggleFavorite = async (offerId: number) => {
     if (!user) {
-      showToast('Masuk terlebih dahulu untuk menyimpan favorit.', 'info');
-      navigation.navigate('Auth', { initialMode: 'login' });
+      promptMobileAuth({
+        reason: 'required',
+        feature: 'Menyimpan Favorit',
+      });
       return;
     }
     try {

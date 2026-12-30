@@ -24,6 +24,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useUserGuide } from '../components/UserGuideModal';
 import { useAuth } from '../context/AuthContext';
+import { dispatchAuthPrompt } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import { ROLE_GUIDES } from '../data/roleGuides';
 import type { SupportTicket } from '../types/gratoz';
@@ -143,8 +144,10 @@ export function HelpCenterPage() {
 
   const handleQuickDownloadGuidePdf = async () => {
     if (!user) {
-      showToast('Silakan masuk terlebih dahulu untuk mengunduh panduan PDF.', 'info');
-      navigate('/login');
+      dispatchAuthPrompt({
+        reason: 'required',
+        feature: 'Mengunduh Panduan PDF',
+      });
       return;
     }
     setDownloadingGuidePdf(true);
@@ -222,8 +225,10 @@ export function HelpCenterPage() {
 
   const handleOpenComplaint = () => {
     if (!user) {
-      showToast('Silakan masuk terlebih dahulu untuk mengirim pengaduan.', 'info');
-      navigate('/login');
+      dispatchAuthPrompt({
+        reason: 'required',
+        feature: 'Mengirim Pengaduan',
+      });
       return;
     }
     setTicketModalOpen(true);

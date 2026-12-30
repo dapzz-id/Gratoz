@@ -7,24 +7,35 @@ import React, {
   useState,
 } from 'react';
 import * as Location from 'expo-location';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   ApiError,
+  type SessionDeadlinePayload,
   apiRequest,
+  clearStoredAuthSession,
+  ensureFreshAccessToken,
+  getAccessExpiresAt,
   getAuthToken,
   getCachedUser,
   getRefreshToken,
+  getSessionExpiresAt,
   hydrateAuthToken,
+  saveSessionDeadlines,
   setAuthToken,
   setCachedUser,
   setOnSessionExpired,
+  setOnSessionUpdated,
   setRefreshToken,
 } from '../api/client';
 import type { User } from '../types/gratoz';
 import { signOutFirebaseAndGoogle } from '../lib/firebase';
 import { getPlayIntegrityPayload } from '../lib/playIntegrity';
 import { haversineDistanceKm, reverseGeocodeArea } from '../utils/geo';
+import { promptMobileAuth } from './AuthPromptContext';
 import { useToast } from './ToastContext';
+
+const MAX_TIMEOUT_CHUNK_MS = 2_000_000_000;
+const PROACTIVE_REFRESH_LEAD_MS = 60_000;
 
 export interface GeoCoords {
   lat: number;
@@ -246,20 +257,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const [sessionSyncTick, setSessionSyncTick] = useState(0);
+  const userRef = useRef<User | null>(user);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
   const clearMobileSession = useCallback(async () => {
-    await Promise.all([setAuthToken(null), setRefreshToken(null), setCachedUser(null)]);
+    await clearStoredAuthSession();
     setUser(null);
     setUnreadNotifications(0);
   }, []);
 
   const persistMobileSession = useCallback(
-    async (accessToken: string, nextUser: User, refreshToken?: string | null) => {
+    async (
+      accessToken: string,
+      nextUser: User,
+      refreshToken?: string | null,
+      sessionMeta?: SessionDeadlinePayload | null
+    ) => {
       await setAuthToken(accessToken);
       if (refreshToken !== undefined) {
         await setRefreshToken(refreshToken);
       }
       await setCachedUser(nextUser);
+      await saveSessionDeadlines(sessionMeta);
       setUser(nextUser);
+      setSessionSyncTick((t) => t + 1);
       if (nextUser.city) setFallbackCity(nextUser.city);
     },
     []
@@ -268,6 +292,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = useCallback(async () => {
     const token = await hydrateAuthToken();
     const rt = getRefreshToken();
+    const exp = getSessionExpiresAt();
+    if (exp && Date.now() >= exp) {
+      const wasSignedIn = Boolean(userRef.current);
+      await clearMobileSession();
+      setLoading(false);
+      if (wasSignedIn) promptMobileAuth({ reason: 'expired' });
+      return;
+    }
     const cached = getCachedUser();
     if (cached && (token || rt)) {
       setUser(cached);
@@ -279,15 +311,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const res = await apiRequest<{ user: User }>('/auth/me');
+      const res = await apiRequest<{ user: User; session?: SessionDeadlinePayload | null }>('/auth/me');
       await setCachedUser(res.user);
+      if (res.session) {
+        await saveSessionDeadlines(res.session);
+      }
       setUser(res.user);
       if (res.user.city) setFallbackCity(res.user.city);
       await refreshUnreadNotifications();
     } catch (err) {
       // Only clear session when server explicitly rejects auth (401/403); stay signed in across offline blips
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        const wasSignedIn = Boolean(userRef.current);
         await clearMobileSession();
+        if (wasSignedIn) promptMobileAuth({ reason: 'expired' });
       }
     } finally {
       setLoading(false);
@@ -296,11 +333,99 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setOnSessionExpired(() => {
+      const wasSignedIn = Boolean(userRef.current);
       setUser(null);
       setUnreadNotifications(0);
+      if (wasSignedIn) {
+        promptMobileAuth({ reason: 'expired' });
+      }
     });
     return () => setOnSessionExpired(null);
   }, []);
+
+  // Real-time 1-year mobile session enforcement + proactive background token refresh + AppState resume check
+  useEffect(() => {
+    if (!user) return;
+
+    let sessionTimer: ReturnType<typeof setTimeout> | null = null;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const scheduleSessionExpiryTimer = () => {
+      if (sessionTimer) clearTimeout(sessionTimer);
+      const sessionExp = getSessionExpiresAt();
+      if (!sessionExp) return;
+      const remaining = sessionExp - Date.now();
+      if (remaining <= 0) {
+        void clearMobileSession().then(() => {
+          if (!cancelled) promptMobileAuth({ reason: 'expired' });
+        });
+        return;
+      }
+      const delay = Math.min(remaining, MAX_TIMEOUT_CHUNK_MS);
+      sessionTimer = setTimeout(() => {
+        if (!cancelled) scheduleSessionExpiryTimer();
+      }, delay);
+    };
+
+    const scheduleProactiveRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      const rt = getRefreshToken();
+      const accessExp = getAccessExpiresAt();
+      const sessionExp = getSessionExpiresAt();
+      if (!rt || !accessExp) return;
+      if (sessionExp && Date.now() >= sessionExp) return;
+
+      const triggerInMs = Math.max(5_000, accessExp - Date.now() - PROACTIVE_REFRESH_LEAD_MS);
+      const delay = Math.min(triggerInMs, MAX_TIMEOUT_CHUNK_MS);
+      refreshTimer = setTimeout(async () => {
+        if (cancelled) return;
+        const currentAccessExp = getAccessExpiresAt();
+        if (currentAccessExp && currentAccessExp - Date.now() > PROACTIVE_REFRESH_LEAD_MS + 10_000) {
+          scheduleProactiveRefresh();
+          return;
+        }
+        await ensureFreshAccessToken();
+        if (!cancelled) scheduleProactiveRefresh();
+      }, delay);
+    };
+
+    scheduleSessionExpiryTimer();
+    scheduleProactiveRefresh();
+
+    setOnSessionUpdated(() => {
+      if (!cancelled) {
+        scheduleSessionExpiryTimer();
+        scheduleProactiveRefresh();
+      }
+    });
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        const exp = getSessionExpiresAt();
+        if (exp && Date.now() >= exp) {
+          void clearMobileSession().then(() => {
+            if (!cancelled) promptMobileAuth({ reason: 'expired' });
+          });
+          return;
+        }
+        const accessExp = getAccessExpiresAt();
+        if (accessExp && Date.now() >= accessExp - PROACTIVE_REFRESH_LEAD_MS && getRefreshToken()) {
+          void ensureFreshAccessToken().then(() => refreshUser());
+        } else {
+          void refreshUser();
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (sessionTimer) clearTimeout(sessionTimer);
+      if (refreshTimer) clearTimeout(refreshTimer);
+      setOnSessionUpdated(null);
+      appStateSub.remove();
+    };
+  }, [user, sessionSyncTick, clearMobileSession, refreshUser]);
 
   useEffect(() => {
     refreshUser();
@@ -313,7 +438,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     privacyConsent?: boolean
   ): Promise<User> => {
     const integrity = await getPlayIntegrityPayload('auth');
-    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/login', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({
         identifier,
@@ -323,7 +448,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...(privacyConsent ? { privacy_consent: true } : {}),
       }),
     });
-    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
+    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
     await refreshUnreadNotifications();
     return res.user;
   };
@@ -335,7 +460,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     consentChallenge?: string | null
   ): Promise<User> => {
     const integrity = privacyConsent ? {} : await getPlayIntegrityPayload('auth');
-    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/firebase-google', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/firebase-google', {
       method: 'POST',
       body: JSON.stringify({
         id_token: idToken,
@@ -346,7 +471,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...(consentChallenge ? { consent_challenge: consentChallenge } : {}),
       }),
     });
-    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
+    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
     await refreshUnreadNotifications();
     return res.user;
   };
@@ -382,7 +507,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     targetCity?: string,
     privacyConsent?: boolean
   ): Promise<User> => {
-    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/otp/verify', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/otp/verify', {
       method: 'POST',
       body: JSON.stringify({
         identifier,
@@ -393,20 +518,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         privacy_consent: privacyConsent,
       }),
     });
-    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
+    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
     await refreshUnreadNotifications();
     return res.user;
   };
 
   const registerAccount = async (payload: Record<string, unknown>): Promise<User> => {
-    const res = await apiRequest<{ token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/register', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({
         ...payload,
         client_platform: Platform.OS === 'ios' ? 'ios' : 'android',
       }),
     });
-    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null);
+    await persistMobileSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
     await refreshUnreadNotifications();
     return res.user;
   };

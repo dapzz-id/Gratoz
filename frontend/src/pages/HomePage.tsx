@@ -36,6 +36,7 @@ import { GratozLogo } from '../components/GratozLogo';
 import { OfferCard } from '../components/OfferCard';
 import { ListRowSkeleton, OfferCardSkeleton, SkeletonBox } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
+import { dispatchAuthPrompt } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import type { Category, HomeBanner, Offer } from '../types/gratoz';
 
@@ -1001,7 +1002,10 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
 
   const handleToggleFavorite = async (offerId: number) => {
     if (!user) {
-      showToast('Masuk terlebih dahulu untuk menyimpan favorit.', 'info');
+      dispatchAuthPrompt({
+        reason: 'required',
+        feature: 'Menyimpan Favorit',
+      });
       return;
     }
     try {

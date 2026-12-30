@@ -708,10 +708,16 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function me(Request $request): JsonResponse
+    public function me(Request $request, TokenSessionService $sessions): JsonResponse
     {
+        $user = $request->user();
+        $currentToken = $user?->currentAccessToken();
+
         return response()->json([
-            'user' => $this->formatUser($request->user()),
+            'user' => $this->formatUser($user),
+            'session' => $sessions->sessionInfoForToken(
+                $currentToken instanceof \Laravel\Sanctum\PersonalAccessToken ? $currentToken : null
+            ),
         ]);
     }
 

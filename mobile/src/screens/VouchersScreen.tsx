@@ -95,12 +95,27 @@ export function VouchersScreen() {
           <Text style={styles.guestSub}>
             Masuk dengan akun member GRATOZ untuk melihat voucher FOOD & FUN aktif serta QR verifikasi Anda.
           </Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
-            style={styles.primaryBtn}
-          >
-            <Text style={styles.primaryBtnText}>Masuk / Daftar OTP</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
+              style={{
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                backgroundColor: '#FFFFFF',
+                borderRadius: 12,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+              }}
+            >
+              <Text style={{ color: '#334155', fontSize: 13, fontWeight: '700' }}>Lanjut Jelajah</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
+              style={styles.primaryBtn}
+            >
+              <Text style={styles.primaryBtnText}>Masuk / Daftar OTP</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     );

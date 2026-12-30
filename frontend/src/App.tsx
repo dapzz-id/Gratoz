@@ -5,6 +5,7 @@ import { LiveUpdateWatcher } from './components/LiveUpdateWatcher';
 import { SeoManager } from './components/SeoManager';
 import { UserGuideProvider } from './components/UserGuideModal';
 import { AuthProvider } from './context/AuthContext';
+import { AuthPromptProvider } from './context/AuthPromptContext';
 import { ToastProvider } from './context/ToastContext';
 import { NativeBridge } from './native/NativeBridge';
 import { AccountPage } from './pages/AccountPage';
@@ -42,9 +43,10 @@ export function App() {
       <NativeBridge />
       <ToastProvider>
         <AuthProvider>
-          <UserGuideProvider>
-            <LiveUpdateWatcher />
-            <Routes>
+          <AuthPromptProvider>
+            <UserGuideProvider>
+              <LiveUpdateWatcher />
+              <Routes>
             <Route path="/welcome" element={<Navigate to="/" replace />} />
             <Route element={<MainShellLayout />}>
               <Route path="/" element={<HomePage />} />
@@ -71,8 +73,9 @@ export function App() {
               <Route path="/admin" element={<AdminPortalPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </UserGuideProvider>
+              </Routes>
+            </UserGuideProvider>
+          </AuthPromptProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

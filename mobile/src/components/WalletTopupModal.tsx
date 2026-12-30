@@ -22,8 +22,9 @@ import {
   X,
   XCircle,
 } from 'lucide-react-native';
-import { apiRequest } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { promptMobileAuth } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import { getPlayIntegrityPayload } from '../lib/playIntegrity';
 import { COLORS } from '../theme';
@@ -92,6 +93,10 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
         }
       }
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onClose();
+        return;
+      }
       showToast(err instanceof Error ? err.message : 'Gagal memuat data saldo.', 'error');
     } finally {
       setLoading(false);
@@ -100,9 +105,17 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
 
   useEffect(() => {
     if (!visible) return;
-    setCustomerPhone(user?.phone || '');
+    if (!user) {
+      onClose();
+      promptMobileAuth({
+        reason: 'required',
+        feature: 'Membuka Saldo Gratoz',
+      });
+      return;
+    }
+    setCustomerPhone(user.phone || '');
     loadWallet();
-  }, [visible]);
+  }, [visible, user]);
 
   useEffect(() => {
     if (!visible || !activeTopup || activeTopup.status !== 'pending') return;

@@ -36,6 +36,7 @@ import {
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { promptMobileAuth } from '../context/AuthPromptContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS } from '../theme';
 import { ListRowSkeleton } from './Skeleton';
@@ -299,7 +300,10 @@ export function SearchCommandModal({
           if (user) {
             navigation.navigate('MainTabs', { screen: 'AccountTab' });
           } else {
-            navigation.navigate('Auth', { initialMode: 'login' });
+            promptMobileAuth({
+              reason: 'required',
+              feature: 'Membuka Profil & Akun',
+            });
           }
         },
       },

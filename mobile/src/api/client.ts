@@ -11,6 +11,8 @@ const TOKEN_STORAGE_KEY = 'gratoz_auth_token';
 const REFRESH_TOKEN_STORAGE_KEY = 'gratoz_refresh_token';
 const USER_STORAGE_KEY = 'gratoz_auth_user';
 const DEVICE_ID_STORAGE_KEY = 'gratoz_device_id';
+const SESSION_EXPIRES_AT_KEY = 'gratoz_session_expires_at';
+const ACCESS_EXPIRES_AT_KEY = 'gratoz_access_expires_at';
 
 function generateMobileDeviceId(): string {
   const randomUuid = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID;
@@ -34,23 +36,113 @@ let cachedToken: string | null = null;
 let cachedRefreshToken: string | null = null;
 let cachedUserSnapshot: User | null = null;
 let cachedDeviceId: string | null = null;
+let cachedSessionExpiresAt: number | null = null;
+let cachedAccessExpiresAt: number | null = null;
 let tokenHydrated = false;
 let sessionExpiredListener: (() => void) | null = null;
+let sessionUpdatedListener: (() => void) | null = null;
 
 export function setOnSessionExpired(cb: (() => void) | null): void {
   sessionExpiredListener = cb;
 }
 
+export function setOnSessionUpdated(cb: (() => void) | null): void {
+  sessionUpdatedListener = cb;
+}
+
+function parseTimestampMs(value: number | string | null | undefined): number | null {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const asNum = Number(value);
+    if (Number.isFinite(asNum) && asNum > 0) return asNum;
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return null;
+}
+
+export interface SessionDeadlinePayload {
+  expires_in?: number;
+  access_expires_in?: number | null;
+  access_expires_at?: string | null;
+  session_expires_in?: number;
+  refresh_expires_in?: number;
+  session_expires_at?: string | null;
+}
+
+export function getSessionExpiresAt(): number | null {
+  return cachedSessionExpiresAt;
+}
+
+export function getAccessExpiresAt(): number | null {
+  return cachedAccessExpiresAt;
+}
+
+export async function saveSessionDeadlines(meta?: SessionDeadlinePayload | null): Promise<void> {
+  if (!meta) return;
+  const accessMs =
+    parseTimestampMs(meta.access_expires_at) ||
+    (typeof meta.access_expires_in === 'number' && meta.access_expires_in > 0
+      ? Date.now() + meta.access_expires_in * 1000
+      : typeof meta.expires_in === 'number' && meta.expires_in > 0
+        ? Date.now() + meta.expires_in * 1000
+        : null);
+  const sessionSec =
+    typeof meta.session_expires_in === 'number' && meta.session_expires_in > 0
+      ? meta.session_expires_in
+      : typeof meta.refresh_expires_in === 'number' && meta.refresh_expires_in > 0
+        ? meta.refresh_expires_in
+        : null;
+  const sessionMs =
+    parseTimestampMs(meta.session_expires_at) ||
+    (sessionSec ? Date.now() + sessionSec * 1000 : null);
+
+  const ops: Promise<void>[] = [];
+  if (accessMs) {
+    cachedAccessExpiresAt = accessMs;
+    ops.push(AsyncStorage.setItem(ACCESS_EXPIRES_AT_KEY, String(accessMs)).catch(() => {}));
+  }
+  if (sessionMs) {
+    cachedSessionExpiresAt = sessionMs;
+    ops.push(AsyncStorage.setItem(SESSION_EXPIRES_AT_KEY, String(sessionMs)).catch(() => {}));
+  }
+  await Promise.all(ops);
+  if (accessMs || sessionMs) {
+    sessionUpdatedListener?.();
+  }
+}
+
+export async function clearStoredAuthSession(): Promise<void> {
+  cachedToken = null;
+  cachedRefreshToken = null;
+  cachedUserSnapshot = null;
+  cachedSessionExpiresAt = null;
+  cachedAccessExpiresAt = null;
+  await Promise.all([
+    AsyncStorage.removeItem(TOKEN_STORAGE_KEY).catch(() => {}),
+    AsyncStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY).catch(() => {}),
+    AsyncStorage.removeItem(USER_STORAGE_KEY).catch(() => {}),
+    AsyncStorage.removeItem(SESSION_EXPIRES_AT_KEY).catch(() => {}),
+    AsyncStorage.removeItem(ACCESS_EXPIRES_AT_KEY).catch(() => {}),
+  ]);
+}
+
 export async function hydrateAuthToken(): Promise<string | null> {
   try {
-    const [token, refresh, rawUser, storedDeviceId] = await Promise.all([
+    const [token, refresh, rawUser, storedDeviceId, rawSessionExp, rawAccessExp] = await Promise.all([
       AsyncStorage.getItem(TOKEN_STORAGE_KEY),
       AsyncStorage.getItem(REFRESH_TOKEN_STORAGE_KEY),
       AsyncStorage.getItem(USER_STORAGE_KEY),
       AsyncStorage.getItem(DEVICE_ID_STORAGE_KEY),
+      AsyncStorage.getItem(SESSION_EXPIRES_AT_KEY),
+      AsyncStorage.getItem(ACCESS_EXPIRES_AT_KEY),
     ]);
     cachedToken = token;
     cachedRefreshToken = refresh;
+    cachedSessionExpiresAt = parseTimestampMs(rawSessionExp);
+    cachedAccessExpiresAt = parseTimestampMs(rawAccessExp);
     if (storedDeviceId && storedDeviceId.length >= 16) {
       cachedDeviceId = storedDeviceId;
     } else {
@@ -70,10 +162,15 @@ export async function hydrateAuthToken(): Promise<string | null> {
     } else {
       cachedUserSnapshot = null;
     }
+    if (cachedSessionExpiresAt && Date.now() >= cachedSessionExpiresAt) {
+      await clearStoredAuthSession();
+    }
   } catch {
     cachedToken = null;
     cachedRefreshToken = null;
     cachedUserSnapshot = null;
+    cachedSessionExpiresAt = null;
+    cachedAccessExpiresAt = null;
   }
   tokenHydrated = true;
   return cachedToken;
@@ -219,6 +316,12 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
     return inflightRefresh;
   }
 
+  if (cachedSessionExpiresAt && Date.now() >= cachedSessionExpiresAt) {
+    await clearStoredAuthSession();
+    sessionExpiredListener?.();
+    return null;
+  }
+
   inflightRefresh = (async () => {
     const rt = cachedRefreshToken;
     if (!rt) {
@@ -243,7 +346,7 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
 
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
-          await Promise.all([setAuthToken(null), setRefreshToken(null), setCachedUser(null)]);
+          await clearStoredAuthSession();
           sessionExpiredListener?.();
         }
         return null;
@@ -266,6 +369,7 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
       if (data?.user && typeof data.user === 'object') {
         await setCachedUser(data.user as User);
       }
+      await saveSessionDeadlines(data as SessionDeadlinePayload);
 
       return nextAccess;
     } catch {
@@ -279,6 +383,20 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
   return inflightRefresh;
 }
 
+export async function ensureFreshAccessToken(): Promise<string | null> {
+  if (!tokenHydrated) {
+    await hydrateAuthToken();
+  }
+  if (cachedSessionExpiresAt && Date.now() >= cachedSessionExpiresAt) {
+    if (cachedToken || cachedRefreshToken) {
+      await clearStoredAuthSession();
+      sessionExpiredListener?.();
+    }
+    return null;
+  }
+  return refreshAccessTokenSingleFlight();
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -287,6 +405,12 @@ export async function apiRequest<T>(
   if (!tokenHydrated) {
     await hydrateAuthToken();
   }
+  const isAuthEndpoint = SKIP_REFRESH_PREFIXES.some((prefix) => path.startsWith(prefix));
+  if (!isAuthEndpoint && (cachedToken || cachedRefreshToken) && cachedSessionExpiresAt && Date.now() >= cachedSessionExpiresAt) {
+    await clearStoredAuthSession();
+    sessionExpiredListener?.();
+  }
+
   const token = cachedToken;
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
@@ -313,15 +437,15 @@ export async function apiRequest<T>(
     throw new ApiError(FRIENDLY_NETWORK_ERROR, 0);
   }
 
-  if (
-    response.status === 401 &&
-    !_retried &&
-    !SKIP_REFRESH_PREFIXES.some((prefix) => path.startsWith(prefix)) &&
-    cachedRefreshToken
-  ) {
-    const nextToken = await refreshAccessTokenSingleFlight();
-    if (nextToken) {
-      return apiRequest<T>(path, options, true);
+  if (response.status === 401 && !isAuthEndpoint) {
+    if (!_retried && cachedRefreshToken) {
+      const nextToken = await refreshAccessTokenSingleFlight();
+      if (nextToken) {
+        return apiRequest<T>(path, options, true);
+      }
+    } else if (token && !cachedRefreshToken) {
+      await clearStoredAuthSession();
+      sessionExpiredListener?.();
     }
   }
 

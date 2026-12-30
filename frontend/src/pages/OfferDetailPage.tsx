@@ -23,13 +23,14 @@ import {
   Utensils,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { apiRequest } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import { FunTicketsGlyph } from '../components/CategoryIcon';
 import { CustomSelect } from '../components/CustomSelect';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
+import { dispatchAuthPrompt } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
 import type { EligibilityInfo, Offer, SlotAvailability, Voucher } from '../types/gratoz';
 import { formatDateId, formatRupiah, getOfferFallbackSvg } from '../utils/format';
@@ -158,7 +159,10 @@ export function OfferDetailPage() {
   const handleToggleFavorite = async () => {
     if (!offer) return;
     if (!user) {
-      navigate('/login');
+      dispatchAuthPrompt({
+        reason: 'required',
+        feature: 'Menyimpan Favorit',
+      });
       return;
     }
     try {
@@ -169,6 +173,7 @@ export function OfferDetailPage() {
       setOffer((prev) => (prev ? { ...prev, is_favorited: res.is_favorited } : prev));
       showToast(res.message, 'success');
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return;
       showToast(err instanceof Error ? err.message : 'Gagal memperbarui favorit', 'error');
     }
   };
@@ -176,8 +181,10 @@ export function OfferDetailPage() {
   const handleClaim = async () => {
     if (!offer) return;
     if (!user) {
-      showToast('Silakan masuk atau daftar cepat dengan OTP untuk mengklaim voucher.', 'info');
-      navigate('/login');
+      dispatchAuthPrompt({
+        reason: 'required',
+        feature: 'Mengklaim Penawaran Gratis',
+      });
       return;
     }
     setClaiming(true);

@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
@@ -8,6 +11,7 @@ import { apiRequest } from './src/api/client';
 import { CustomTabBar } from './src/components/CustomTabBar';
 import { LegalConsentModal } from './src/components/LegalConsentModal';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { MobileAuthPromptHost } from './src/context/AuthPromptContext';
 import { ToastProvider } from './src/context/ToastContext';
 import type { MainTabParamList, RootStackParamList } from './src/navigation/types';
 import { AccountScreen } from './src/screens/AccountScreen';
@@ -34,6 +38,7 @@ import { VouchersScreen } from './src/screens/VouchersScreen';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 function MainTabs() {
   return (
@@ -82,7 +87,7 @@ export default function App() {
     <SafeAreaProvider>
       <ToastProvider>
         <AuthProvider>
-          <NavigationContainer>
+          <NavigationContainer ref={navigationRef}>
             <StatusBar style="dark" />
             <Stack.Navigator screenOptions={{ headerShown: false }}>
               <Stack.Screen name="MainTabs" component={MainTabs} />
@@ -103,6 +108,7 @@ export default function App() {
               <Stack.Screen name="ManagementPortal" component={ManagementPortalScreen} />
             </Stack.Navigator>
             <MandatoryConsentGate />
+            <MobileAuthPromptHost navigationRef={navigationRef} />
           </NavigationContainer>
         </AuthProvider>
       </ToastProvider>
