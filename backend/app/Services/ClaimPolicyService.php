@@ -147,17 +147,21 @@ class ClaimPolicyService
     }
 
     /**
-     * Atomically claim an offer and issue a voucher/reservation.
+     * Atomically claim an offer and issue a voucher/reservation without race conditions.
      */
     public function claim(User $user, Offer $offer, array $payload): Voucher
     {
         return DB::transaction(function () use ($user, $offer, $payload) {
+            // Canonical lock order: User (serializes per-member limits/slots) -> Offer (serializes stock)
+            /** @var User $lockedUser */
+            $lockedUser = User::lockForUpdate()->findOrFail($user->id);
+
             /** @var Offer $lockedOffer */
             $lockedOffer = Offer::with(['category', 'partner', 'branches'])
                 ->lockForUpdate()
                 ->findOrFail($offer->id);
 
-            $eligibility = $this->evaluateEligibility($user, $lockedOffer);
+            $eligibility = $this->evaluateEligibility($lockedUser, $lockedOffer);
             if (! $eligibility['eligible']) {
                 throw ValidationException::withMessages([
                     'offer' => [$eligibility['reason'] ?? 'Penawaran tidak dapat diklaim.'],
@@ -201,7 +205,7 @@ class ClaimPolicyService
                 }
 
                 // Prevent double-booking conflicting slot by the same member across active/pending reservations
-                $hasConflict = Voucher::where('user_id', $user->id)
+                $hasConflict = Voucher::where('user_id', $lockedUser->id)
                     ->whereDate('reservation_date', $reservationDate)
                     ->where('reservation_slot', $reservationSlot)
                     ->whereIn('status', ['pending', 'active'])
@@ -213,7 +217,7 @@ class ClaimPolicyService
                     ]);
                 }
 
-                // Check slot capacity
+                // Check slot capacity inside locked Offer row
                 if ($lockedOffer->slot_capacity) {
                     $bookedInSlot = Voucher::where('offer_id', $lockedOffer->id)
                         ->whereDate('reservation_date', $reservationDate)
@@ -230,6 +234,30 @@ class ClaimPolicyService
             }
 
             $segment = $eligibility['customer_segment'];
+            $segmentCol = $segment === 'new_customer' ? 'claimed_new_count' : 'claimed_returning_count';
+            $segmentQuotaCol = $segment === 'new_customer' ? 'quota_new_customer' : 'quota_returning_customer';
+
+            // Atomic compare-and-swap SQL decrement protected simultaneously by row locks and DB trigger
+            $decremented = Offer::whereKey($lockedOffer->id)
+                ->where('status', 'active')
+                ->where('quota_remaining', '>=', 1)
+                ->when(
+                    $lockedOffer->{$segmentQuotaCol} > 0,
+                    fn ($q) => $q->whereColumn($segmentCol, '<', $segmentQuotaCol)
+                )
+                ->update([
+                    'quota_remaining' => DB::raw('quota_remaining - 1'),
+                    $segmentCol => DB::raw("{$segmentCol} + 1"),
+                    'status' => $lockedOffer->quota_remaining - 1 === 0 ? 'fully_claimed' : $lockedOffer->status,
+                    'updated_at' => now(),
+                ]);
+
+            if ($decremented === 0) {
+                throw ValidationException::withMessages([
+                    'offer' => ['Kuota penawaran ini baru saja habis diklaim oleh pengguna lain.'],
+                ]);
+            }
+
             $suffix = $lockedOffer->category->slug === 'fun' ? 'FN' : 'FD';
             $voucherCode = 'GRZ-' . random_int(1000, 9999) . '-' . $suffix . Str::upper(Str::random(1));
             while (Voucher::where('voucher_code', $voucherCode)->exists()) {
@@ -243,7 +271,7 @@ class ClaimPolicyService
 
             $voucher = Voucher::create([
                 'offer_id' => $lockedOffer->id,
-                'user_id' => $user->id,
+                'user_id' => $lockedUser->id,
                 'partner_id' => $lockedOffer->partner_id,
                 'branch_id' => $branchId,
                 'voucher_code' => $voucherCode,
@@ -258,19 +286,8 @@ class ClaimPolicyService
                 'expires_at' => $expiresAt,
             ]);
 
-            $lockedOffer->quota_remaining = max(0, $lockedOffer->quota_remaining - 1);
-            if ($segment === 'new_customer') {
-                $lockedOffer->claimed_new_count += 1;
-            } else {
-                $lockedOffer->claimed_returning_count += 1;
-            }
-            if ($lockedOffer->quota_remaining === 0) {
-                $lockedOffer->status = 'fully_claimed';
-            }
-            $lockedOffer->save();
-
             AppNotification::create([
-                'user_id' => $user->id,
+                'user_id' => $lockedUser->id,
                 'type' => 'transaction',
                 'title' => $status === 'pending' ? 'Permintaan reservasi terkirim' : 'Voucher berhasil diklaim',
                 'body' => $status === 'pending'
@@ -285,7 +302,7 @@ class ClaimPolicyService
             ]);
 
             AuditLogger::log(
-                $user->id,
+                $lockedUser->id,
                 'voucher',
                 $voucher->id,
                 'voucher_claimed',
@@ -300,6 +317,6 @@ class ClaimPolicyService
             );
 
             return $voucher->load(['offer.category', 'partner', 'branch']);
-        });
+        }, 3);
     }
 }

@@ -73,15 +73,18 @@ class MemberVoucherController extends Controller
 
         $vouchers = $query->latest('claimed_at')->get();
 
-        $activeCount = Voucher::where('user_id', $request->user()->id)
-            ->whereIn('status', ['pending', 'active'])
-            ->count();
-        $usedCount = Voucher::where('user_id', $request->user()->id)
-            ->where('status', 'used')
-            ->count();
-        $historyCount = Voucher::where('user_id', $request->user()->id)
-            ->whereIn('status', ['used', 'expired', 'cancelled', 'no_show'])
-            ->count();
+        // Single grouped aggregate query instead of 3 separate COUNT(*) scans
+        $statusCounts = Voucher::where('user_id', $request->user()->id)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $activeCount = (int) ($statusCounts['pending'] ?? 0) + (int) ($statusCounts['active'] ?? 0);
+        $usedCount = (int) ($statusCounts['used'] ?? 0);
+        $historyCount = $usedCount
+            + (int) ($statusCounts['expired'] ?? 0)
+            + (int) ($statusCounts['cancelled'] ?? 0)
+            + (int) ($statusCounts['no_show'] ?? 0);
 
         return response()->json([
             'vouchers' => $vouchers,
@@ -150,18 +153,27 @@ class MemberVoucherController extends Controller
         ]);
 
         DB::transaction(function () use ($voucher, $validated, $request) {
-            $oldStatus = $voucher->status;
-            $voucher->update([
+            // Canonical lock order: Offer -> Voucher (prevents double-refund & deadlocks)
+            $offer = Offer::lockForUpdate()->find($voucher->offer_id);
+            $lockedVoucher = Voucher::lockForUpdate()->findOrFail($voucher->id);
+
+            if (! in_array($lockedVoucher->status, ['pending', 'active'], true)) {
+                throw ValidationException::withMessages([
+                    'voucher' => ['Voucher ini sudah tidak dapat dibatalkan karena status telah berubah.'],
+                ]);
+            }
+
+            $oldStatus = $lockedVoucher->status;
+            $lockedVoucher->update([
                 'status' => 'cancelled',
                 'cancellation_reason' => $validated['reason'] ?? 'Dibatalkan oleh member.',
             ]);
 
-            $offer = Offer::lockForUpdate()->find($voucher->offer_id);
             if ($offer) {
                 $offer->quota_remaining = min($offer->quota_total, $offer->quota_remaining + 1);
-                if ($voucher->customer_segment === 'new_customer' && $offer->claimed_new_count > 0) {
+                if ($lockedVoucher->customer_segment === 'new_customer' && $offer->claimed_new_count > 0) {
                     $offer->claimed_new_count -= 1;
-                } elseif ($voucher->customer_segment === 'returning_customer' && $offer->claimed_returning_count > 0) {
+                } elseif ($lockedVoucher->customer_segment === 'returning_customer' && $offer->claimed_returning_count > 0) {
                     $offer->claimed_returning_count -= 1;
                 }
                 if ($offer->status === 'fully_claimed' && $offer->quota_remaining > 0) {
@@ -173,13 +185,13 @@ class MemberVoucherController extends Controller
             AuditLogger::log(
                 $request->user()->id,
                 'voucher',
-                $voucher->id,
+                $lockedVoucher->id,
                 'voucher_cancelled',
                 $oldStatus,
                 'cancelled',
                 $validated['reason'] ?? 'Pembatalan mandiri oleh member'
             );
-        });
+        }, 3);
 
         return response()->json([
             'message' => 'Voucher berhasil dibatalkan dan kuota dikembalikan.',
@@ -210,25 +222,41 @@ class MemberVoucherController extends Controller
             'comment' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $review = Review::create([
-            'voucher_id' => $voucher->id,
-            'user_id' => $request->user()->id,
-            'partner_id' => $voucher->partner_id,
-            'offer_id' => $voucher->offer_id,
-            'rating' => $validated['rating'],
-            'comment' => $validated['comment'] ?? null,
-        ]);
+        $review = DB::transaction(function () use ($voucher, $validated, $request) {
+            $lockedVoucher = Voucher::lockForUpdate()->findOrFail($voucher->id);
+            if ($lockedVoucher->status !== 'used') {
+                throw ValidationException::withMessages([
+                    'voucher' => ['Penilaian hanya dapat diberikan setelah manfaat voucher digunakan.'],
+                ]);
+            }
 
-        // Refresh partner aggregate rating cleanly
-        $partner = $voucher->partner;
-        if ($partner) {
-            $newCount = $partner->review_count + 1;
-            $newAvg = round((($partner->rating * $partner->review_count) + $validated['rating']) / max(1, $newCount), 2);
-            $partner->update([
-                'review_count' => $newCount,
-                'rating' => $newAvg,
+            if (Review::where('voucher_id', $lockedVoucher->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'voucher' => ['Anda sudah memberikan penilaian untuk transaksi ini.'],
+                ]);
+            }
+
+            $created = Review::create([
+                'voucher_id' => $lockedVoucher->id,
+                'user_id' => $request->user()->id,
+                'partner_id' => $lockedVoucher->partner_id,
+                'offer_id' => $lockedVoucher->offer_id,
+                'rating' => $validated['rating'],
+                'comment' => $validated['comment'] ?? null,
             ]);
-        }
+
+            $partner = \App\Models\Partner::lockForUpdate()->find($lockedVoucher->partner_id);
+            if ($partner) {
+                $newCount = $partner->review_count + 1;
+                $newAvg = round((($partner->rating * $partner->review_count) + $validated['rating']) / max(1, $newCount), 2);
+                $partner->update([
+                    'review_count' => $newCount,
+                    'rating' => $newAvg,
+                ]);
+            }
+
+            return $created;
+        }, 3);
 
         return response()->json([
             'message' => 'Terima kasih atas ulasan Anda!',

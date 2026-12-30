@@ -16,6 +16,7 @@ use App\Support\SafeUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class CatalogController extends Controller
 {
@@ -60,16 +61,24 @@ class CatalogController extends Controller
     {
         $search = mb_strtolower(trim((string) $request->query('search', '')));
 
-        $branches = PartnerBranch::where('is_active', true)
-            ->whereHas('partner', fn ($q) => $q->where('status', 'active'))
-            ->withCount([
-                'offers as active_offers_count' => fn ($q) => $q->where('status', 'active'),
-            ])
-            ->get()
-            ->filter(fn (PartnerBranch $b) => $b->active_offers_count > 0);
+        $summaryRows = DB::table('v_active_city_catalog_summary')
+            ->orderBy('city_name')
+            ->get();
 
-        $grouped = $branches->groupBy('city')->map(function ($cityBranches, $cityName) {
-            $districts = $cityBranches->pluck('district')
+        $districtsByCity = DB::table('partner_branches')
+            ->where('is_active', true)
+            ->whereNull('deleted_at')
+            ->whereNotNull('district')
+            ->where('district', '!=', '')
+            ->select('city', 'district')
+            ->distinct()
+            ->get()
+            ->groupBy('city');
+
+        $grouped = $summaryRows->map(function (object $row) use ($districtsByCity) {
+            $cityName = (string) $row->city_name;
+            $districts = collect($districtsByCity->get($cityName, []))
+                ->pluck('district')
                 ->filter()
                 ->unique()
                 ->take(3)
@@ -78,8 +87,8 @@ class CatalogController extends Controller
 
             return [
                 'name' => $cityName,
-                'branches_count' => $cityBranches->count(),
-                'offers_count' => (int) $cityBranches->sum('active_offers_count'),
+                'branches_count' => (int) $row->branches_count,
+                'offers_count' => (int) $row->offers_count,
                 'districts' => $districts,
             ];
         })->values();
@@ -90,17 +99,55 @@ class CatalogController extends Controller
                     return true;
                 }
                 foreach ($item['districts'] as $dist) {
-                    if (str_contains(mb_strtolower($dist), $search)) {
+                    if (str_contains(mb_strtolower((string) $dist), $search)) {
                         return true;
                     }
                 }
+
                 return false;
             })->values();
         }
 
         return response()->json([
-            'cities' => $grouped->sortBy('name')->values(),
+            'cities' => $grouped->values(),
         ]);
+    }
+
+    /**
+     * Ultra-lightweight realtime stock endpoint backed by SQL View `v_live_offer_stock`
+     * so Mobile/Web sync remaining stock without re-downloading full catalog payloads.
+     */
+    public function liveStock(Request $request): JsonResponse
+    {
+        $idsRaw = trim((string) $request->query('ids', ''));
+        $ids = $idsRaw !== ''
+            ? array_values(array_unique(array_filter(array_map('intval', explode(',', $idsRaw)), fn ($id) => $id > 0)))
+            : [];
+
+        $query = DB::table('v_live_offer_stock');
+        if ($ids !== []) {
+            $query->whereIn('offer_id', array_slice($ids, 0, 100));
+        } else {
+            $query->whereIn('status', ['active', 'fully_claimed'])->limit(100);
+        }
+
+        $stocks = $query->get()->map(fn (object $row) => [
+            'id' => (int) $row->offer_id,
+            'quota_total' => (int) $row->quota_total,
+            'quota_remaining' => (int) $row->quota_remaining,
+            'claimed_new_count' => (int) $row->claimed_new_count,
+            'claimed_returning_count' => (int) $row->claimed_returning_count,
+            'total_claimed' => (int) $row->total_claimed,
+            'status' => (string) $row->status,
+            'updated_at' => $row->updated_at,
+        ])->values();
+
+        return response()
+            ->json([
+                'stocks' => $stocks,
+                'synced_at' => now()->toIso8601String(),
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     public function offers(Request $request): JsonResponse

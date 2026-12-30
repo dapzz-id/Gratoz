@@ -1186,4 +1186,46 @@ class SecurityHardeningTest extends TestCase
             ->assertStatus(401);
         $this->travelBack();
     }
+
+    public function test_live_stock_view_trigger_guards_and_cancel_idempotency_prevent_race_conditions(): void
+    {
+        $member = User::where('email', 'budi@gmail.com')->firstOrFail();
+        $offer = Offer::where('status', 'active')->firstOrFail();
+        $initialTotal = (int) $offer->quota_total;
+        $initialRemaining = (int) $offer->quota_remaining;
+
+        // 1. Live stock endpoint backed by v_live_offer_stock & v_active_city_catalog_summary work cleanly
+        $this->getJson("/api/v1/offers/live-stock?ids={$offer->id}")
+            ->assertOk()
+            ->assertJsonPath('stocks.0.id', $offer->id)
+            ->assertJsonPath('stocks.0.quota_remaining', $initialRemaining);
+
+        $this->getJson('/api/v1/cities')->assertOk()->assertJsonStructure(['cities']);
+
+        // 2. Claim decrements stock atomically; double-cancel cannot inflate quota past initialRemaining
+        Sanctum::actingAs($member);
+        $claimRes = $this->postJson("/api/v1/offers/{$offer->id}/claim", [])->assertStatus(201);
+        $voucherId = (int) $claimRes->json('voucher.id');
+
+        $this->getJson("/api/v1/offers/live-stock?ids={$offer->id}")
+            ->assertOk()
+            ->assertJsonPath('stocks.0.quota_remaining', max(0, $initialRemaining - 1));
+
+        $this->postJson("/api/v1/vouchers/{$voucherId}/cancel", [])->assertOk();
+        $this->postJson("/api/v1/vouchers/{$voucherId}/cancel", [])->assertStatus(422);
+
+        $this->assertSame($initialRemaining, (int) $offer->fresh()->quota_remaining);
+        $this->assertLessThanOrEqual($initialTotal, (int) $offer->fresh()->quota_remaining);
+
+        // 3. Engine-level DB Trigger blocks negative quota_remaining even on direct SQL writes
+        $threw = false;
+        try {
+            \Illuminate\Support\Facades\DB::table('offers')
+                ->where('id', $offer->id)
+                ->update(['quota_remaining' => -1]);
+        } catch (\Illuminate\Database\QueryException) {
+            $threw = true;
+        }
+        $this->assertTrue($threw, 'Database trigger must reject negative stock writes.');
+    }
 }

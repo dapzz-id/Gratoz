@@ -54,6 +54,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/banners', [CatalogController::class, 'banners']);
         Route::get('/cities', [CatalogController::class, 'cities']);
         Route::get('/offers', [CatalogController::class, 'offers']);
+        Route::get('/offers/live-stock', [CatalogController::class, 'liveStock']);
         Route::get('/offers/{slugOrId}', [CatalogController::class, 'showOffer']);
         Route::get('/partners', [CatalogController::class, 'partners']);
         Route::get('/partners/{slugOrId}', [CatalogController::class, 'showPartner']);

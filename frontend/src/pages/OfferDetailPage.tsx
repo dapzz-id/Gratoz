@@ -23,7 +23,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, apiRequest } from '../api/client';
+import { ApiError, apiRequest, fetchLiveOfferStocks } from '../api/client';
 import { FunTicketsGlyph } from '../components/CategoryIcon';
 import { CustomSelect } from '../components/CustomSelect';
 import { PartnerMapCard } from '../components/PartnerMapCard';
@@ -117,6 +117,45 @@ export function OfferDetailPage() {
       active = false;
     };
   }, [slug, selectedDate, user, userCoords]);
+
+  const liveOfferId = offer?.id ?? null;
+  useEffect(() => {
+    if (!liveOfferId) return;
+    let active = true;
+    const syncStock = async () => {
+      try {
+        const stocks = await fetchLiveOfferStocks([liveOfferId]);
+        const live = stocks.find((s) => s.id === liveOfferId);
+        if (!live || !active) return;
+        setOffer((prev) =>
+          prev && prev.id === liveOfferId
+            ? {
+                ...prev,
+                quota_total: live.quota_total,
+                quota_remaining: live.quota_remaining,
+                claimed_new_count: live.claimed_new_count,
+                claimed_returning_count: live.claimed_returning_count,
+                status: live.status,
+              }
+            : prev
+        );
+      } catch {
+        // silent background stock sync
+      }
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncStock();
+      }
+    }, 15_000);
+    const onFocus = () => void syncStock();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [liveOfferId]);
 
   useEffect(() => {
     if (!offer) return;

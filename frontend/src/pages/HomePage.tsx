@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { apiRequest } from '../api/client';
+import { apiRequest, fetchLiveOfferStocks } from '../api/client';
 import {
   BlueprintCategoryIcon,
   FunTicketsGlyph,
@@ -999,6 +999,54 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
       active = false;
     };
   }, []);
+
+  const offerIdsKey = useMemo(
+    () => offers.map((o) => o.id).sort((a, b) => a - b).join(','),
+    [offers]
+  );
+
+  useEffect(() => {
+    if (!offerIdsKey) return;
+    const ids = offerIdsKey.split(',').map(Number).filter((n) => n > 0);
+    if (ids.length === 0) return;
+    let active = true;
+    const syncStocks = async () => {
+      try {
+        const stocks = await fetchLiveOfferStocks(ids);
+        if (!active || stocks.length === 0) return;
+        const stockMap = new Map(stocks.map((s) => [s.id, s]));
+        setOffers((prev) =>
+          prev.map((o) => {
+            const live = stockMap.get(o.id);
+            return live
+              ? {
+                  ...o,
+                  quota_total: live.quota_total,
+                  quota_remaining: live.quota_remaining,
+                  claimed_new_count: live.claimed_new_count,
+                  claimed_returning_count: live.claimed_returning_count,
+                  status: live.status,
+                }
+              : o;
+          })
+        );
+      } catch {
+        // silent background stock sync
+      }
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncStocks();
+      }
+    }, 20_000);
+    const onFocus = () => void syncStocks();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [offerIdsKey]);
 
   const handleToggleFavorite = async (offerId: number) => {
     if (!user) {

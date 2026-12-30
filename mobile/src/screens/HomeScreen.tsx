@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Animated,
+  AppState,
   Easing,
   Image,
   Linking,
@@ -15,7 +16,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,7 +48,7 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react-native';
-import { apiRequest } from '../api/client';
+import { apiRequest, fetchLiveOfferStocks } from '../api/client';
 import {
   BlueprintCategoryIcon,
   FunTicketsGlyph,
@@ -587,6 +588,51 @@ export function HomeScreen() {
     loadBanners();
     loadMemberStats();
   }, [loadBanners, loadData, loadMemberStats]);
+
+  const offerIdsKey = useMemo(
+    () => offers.map((o) => o.id).sort((a, b) => a - b).join(','),
+    [offers]
+  );
+
+  const syncHomeStocks = useCallback(async () => {
+    if (!offerIdsKey) return;
+    const ids = offerIdsKey.split(',').map(Number).filter((n) => n > 0);
+    if (ids.length === 0) return;
+    try {
+      const stocks = await fetchLiveOfferStocks(ids);
+      if (stocks.length === 0) return;
+      const stockMap = new Map(stocks.map((s) => [s.id, s]));
+      setOffers((prev) =>
+        prev.map((o) => {
+          const live = stockMap.get(o.id);
+          return live
+            ? {
+                ...o,
+                quota_total: live.quota_total,
+                quota_remaining: live.quota_remaining,
+                claimed_new_count: live.claimed_new_count,
+                claimed_returning_count: live.claimed_returning_count,
+                status: live.status,
+              }
+            : o;
+        })
+      );
+    } catch {
+      // ignore silent stock sync errors
+    }
+  }, [offerIdsKey]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void syncHomeStocks();
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active') {
+          void syncHomeStocks();
+        }
+      }, 20_000);
+      return () => clearInterval(timer);
+    }, [syncHomeStocks])
+  );
 
   const handleToggleFavorite = async (offerId: number) => {
     if (!user) {

@@ -570,34 +570,41 @@ class BusinessController extends Controller
         ]);
 
         DB::transaction(function () use ($voucher, $validated, $request) {
-            $oldStatus = $voucher->status;
+            $offer = Offer::lockForUpdate()->find($voucher->offer_id);
+            $lockedVoucher = Voucher::lockForUpdate()->findOrFail($voucher->id);
+            $oldStatus = $lockedVoucher->status;
             $decision = $validated['decision'];
 
             if ($decision === 'approve' && $oldStatus === 'pending') {
-                $voucher->update(['status' => 'active']);
+                $lockedVoucher->update(['status' => 'active']);
                 $notifTitle = 'Reservasi GRATOZ FUN disetujui!';
-                $notifBody = "Reservasi {$voucher->offer->title} ({$voucher->voucher_code}) telah dikonfirmasi mitra.";
+                $notifBody = "Reservasi {$lockedVoucher->offer->title} ({$lockedVoucher->voucher_code}) telah dikonfirmasi mitra.";
             } elseif ($decision === 'reject' && in_array($oldStatus, ['pending', 'active'], true)) {
-                $voucher->update([
+                $lockedVoucher->update([
                     'status' => 'cancelled',
                     'cancellation_reason' => $validated['reason'] ?? 'Ditolak karena kapasitas penuh.',
                 ]);
-                $offer = Offer::lockForUpdate()->find($voucher->offer_id);
                 if ($offer) {
-                    $offer->increment('quota_remaining');
-                    if ($offer->status === 'fully_claimed') {
-                        $offer->update(['status' => 'active']);
+                    $offer->quota_remaining = min($offer->quota_total, $offer->quota_remaining + 1);
+                    if ($lockedVoucher->customer_segment === 'new_customer' && $offer->claimed_new_count > 0) {
+                        $offer->claimed_new_count -= 1;
+                    } elseif ($lockedVoucher->customer_segment === 'returning_customer' && $offer->claimed_returning_count > 0) {
+                        $offer->claimed_returning_count -= 1;
                     }
+                    if ($offer->status === 'fully_claimed' && $offer->quota_remaining > 0) {
+                        $offer->status = 'active';
+                    }
+                    $offer->save();
                 }
                 $notifTitle = 'Reservasi tidak dapat dipenuhi';
-                $notifBody = "Mohon maaf, reservasi {$voucher->voucher_code} dibatalkan oleh mitra.";
+                $notifBody = "Mohon maaf, reservasi {$lockedVoucher->voucher_code} dibatalkan oleh mitra.";
             } elseif ($decision === 'no_show' && $oldStatus === 'active') {
-                $voucher->update([
+                $lockedVoucher->update([
                     'status' => 'no_show',
                     'cancellation_reason' => $validated['reason'] ?? 'Member tidak hadir sesuai jadwal slot.',
                 ]);
                 $notifTitle = 'Status Reservasi: No-Show';
-                $notifBody = "Reservasi {$voucher->voucher_code} ditandai tidak hadir melewati batas waktu.";
+                $notifBody = "Reservasi {$lockedVoucher->voucher_code} ditandai tidak hadir melewati batas waktu.";
             } else {
                 throw ValidationException::withMessages([
                     'decision' => ["Keputusan '{$decision}' tidak valid untuk status '{$oldStatus}'."],
@@ -605,20 +612,20 @@ class BusinessController extends Controller
             }
 
             AppNotification::create([
-                'user_id' => $voucher->user_id,
+                'user_id' => $lockedVoucher->user_id,
                 'type' => 'transaction',
                 'title' => $notifTitle,
                 'body' => $notifBody,
                 'data' => [
-                    'voucher_id' => $voucher->id,
-                    'voucher_uid' => $voucher->uid,
+                    'voucher_id' => $lockedVoucher->id,
+                    'voucher_uid' => $lockedVoucher->uid,
                 ],
             ]);
 
             AuditLogger::log(
                 $request->user()->id,
                 'voucher',
-                $voucher->id,
+                $lockedVoucher->id,
                 'reservation_' . $decision,
                 $oldStatus,
                 $voucher->status,

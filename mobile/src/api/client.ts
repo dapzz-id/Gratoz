@@ -414,6 +414,7 @@ interface CachePolicy {
 
 const NEVER_CACHE_PREFIXES = [
   '/auth/',
+  '/offers/live-stock',
   '/vouchers',
   '/favorites',
   '/wallet',
@@ -577,4 +578,22 @@ export async function apiRequest<T>(
   }
 
   return networkPromise;
+}
+
+export interface LiveOfferStock {
+  id: number;
+  quota_total: number;
+  quota_remaining: number;
+  claimed_new_count: number;
+  claimed_returning_count: number;
+  total_claimed: number;
+  status: string;
+}
+
+export async function fetchLiveOfferStocks(ids?: number[]): Promise<LiveOfferStock[]> {
+  const qs = ids && ids.length > 0 ? `?ids=${ids.slice(0, 100).join(',')}` : '';
+  const res = await apiRequest<{ stocks?: LiveOfferStock[] }>(`/offers/live-stock${qs}`, {
+    cacheMode: 'network-only',
+  });
+  return Array.isArray(res.stocks) ? res.stocks : [];
 }

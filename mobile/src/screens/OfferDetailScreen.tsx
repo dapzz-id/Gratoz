@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Image,
   Linking,
   RefreshControl,
@@ -10,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -29,7 +30,7 @@ import {
   Ticket,
   Users,
 } from 'lucide-react-native';
-import { ApiError, apiRequest } from '../api/client';
+import { ApiError, apiRequest, fetchLiveOfferStocks } from '../api/client';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
@@ -110,6 +111,42 @@ export function OfferDetailScreen() {
   useEffect(() => {
     loadDetail();
   }, [loadDetail]);
+
+  const liveOfferId = offer?.id ?? null;
+  const syncOfferStock = useCallback(async () => {
+    if (!liveOfferId) return;
+    try {
+      const stocks = await fetchLiveOfferStocks([liveOfferId]);
+      const live = stocks.find((s) => s.id === liveOfferId);
+      if (!live) return;
+      setOffer((prev) =>
+        prev && prev.id === liveOfferId
+          ? {
+              ...prev,
+              quota_total: live.quota_total,
+              quota_remaining: live.quota_remaining,
+              claimed_new_count: live.claimed_new_count,
+              claimed_returning_count: live.claimed_returning_count,
+              status: live.status,
+            }
+          : prev
+      );
+    } catch {
+      // ignore silent stock sync errors
+    }
+  }, [liveOfferId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void syncOfferStock();
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active') {
+          void syncOfferStock();
+        }
+      }, 15_000);
+      return () => clearInterval(timer);
+    }, [syncOfferStock])
+  );
 
   const handleToggleFavorite = async () => {
     if (!offer) return;

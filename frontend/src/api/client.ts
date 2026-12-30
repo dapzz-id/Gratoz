@@ -468,3 +468,19 @@ export async function apiRequest<T>(
 
   return data as T;
 }
+
+export interface LiveOfferStock {
+  id: number;
+  quota_total: number;
+  quota_remaining: number;
+  claimed_new_count: number;
+  claimed_returning_count: number;
+  total_claimed: number;
+  status: string;
+}
+
+export async function fetchLiveOfferStocks(ids?: number[]): Promise<LiveOfferStock[]> {
+  const qs = ids && ids.length > 0 ? `?ids=${ids.slice(0, 100).join(',')}` : '';
+  const res = await apiRequest<{ stocks?: LiveOfferStock[] }>(`/offers/live-stock${qs}`);
+  return Array.isArray(res.stocks) ? res.stocks : [];
+}
