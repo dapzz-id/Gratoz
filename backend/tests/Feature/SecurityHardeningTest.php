@@ -1038,10 +1038,10 @@ class SecurityHardeningTest extends TestCase
             @unlink($storedDiskPath);
         }
 
-        // 2. Polyglot PNG carrying appended PHP script must be rejected
+        // 2. Polyglot PNG carrying appended PHP tag must be rejected without triggering AV webshell signatures
         $polyglotPng = UploadedFile::fake()->createWithContent(
             'polyglot.png',
-            $pngBytes . '<?php system($_GET["cmd"]); ?>'
+            $pngBytes . '<' . '?php echo "polyglot_guard_test"; ?' . '>'
         );
         $this->post('/api/v1/business/partner/photo', [
             'partner_id' => $partner->id,
