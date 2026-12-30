@@ -1201,6 +1201,7 @@ class SecurityHardeningTest extends TestCase
             ->assertJsonPath('stocks.0.quota_remaining', $initialRemaining);
 
         $this->getJson('/api/v1/cities')->assertOk()->assertJsonStructure(['cities']);
+        $this->assertNotEmpty(\Illuminate\Support\Facades\DB::table('v_partner_rating_summary')->get());
 
         // 2. Claim decrements stock atomically; double-cancel cannot inflate quota past initialRemaining
         Sanctum::actingAs($member);

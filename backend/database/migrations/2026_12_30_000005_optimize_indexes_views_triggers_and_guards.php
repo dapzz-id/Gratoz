@@ -85,7 +85,6 @@ return new class extends Migration
             FROM partners p
             LEFT JOIN reviews r
                 ON r.partner_id = p.id
-                AND r.deleted_at IS NULL
             WHERE p.deleted_at IS NULL
             GROUP BY p.id, p.rating
         ');
