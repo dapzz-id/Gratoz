@@ -57,6 +57,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/offers/{slugOrId}', [CatalogController::class, 'showOffer']);
         Route::get('/partners', [CatalogController::class, 'partners']);
         Route::get('/partners/{slugOrId}', [CatalogController::class, 'showPartner']);
+        Route::get('/search/suggest', [CatalogController::class, 'searchSuggest']);
     });
 
     Route::get('/seo/sitemap.xml', [SeoController::class, 'sitemap'])->middleware('throttle:60,1');
@@ -92,6 +93,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/notifications', [MemberVoucherController::class, 'notifications']);
         Route::post('/notifications/{notification}/read', [MemberVoucherController::class, 'markNotificationRead']);
         Route::post('/notifications/read-all', [MemberVoucherController::class, 'markAllNotificationsRead']);
+        Route::delete('/notifications/{notification}', [MemberVoucherController::class, 'destroyNotification']);
+        Route::post('/notifications/{notification}/restore', [MemberVoucherController::class, 'restoreNotification']);
 
         Route::get('/support-tickets', [MemberVoucherController::class, 'tickets']);
         Route::post('/support-tickets', [MemberVoucherController::class, 'createTicket'])->middleware('throttle:feedback');
@@ -115,7 +118,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/offers', [BusinessController::class, 'storeOffer']);
             Route::post('/offers/photo', [BusinessController::class, 'uploadOfferPhoto'])->middleware('throttle:media-upload');
             Route::patch('/offers/{offer}', [BusinessController::class, 'updateOffer']);
+            Route::delete('/offers/{offer}', [BusinessController::class, 'destroyOffer']);
+            Route::post('/offers/{offer}/restore', [BusinessController::class, 'restoreOffer']);
             Route::post('/offers/{offer}/status', [BusinessController::class, 'changeOfferStatus']);
+            Route::get('/trash', [BusinessController::class, 'trash']);
             Route::get('/claims', [BusinessController::class, 'claims']);
             Route::post('/verify/lookup', [BusinessController::class, 'lookupVoucher'])->middleware('throttle:voucher-verify');
             Route::post('/verify/redeem', [BusinessController::class, 'redeemVoucher'])->middleware('throttle:voucher-verify');
@@ -123,6 +129,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/branches', [BusinessController::class, 'branches']);
             Route::post('/branches', [BusinessController::class, 'storeBranch']);
             Route::patch('/branches/{branch}', [BusinessController::class, 'updateBranch']);
+            Route::delete('/branches/{branch}', [BusinessController::class, 'destroyBranch']);
+            Route::post('/branches/{branch}/restore', [BusinessController::class, 'restoreBranch']);
             Route::get('/staff', [BusinessController::class, 'staff']);
             Route::post('/staff', [BusinessController::class, 'storeStaff']);
             Route::patch('/staff/{staff}', [BusinessController::class, 'updateStaff']);
@@ -131,6 +139,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/menu-items/photo', [BusinessController::class, 'uploadMenuItemPhoto'])->middleware('throttle:media-upload');
             Route::patch('/menu-items/{menuItem}', [BusinessController::class, 'updateMenuItem']);
             Route::delete('/menu-items/{menuItem}', [BusinessController::class, 'deleteMenuItem']);
+            Route::post('/menu-items/{menuItem}/restore', [BusinessController::class, 'restoreMenuItem']);
         });
 
         // Admin GRATOZ Governance
@@ -145,6 +154,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/banners/{banner}', [AdminController::class, 'updateBanner']);
             Route::patch('/banners/{banner}', [AdminController::class, 'updateBanner']);
             Route::delete('/banners/{banner}', [AdminController::class, 'deleteBanner']);
+            Route::post('/banners/{banner}/restore', [AdminController::class, 'restoreBanner']);
             Route::get('/offers', [AdminController::class, 'offers']);
             Route::post('/offers', [AdminController::class, 'storeOffer']);
             Route::post('/offers/{offer}/moderate', [AdminController::class, 'moderateOffer']);

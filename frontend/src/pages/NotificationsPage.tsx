@@ -22,6 +22,9 @@ import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { GratozLogo } from '../components/GratozLogo';
+import { PullToRefresh } from '../components/PullToRefresh';
+import { ListRowSkeleton } from '../components/Skeleton';
+import { SwipeToDismissRow } from '../components/SwipeToDismissRow';
 import type { AppNotification } from '../types/gratoz';
 
 type NotifTab = 'all' | 'voucher' | 'promo' | 'info' | 'account';
@@ -243,6 +246,12 @@ export function NotificationsPage() {
     return () => document.removeEventListener('mousedown', onOutside);
   }, []);
 
+  const loadNotifications = async () => {
+    if (!user) return;
+    const res = await apiRequest<{ notifications: AppNotification[] }>('/notifications?type=all');
+    setItems(res.notifications);
+  };
+
   useEffect(() => {
     if (!user) {
       setLoading(false);
@@ -269,6 +278,18 @@ export function NotificationsPage() {
       active = false;
     };
   }, [user]);
+
+  const dismissNotification = async (n: AppNotification) => {
+    setItems((prev) => prev.filter((item) => item.id !== n.id));
+    try {
+      await apiRequest(`/notifications/${n.id}`, { method: 'DELETE' });
+      await refreshUnreadNotifications();
+      showToast('Notifikasi diarsipkan.', 'info');
+    } catch (err) {
+      setItems((prev) => [n, ...prev]);
+      showToast(err instanceof Error ? err.message : 'Gagal menghapus notifikasi', 'error');
+    }
+  };
 
   // Auto-refresh notification list live whenever AuthContext polling detects updates
   useEffect(() => {
@@ -753,7 +774,7 @@ export function NotificationsPage() {
   // DESKTOP VIEW (2-Column Layout with Right Ringkasan & Catatan Sidebar matching Reference Mockup)
   if (!isMobileView) {
     return (
-      <div className="flex-1 bg-[#F7FAF8]">
+      <PullToRefresh onRefresh={loadNotifications} className="flex-1 bg-[#F7FAF8]">
         <div className="max-w-6xl mx-auto w-full px-6 py-4 space-y-4">
           {/* Desktop Sub-header: Back + GRATOZ | Notifikasi | Pengaturan Pill */}
           <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/75">
@@ -858,12 +879,11 @@ export function NotificationsPage() {
             {/* Left Notification Feed */}
             <div className="space-y-3 min-w-0">
               {loading ? (
-                [1, 2, 3, 4, 5].map((i) => (
-                  <div
-                    key={i}
-                    className="h-[82px] rounded-2xl bg-white border border-slate-100 animate-pulse"
-                  />
-                ))
+                <div className="space-y-2.5">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <ListRowSkeleton key={i} />
+                  ))}
+                </div>
               ) : filtered.length === 0 ? (
                 <div className="gratoz-pop bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-2.5 shadow-2xs">
                   <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-[#0B7A4B] flex items-center justify-center mx-auto">
@@ -888,14 +908,18 @@ export function NotificationsPage() {
                   {filtered.map(({ item: n, tab }) => {
                     const style = getCardStyle(n, tab);
                     return (
-                      <button
+                      <SwipeToDismissRow
                         key={n.id}
-                        type="button"
-                        onClick={() => markRead(n)}
-                        className={`gratoz-press w-full text-left px-4 py-3.5 rounded-2xl border transition flex items-center gap-3.5 cursor-pointer hover:shadow-sm ${style.card} ${
-                          !n.read_at ? 'shadow-[0_3px_12px_-8px_rgba(4,75,47,0.28)]' : 'opacity-95'
-                        }`}
+                        dismissLabel="Arsipkan"
+                        onDismiss={() => dismissNotification(n)}
                       >
+                        <button
+                          type="button"
+                          onClick={() => markRead(n)}
+                          className={`gratoz-press w-full text-left px-4 py-3.5 pr-11 rounded-2xl border transition flex items-center gap-3.5 cursor-pointer hover:shadow-sm ${style.card} ${
+                            !n.read_at ? 'shadow-[0_3px_12px_-8px_rgba(4,75,47,0.28)]' : 'opacity-95'
+                          }`}
+                        >
                         {/* Left Unread Dot matching Desktop Mockup */}
                         <span className="w-2.5 shrink-0 flex items-center justify-center">
                           {!n.read_at && (
@@ -940,7 +964,8 @@ export function NotificationsPage() {
                           </span>
                           <ChevronRight className="w-5 h-5 text-[#045936]" />
                         </div>
-                      </button>
+                        </button>
+                      </SwipeToDismissRow>
                     );
                   })}
                 </div>
@@ -1048,12 +1073,12 @@ export function NotificationsPage() {
           </div>
         </div>
         {updateModal}
-      </div>
+      </PullToRefresh>
     );
   }
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F7FAF8]">
+    <PullToRefresh onRefresh={loadNotifications} className="flex-1 flex flex-col bg-[#F7FAF8]">
       {mobileHeader}
 
       <div className="max-w-3xl mx-auto w-full flex-1 flex flex-col px-3.5 py-3 space-y-3">
@@ -1063,7 +1088,7 @@ export function NotificationsPage() {
         <div
           role="tablist"
           aria-label="Filter notifikasi"
-          className="bg-white rounded-2xl border border-slate-200/75 shadow-2xs p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar"
+          className="gratoz-snap-x bg-white rounded-2xl border border-slate-200/75 shadow-2xs p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar"
         >
           {tabs.map((tab) => {
             const active = filter === tab.key;
@@ -1110,10 +1135,7 @@ export function NotificationsPage() {
         {loading ? (
           <div className="space-y-2.5">
             {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="h-[80px] rounded-2xl bg-white border border-slate-100 animate-pulse"
-              />
+              <ListRowSkeleton key={i} />
             ))}
           </div>
         ) : filtered.length === 0 ? (
@@ -1142,14 +1164,18 @@ export function NotificationsPage() {
             {filtered.map(({ item: n, tab }) => {
               const style = getCardStyle(n, tab);
               return (
-                <button
+                <SwipeToDismissRow
                   key={n.id}
-                  type="button"
-                  onClick={() => markRead(n)}
-                  className={`gratoz-press w-full text-left px-3 py-3 rounded-2xl border transition flex items-center gap-3 cursor-pointer hover:shadow-sm ${style.card} ${
-                    !n.read_at ? 'shadow-[0_3px_12px_-8px_rgba(4,75,47,0.28)]' : 'opacity-95'
-                  }`}
+                  dismissLabel="Arsipkan"
+                  onDismiss={() => dismissNotification(n)}
                 >
+                  <button
+                    type="button"
+                    onClick={() => markRead(n)}
+                    className={`gratoz-press w-full text-left px-3 py-3 rounded-2xl border transition flex items-center gap-3 cursor-pointer hover:shadow-sm ${style.card} ${
+                      !n.read_at ? 'shadow-[0_3px_12px_-8px_rgba(4,75,47,0.28)]' : 'opacity-95'
+                    }`}
+                  >
                   <NotificationEmblem variant={style.variant} circleClass={style.circle} />
 
                   <div className="flex-1 min-w-0 space-y-1">
@@ -1187,7 +1213,8 @@ export function NotificationsPage() {
                       <ChevronRight className="w-4 h-4 text-[#0B7A4B] shrink-0" />
                     </div>
                   </div>
-                </button>
+                  </button>
+                </SwipeToDismissRow>
               );
             })}
           </div>
@@ -1205,6 +1232,6 @@ export function NotificationsPage() {
         )}
       </div>
       {updateModal}
-    </div>
+    </PullToRefresh>
   );
 }

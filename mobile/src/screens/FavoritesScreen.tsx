@@ -34,6 +34,8 @@ import {
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { FoodGlyph, GratozSmileWordmark } from '../components/CategoryIcon';
+import { ListRowSkeleton } from '../components/Skeleton';
+import { SwipeToDismissRow } from '../components/SwipeToDismissRow';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -318,8 +320,10 @@ export function FavoritesScreen() {
         </View>
 
         {loading ? (
-          <View style={styles.centerPad}>
-            <ActivityIndicator size="large" color={COLORS.green} />
+          <View style={{ paddingVertical: 8 }}>
+            <ListRowSkeleton />
+            <ListRowSkeleton />
+            <ListRowSkeleton />
           </View>
         ) : favorites.length === 0 ? (
           <View style={styles.emptyCard}>
@@ -362,14 +366,18 @@ export function FavoritesScreen() {
               const unit = getQuotaUnit(offer);
 
               return (
-                <TouchableOpacity
+                <SwipeToDismissRow
                   key={offer.id}
-                  activeOpacity={0.9}
-                  onPress={() =>
-                    navigation.navigate('OfferDetail', { slug: offer.slug })
-                  }
-                  style={styles.favCard}
+                  dismissLabel="Hapus"
+                  onDismiss={() => handleToggleFavorite(offer.id)}
                 >
+                  <TouchableOpacity
+                    activeOpacity={0.9}
+                    onPress={() =>
+                      navigation.navigate('OfferDetail', { slug: offer.slug })
+                    }
+                    style={styles.favCard}
+                  >
                   <View style={styles.thumbWrap}>
                     <Image
                       source={resolveImageSource(
@@ -448,7 +456,8 @@ export function FavoritesScreen() {
                       <ChevronRight size={11} color={COLORS.forest} />
                     </View>
                   </View>
-                </TouchableOpacity>
+                  </TouchableOpacity>
+                </SwipeToDismissRow>
               );
             })}
           </View>

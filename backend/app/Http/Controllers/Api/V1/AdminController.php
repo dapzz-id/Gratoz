@@ -1269,7 +1269,32 @@ class AdminController extends Controller
         );
 
         return response()->json([
-            'message' => 'Banner beranda berhasil dihapus.',
+            'message' => 'Banner beranda berhasil dihapus sementara (soft delete).',
+        ]);
+    }
+
+    public function restoreBanner(Request $request, int|string $bannerKey): JsonResponse
+    {
+        $this->ensureAdmin($request->user());
+
+        $banner = HomeBanner::withTrashed()->findOrFail((int) $bannerKey);
+        if ($banner->trashed()) {
+            $banner->restore();
+        }
+
+        AuditLogger::log(
+            $request->user()->id,
+            'banner',
+            $banner->id,
+            'admin_restore_banner',
+            null,
+            $banner->title,
+            "Memulihkan banner beranda: {$banner->title}"
+        );
+
+        return response()->json([
+            'message' => 'Banner beranda berhasil dipulihkan.',
+            'banner' => $banner->fresh(),
         ]);
     }
 
@@ -1280,7 +1305,7 @@ class AdminController extends Controller
 
     private function deleteLocalBannerFile(string $url): void
     {
-        $isShared = HomeBanner::where('image_url', $url)->exists();
+        $isShared = HomeBanner::withTrashed()->where('image_url', $url)->exists();
         if ($isShared) {
             return;
         }

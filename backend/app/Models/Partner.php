@@ -6,10 +6,11 @@ use App\Models\Concerns\HasUuidV7;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Partner extends Model
 {
-    use HasUuidV7;
+    use HasUuidV7, SoftDeletes;
 
     protected $fillable = [
         'owner_id',

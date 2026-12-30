@@ -49,7 +49,7 @@ class Voucher extends Model
 
     public function offer(): BelongsTo
     {
-        return $this->belongsTo(Offer::class);
+        return $this->belongsTo(Offer::class)->withTrashed();
     }
 
     public function user(): BelongsTo
@@ -59,12 +59,12 @@ class Voucher extends Model
 
     public function partner(): BelongsTo
     {
-        return $this->belongsTo(Partner::class);
+        return $this->belongsTo(Partner::class)->withTrashed();
     }
 
     public function branch(): BelongsTo
     {
-        return $this->belongsTo(PartnerBranch::class, 'branch_id');
+        return $this->belongsTo(PartnerBranch::class, 'branch_id')->withTrashed();
     }
 
     public function verifiedBy(): BelongsTo

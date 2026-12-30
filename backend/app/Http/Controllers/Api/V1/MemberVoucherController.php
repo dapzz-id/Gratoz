@@ -349,6 +349,39 @@ class MemberVoucherController extends Controller
         return response()->json(['message' => 'Semua notifikasi ditandai sudah dibaca.']);
     }
 
+    public function destroyNotification(Request $request, AppNotification $notification): JsonResponse
+    {
+        if ($notification->user_id !== $request->user()->id) {
+            abort(404, 'Notifikasi tidak ditemukan.');
+        }
+
+        $notification->delete();
+
+        return response()->json([
+            'message' => 'Notifikasi dihapus.',
+        ]);
+    }
+
+    public function restoreNotification(Request $request, string $notificationKey): JsonResponse
+    {
+        $notification = AppNotification::withTrashed()
+            ->where(\Illuminate\Support\Str::isUuid($notificationKey) ? 'uid' : 'id', $notificationKey)
+            ->first();
+
+        if (! $notification || $notification->user_id !== $request->user()->id) {
+            abort(404, 'Notifikasi tidak ditemukan.');
+        }
+
+        if ($notification->trashed()) {
+            $notification->restore();
+        }
+
+        return response()->json([
+            'message' => 'Notifikasi dipulihkan.',
+            'notification' => $notification->fresh(),
+        ]);
+    }
+
     public function tickets(Request $request): JsonResponse
     {
         $tickets = SupportTicket::with(['partner:id,name', 'voucher:id,voucher_code'])

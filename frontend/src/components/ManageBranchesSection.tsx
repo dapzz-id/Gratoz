@@ -15,6 +15,7 @@ import {
   Star,
   Store,
   Ticket,
+  Trash2,
   Users,
   Utensils,
   X,
@@ -42,6 +43,8 @@ interface ManageBranchesSectionProps {
   onSelectBranchPerformance: (branchId: number) => void;
   onBack?: () => void;
   onNavigateMenu?: (target: BranchSidebarMenuTarget) => void;
+  onDeleteBranch?: (branchId: number) => void;
+  onOpenTrash?: () => void;
   searchBar: React.ReactNode;
   pagination: React.ReactNode;
   staffSection: React.ReactNode;
@@ -62,6 +65,8 @@ export function ManageBranchesSection({
   onSelectBranchPerformance,
   onBack,
   onNavigateMenu,
+  onDeleteBranch,
+  onOpenTrash,
   searchBar,
   pagination,
   staffSection,
@@ -412,16 +417,28 @@ export function ManageBranchesSection({
                   <Store className="w-4 h-4 text-[#044B2F]" />
                   <span>Daftar Cabang ({filteredBranches.length})</span>
                 </h3>
-                {canManage && (
-                  <button
-                    type="button"
-                    onClick={openCreateModal}
-                    className="gratoz-press px-3 py-1.5 rounded-full bg-white hover:bg-emerald-50 border border-[#0B7A4B]/55 text-[#044B2F] text-[11px] font-extrabold inline-flex items-center gap-1 shadow-2xs cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>Tambah Cabang</span>
-                  </button>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {canManage && onOpenTrash && (
+                    <button
+                      type="button"
+                      onClick={onOpenTrash}
+                      className="gratoz-press px-2.5 py-1.5 rounded-full bg-white hover:bg-amber-50 border border-slate-200 text-slate-700 text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Arsip</span>
+                    </button>
+                  )}
+                  {canManage && (
+                    <button
+                      type="button"
+                      onClick={openCreateModal}
+                      className="gratoz-press px-3 py-1.5 rounded-full bg-white hover:bg-emerald-50 border border-[#0B7A4B]/55 text-[#044B2F] text-[11px] font-extrabold inline-flex items-center gap-1 shadow-2xs cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Tambah Cabang</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {searchBar}
@@ -514,6 +531,17 @@ export function ManageBranchesSection({
                           >
                             <ChevronRight className="w-4 h-4" />
                           </button>
+                          {canManage && onDeleteBranch && !isMain && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteBranch(b.id)}
+                              aria-label={`Arsipkan ${b.name}`}
+                              title="Arsipkan cabang"
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </article>
                     );
@@ -724,16 +752,28 @@ export function ManageBranchesSection({
                     <Store className="w-6 h-6 text-[#0B7A4B]" />
                     <span>Daftar Cabang ({filteredBranches.length})</span>
                   </h3>
-                  {canManage && (
-                    <button
-                      type="button"
-                      onClick={openCreateModal}
-                      className="gratoz-press px-4 py-2 rounded-full bg-white hover:bg-emerald-50 border border-[#0B7A4B]/60 text-[#044B2F] text-[13px] font-extrabold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer transition"
-                    >
-                      <Plus className="w-4 h-4 stroke-[2.6]" />
-                      <span>Tambah Cabang</span>
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {canManage && onOpenTrash && (
+                      <button
+                        type="button"
+                        onClick={onOpenTrash}
+                        className="gratoz-press px-3.5 py-2 rounded-full bg-white hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-slate-700 hover:text-amber-900 text-[12.5px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Arsip Terhapus</span>
+                      </button>
+                    )}
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={openCreateModal}
+                        className="gratoz-press px-4 py-2 rounded-full bg-white hover:bg-emerald-50 border border-[#0B7A4B]/60 text-[#044B2F] text-[13px] font-extrabold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer transition"
+                      >
+                        <Plus className="w-4 h-4 stroke-[2.6]" />
+                        <span>Tambah Cabang</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {searchBar}
@@ -823,6 +863,17 @@ export function ManageBranchesSection({
                             >
                               <ChevronRight className="w-5 h-5" />
                             </button>
+                            {canManage && onDeleteBranch && !isMain && (
+                              <button
+                                type="button"
+                                onClick={() => onDeleteBranch(b.id)}
+                                aria-label={`Arsipkan ${b.name}`}
+                                title="Arsipkan cabang (Soft Delete)"
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full cursor-pointer transition"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </article>
                       );

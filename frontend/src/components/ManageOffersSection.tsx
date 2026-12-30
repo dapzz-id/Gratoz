@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   Tag,
+  Trash2,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -172,6 +173,8 @@ interface ManageOffersSectionProps {
   onCreateOffer: () => void;
   onOpenDetail: (offer: Offer) => void;
   onChangeStatus: (offerId: number, status: string) => void;
+  onDeleteOffer?: (offerId: number) => void;
+  onOpenTrash?: () => void;
   page: number;
   pageSize: number;
   onPageChange: (nextPage: number) => void;
@@ -185,6 +188,8 @@ export function ManageOffersSection({
   onCreateOffer,
   onOpenDetail,
   onChangeStatus,
+  onDeleteOffer,
+  onOpenTrash,
   page,
   pageSize,
   onPageChange,
@@ -289,6 +294,19 @@ export function ManageOffersSection({
         >
           <PlayCircle className="w-3.5 h-3.5" />
           {offer.status === 'draft' ? 'Publikasikan' : 'Aktifkan'}
+        </button>
+      )}
+      {canManageOffers && onDeleteOffer && (
+        <button
+          type="button"
+          onClick={() => {
+            setOpenMenuId(null);
+            onDeleteOffer(offer.id);
+          }}
+          className="w-full px-3.5 py-2 hover:bg-rose-50 text-left text-rose-600 font-bold flex items-center gap-2 border-t border-slate-100 mt-1 pt-2 cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          Arsipkan Penawaran
         </button>
       )}
     </div>
@@ -449,6 +467,18 @@ export function ManageOffersSection({
             <Filter className="w-4 h-4 stroke-[2.2]" />
             <span>Filter</span>
           </button>
+
+          {canManageOffers && onOpenTrash && (
+            <button
+              type="button"
+              onClick={onOpenTrash}
+              title="Lihat Arsip Penawaran & Cabang Terhapus"
+              className="gratoz-press px-4 py-3 rounded-full border-[1.5px] border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-300 text-slate-700 hover:text-amber-900 text-[13px] font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Arsip</span>
+            </button>
+          )}
 
           {canManageOffers ? (
             <button
@@ -1035,6 +1065,19 @@ export function ManageOffersSection({
                           >
                             <PlayCircle className="w-3.5 h-3.5" />
                             {offer.status === 'draft' ? 'Publikasikan' : 'Aktifkan'}
+                          </button>
+                        )}
+                        {canManageOffers && onDeleteOffer && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onDeleteOffer(offer.id);
+                            }}
+                            className="w-full px-3 py-2 hover:bg-rose-50 text-left text-rose-600 font-bold flex items-center gap-2 border-t border-slate-100 mt-1 pt-2 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Arsipkan
                           </button>
                         )}
                       </div>

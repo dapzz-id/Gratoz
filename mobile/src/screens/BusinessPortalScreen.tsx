@@ -23,14 +23,18 @@ import {
   CheckCircle2,
   Plus,
   QrCode,
+  RotateCcw,
   Search,
   Share2,
   Store,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react-native';
 import { apiRequest, WEB_ORIGIN } from '../api/client';
 import { GratozLogo } from '../components/GratozLogo';
+import { ListRowSkeleton } from '../components/Skeleton';
+import { SwipeToDismissRow } from '../components/SwipeToDismissRow';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -79,6 +83,13 @@ export function BusinessPortalScreen() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [trashLoading, setTrashLoading] = useState(false);
+  const [trashData, setTrashData] = useState<{
+    offers: Array<{ id: number; title: string; benefit_label?: string }>;
+    branches: Array<{ id: number; name: string; city?: string }>;
+    menu_items: Array<{ id: number; name: string; category_label?: string }>;
+  }>({ offers: [], branches: [], menu_items: [] });
 
   // 2-Step Lookup & Redeem state
   const [code, setCode] = useState('');
@@ -359,10 +370,69 @@ export function BusinessPortalScreen() {
       const res = await apiRequest<{ message: string }>(`/business/menu-items/${id}`, {
         method: 'DELETE',
       });
-      showToast(res.message || 'Menu dihapus.', 'info');
+      showToast(res.message || 'Menu diarsipkan.', 'info');
       loadAll();
     } catch (e: unknown) {
       showToast(e instanceof Error ? e.message : 'Gagal menghapus menu.', 'error');
+    }
+  };
+
+  const deleteOffer = async (id: number) => {
+    try {
+      const res = await apiRequest<{ message: string }>(`/business/offers/${id}`, {
+        method: 'DELETE',
+      });
+      showToast(res.message || 'Penawaran diarsipkan.', 'info');
+      loadAll();
+    } catch (e: unknown) {
+      showToast(e instanceof Error ? e.message : 'Gagal mengarsipkan penawaran.', 'error');
+    }
+  };
+
+  const deleteBranch = async (id: number) => {
+    try {
+      const res = await apiRequest<{ message: string }>(`/business/branches/${id}`, {
+        method: 'DELETE',
+      });
+      showToast(res.message || 'Cabang diarsipkan.', 'info');
+      loadAll();
+    } catch (e: unknown) {
+      showToast(e instanceof Error ? e.message : 'Gagal mengarsipkan cabang.', 'error');
+    }
+  };
+
+  const loadTrash = async () => {
+    setTrashLoading(true);
+    try {
+      const res = await apiRequest<{
+        offers?: Array<{ id: number; title: string; benefit_label?: string }>;
+        branches?: Array<{ id: number; name: string; city?: string }>;
+        menu_items?: Array<{ id: number; name: string; category_label?: string }>;
+      }>('/business/trash');
+      setTrashData({
+        offers: res.offers || [],
+        branches: res.branches || [],
+        menu_items: res.menu_items || [],
+      });
+    } catch (e: unknown) {
+      showToast(e instanceof Error ? e.message : 'Gagal memuat arsip.', 'error');
+    } finally {
+      setTrashLoading(false);
+    }
+  };
+
+  const restoreTrashItem = async (
+    kind: 'offers' | 'branches' | 'menu-items',
+    id: number,
+    label: string
+  ) => {
+    try {
+      await apiRequest(`/business/${kind}/${id}/restore`, { method: 'POST' });
+      showToast(`${label} dipulihkan.`, 'success');
+      void loadTrash();
+      loadAll();
+    } catch (e: unknown) {
+      showToast(e instanceof Error ? e.message : 'Gagal memulihkan data.', 'error');
     }
   };
 
@@ -549,12 +619,26 @@ export function BusinessPortalScreen() {
                   </TouchableOpacity>
                 );
               })}
+              {!isStaff && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setTrashOpen(true);
+                    void loadTrash();
+                  }}
+                  style={[styles.tabPill, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}
+                >
+                  <Trash2 size={12} color="#B45309" />
+                  <Text style={[styles.tabPillText, { color: '#B45309' }]}>Arsip</Text>
+                </TouchableOpacity>
+              )}
             </ScrollView>
           </View>
 
           {loading ? (
-            <View style={styles.center}>
-              <ActivityIndicator size="large" color={COLORS.green} />
+            <View style={{ padding: 14 }}>
+              <ListRowSkeleton />
+              <ListRowSkeleton />
+              <ListRowSkeleton />
             </View>
           ) : (
             <ScrollView
@@ -830,26 +914,39 @@ export function BusinessPortalScreen() {
                       Daftar Program Mitra ({offers.length})
                     </Text>
                     {offers.map((o) => (
-                      <View key={o.id} style={styles.claimRow}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.claimTitle}>{o.title}</Text>
-                          <Text style={styles.claimMeta}>
-                            Kuota: {o.quota_remaining}/{o.quota_total} • Status:{' '}
-                            {o.status.toUpperCase()}
-                          </Text>
-                        </View>
-                        {!isStaff &&
-                          (o.status === 'active' || o.status === 'paused') && (
-                            <TouchableOpacity
-                              onPress={() => toggleOfferStatus(o)}
-                              style={styles.miniPill}
-                            >
-                              <Text style={styles.miniPillText}>
-                                {o.status === 'active' ? 'Jeda' : 'Aktifkan'}
-                              </Text>
-                            </TouchableOpacity>
+                      <SwipeToDismissRow
+                        key={o.id}
+                        disabled={isStaff}
+                        dismissLabel="Arsipkan"
+                        onDismiss={() => deleteOffer(o.id)}
+                      >
+                        <View style={styles.claimRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.claimTitle}>{o.title}</Text>
+                            <Text style={styles.claimMeta}>
+                              Kuota: {o.quota_remaining}/{o.quota_total} • Status:{' '}
+                              {o.status.toUpperCase()}
+                            </Text>
+                          </View>
+                          {!isStaff && (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              {(o.status === 'active' || o.status === 'paused') && (
+                                <TouchableOpacity
+                                  onPress={() => toggleOfferStatus(o)}
+                                  style={styles.miniPill}
+                                >
+                                  <Text style={styles.miniPillText}>
+                                    {o.status === 'active' ? 'Jeda' : 'Aktifkan'}
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
+                              <TouchableOpacity onPress={() => void deleteOffer(o.id)} hitSlop={8}>
+                                <Trash2 size={15} color={COLORS.rose600} />
+                              </TouchableOpacity>
+                            </View>
                           )}
-                      </View>
+                        </View>
+                      </SwipeToDismissRow>
                     ))}
                   </View>
                 </>
@@ -939,18 +1036,24 @@ export function BusinessPortalScreen() {
                       Daftar Menu ({menuItems.length})
                     </Text>
                     {menuItems.map((m) => (
-                      <View key={m.id} style={styles.claimRow}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.claimTitle}>{m.name}</Text>
-                          <Text style={styles.claimMeta}>
-                            {m.category_label} •{' '}
-                            {m.is_free ? 'GRATIS (Rp 0)' : formatRupiah(m.price)}
-                          </Text>
+                      <SwipeToDismissRow
+                        key={m.id}
+                        dismissLabel="Arsipkan"
+                        onDismiss={() => deleteMenu(m.id)}
+                      >
+                        <View style={styles.claimRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.claimTitle}>{m.name}</Text>
+                            <Text style={styles.claimMeta}>
+                              {m.category_label} •{' '}
+                              {m.is_free ? 'GRATIS (Rp 0)' : formatRupiah(m.price)}
+                            </Text>
+                          </View>
+                          <TouchableOpacity onPress={() => deleteMenu(m.id)} hitSlop={8}>
+                            <Trash2 size={16} color={COLORS.rose600} />
+                          </TouchableOpacity>
                         </View>
-                        <TouchableOpacity onPress={() => deleteMenu(m.id)} hitSlop={8}>
-                          <Trash2 size={16} color={COLORS.rose600} />
-                        </TouchableOpacity>
-                      </View>
+                      </SwipeToDismissRow>
                     ))}
                   </View>
                 </>
@@ -997,15 +1100,27 @@ export function BusinessPortalScreen() {
                         </TouchableOpacity>
                       </View>
                     )}
-                    {branches.map((b) => (
-                      <View key={b.id} style={styles.claimRow}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.claimTitle}>{b.name}</Text>
-                          <Text style={styles.claimMeta}>
-                            {b.city} • {b.address}
-                          </Text>
+                    {branches.map((b, idx) => (
+                      <SwipeToDismissRow
+                        key={b.id}
+                        disabled={isStaff || idx === 0}
+                        dismissLabel="Arsipkan"
+                        onDismiss={() => deleteBranch(b.id)}
+                      >
+                        <View style={styles.claimRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.claimTitle}>{b.name}</Text>
+                            <Text style={styles.claimMeta}>
+                              {b.city} • {b.address}
+                            </Text>
+                          </View>
+                          {!isStaff && idx > 0 && (
+                            <TouchableOpacity onPress={() => void deleteBranch(b.id)} hitSlop={8}>
+                              <Trash2 size={15} color={COLORS.rose600} />
+                            </TouchableOpacity>
+                          )}
                         </View>
-                      </View>
+                      </SwipeToDismissRow>
                     ))}
                   </View>
 
@@ -1220,6 +1335,99 @@ export function BusinessPortalScreen() {
             />
             <View style={styles.scannerFrame} />
           </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={trashOpen}
+        animationType="slide"
+        onRequestClose={() => setTrashOpen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: '#F8FAFC', paddingTop: insets.top + 10 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 16,
+              paddingBottom: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: '#E2E8F0',
+              backgroundColor: '#FFFFFF',
+            }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A' }}>
+              Arsip Data Terhapus
+            </Text>
+            <TouchableOpacity onPress={() => setTrashOpen(false)} style={{ padding: 6 }}>
+              <X size={20} color="#475569" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={{ padding: 14, gap: 14 }}>
+            {trashLoading ? (
+              <>
+                <ListRowSkeleton />
+                <ListRowSkeleton />
+              </>
+            ) : trashData.offers.length +
+                trashData.branches.length +
+                trashData.menu_items.length ===
+              0 ? (
+              <View style={[styles.card, { alignItems: 'center', paddingVertical: 28 }]}>
+                <RotateCcw size={28} color={COLORS.green} />
+                <Text style={[styles.cardTitle, { marginTop: 8 }]}>Arsip Kosong</Text>
+                <Text style={styles.claimMeta}>
+                  Penawaran, cabang, atau menu yang diarsipkan dapat dipulihkan dari sini.
+                </Text>
+              </View>
+            ) : (
+              <>
+                {trashData.offers.map((o) => (
+                  <View key={`to-${o.id}`} style={styles.claimRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.claimTitle}>{o.title}</Text>
+                      <Text style={styles.claimMeta}>Penawaran • {o.benefit_label || 'Gratis'}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => void restoreTrashItem('offers', o.id, o.title)}
+                      style={styles.miniPill}
+                    >
+                      <Text style={styles.miniPillText}>Pulihkan</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+                {trashData.branches.map((b) => (
+                  <View key={`tb-${b.id}`} style={styles.claimRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.claimTitle}>{b.name}</Text>
+                      <Text style={styles.claimMeta}>Cabang • {b.city || ''}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => void restoreTrashItem('branches', b.id, b.name)}
+                      style={styles.miniPill}
+                    >
+                      <Text style={styles.miniPillText}>Pulihkan</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+                {trashData.menu_items.map((m) => (
+                  <View key={`tm-${m.id}`} style={styles.claimRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.claimTitle}>{m.name}</Text>
+                      <Text style={styles.claimMeta}>Menu • {m.category_label || ''}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => void restoreTrashItem('menu-items', m.id, m.name)}
+                      style={styles.miniPill}
+                    >
+                      <Text style={styles.miniPillText}>Pulihkan</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </>
+            )}
+          </ScrollView>
         </View>
       </Modal>
     </View>

@@ -294,6 +294,237 @@ class CatalogController extends Controller
         ]);
     }
 
+    public function searchSuggest(Request $request): JsonResponse
+    {
+        $rawQuery = trim((string) $request->query('q', ''));
+        $queryLower = mb_strtolower($rawQuery);
+        $limit = max(3, min(12, (int) $request->query('limit', 6)));
+
+        $activeOffers = Offer::with([
+            'category:id,slug,name,accent_color,status',
+            'partner:id,uid,name,slug,business_type,rating,logo_url,cover_url',
+            'branches:id,partner_id,city',
+        ])
+            ->where('status', 'active')
+            ->whereHas('category', fn ($q) => $q->where('status', 'active'))
+            ->orderByRaw('(claimed_new_count + claimed_returning_count) DESC')
+            ->limit(80)
+            ->get();
+
+        $activePartners = Partner::with(['branches:id,partner_id,city'])
+            ->where('status', 'active')
+            ->orderByDesc('rating')
+            ->orderByDesc('review_count')
+            ->limit(50)
+            ->get();
+
+        $activeCategories = Category::where('status', 'active')
+            ->orderBy('sort_order')
+            ->get(['id', 'slug', 'name', 'tagline', 'accent_color']);
+
+        $trendingQueries = [
+            'Ayam Geprek',
+            'Kopi Susu',
+            'Karaoke Gratis',
+            'Biliar',
+            'Dimsum',
+            'Spa & Relaksasi',
+        ];
+
+        $formatOffer = fn (Offer $o) => [
+            'id' => $o->id,
+            'uid' => $o->uid,
+            'slug' => $o->slug,
+            'title' => $o->title,
+            'benefit_label' => $o->benefit_label,
+            'subcategory' => $o->subcategory,
+            'image_url' => $o->image_url,
+            'partner_name' => $o->partner?->name,
+            'category_slug' => $o->category?->slug,
+            'city' => $o->branches->first()?->city,
+            'quota_remaining' => (int) $o->quota_remaining,
+        ];
+
+        $formatPartner = fn (Partner $p) => [
+            'id' => $p->id,
+            'uid' => $p->uid,
+            'slug' => $p->slug,
+            'name' => $p->name,
+            'business_type' => $p->business_type,
+            'logo_url' => $p->logo_url ?: $p->cover_url,
+            'rating' => (float) $p->rating,
+            'city' => $p->branches->first()?->city,
+        ];
+
+        if ($queryLower === '') {
+            return response()->json([
+                'query' => '',
+                'offers' => $activeOffers->take($limit)->map($formatOffer)->values(),
+                'partners' => $activePartners->take(4)->map($formatPartner)->values(),
+                'categories' => $activeCategories,
+                'trending_queries' => $trendingQueries,
+                'did_you_mean' => [],
+                'alternatives' => [],
+                'is_fuzzy_match' => false,
+            ]);
+        }
+
+        $queryTokens = array_values(array_filter(preg_split('/\s+/', $queryLower) ?: []));
+
+        $scoredOffers = $activeOffers->map(function (Offer $o) use ($queryLower, $queryTokens) {
+            $hay = mb_strtolower(implode(' ', array_filter([
+                $o->title,
+                $o->subcategory,
+                $o->benefit_label,
+                $o->partner?->name,
+                $o->category?->name,
+            ])));
+            $score = $this->scoreSearchText($queryLower, $queryTokens, $hay, mb_strtolower($o->title));
+
+            return ['item' => $o, 'score' => $score];
+        })
+            ->filter(fn ($row) => $row['score'] > 0)
+            ->sortByDesc('score')
+            ->values();
+
+        $scoredPartners = $activePartners->map(function (Partner $p) use ($queryLower, $queryTokens) {
+            $hay = mb_strtolower(implode(' ', array_filter([
+                $p->name,
+                $p->business_type,
+                $p->description,
+            ])));
+            $score = $this->scoreSearchText($queryLower, $queryTokens, $hay, mb_strtolower($p->name));
+
+            return ['item' => $p, 'score' => $score];
+        })
+            ->filter(fn ($row) => $row['score'] > 0)
+            ->sortByDesc('score')
+            ->values();
+
+        $scoredCategories = $activeCategories->filter(function (Category $c) use ($queryLower, $queryTokens) {
+            $hay = mb_strtolower($c->name.' '.$c->slug.' '.$c->tagline);
+
+            return $this->scoreSearchText($queryLower, $queryTokens, $hay, mb_strtolower($c->name)) > 0;
+        })->values();
+
+        $hasExact = $scoredOffers->contains(fn ($r) => $r['score'] >= 50)
+            || $scoredPartners->contains(fn ($r) => $r['score'] >= 50);
+
+        $didYouMean = [];
+        if (! $hasExact) {
+            $candidates = collect()
+                ->merge($activeOffers->pluck('title'))
+                ->merge($activeOffers->pluck('subcategory'))
+                ->merge($activePartners->pluck('name'))
+                ->merge($trendingQueries)
+                ->filter()
+                ->unique();
+
+            $didYouMean = $candidates
+                ->map(function (string $term) use ($queryLower) {
+                    $termLower = mb_strtolower($term);
+                    $bestDist = $this->bestFuzzyDistance($queryLower, $termLower);
+
+                    return ['term' => $term, 'dist' => $bestDist];
+                })
+                ->filter(fn ($row) => $row['dist'] <= 3)
+                ->sortBy('dist')
+                ->pluck('term')
+                ->take(3)
+                ->values()
+                ->all();
+        }
+
+        $matchedOffers = $scoredOffers->take($limit)->pluck('item')->map($formatOffer)->values();
+        $matchedPartners = $scoredPartners->take(4)->pluck('item')->map($formatPartner)->values();
+
+        $alternatives = ($matchedOffers->isEmpty() && $matchedPartners->isEmpty())
+            ? $activeOffers->take(4)->map($formatOffer)->values()
+            : [];
+
+        return response()->json([
+            'query' => $rawQuery,
+            'offers' => $matchedOffers,
+            'partners' => $matchedPartners,
+            'categories' => $scoredCategories,
+            'trending_queries' => $trendingQueries,
+            'did_you_mean' => $didYouMean,
+            'alternatives' => $alternatives,
+            'is_fuzzy_match' => ! $hasExact && ($matchedOffers->isNotEmpty() || $matchedPartners->isNotEmpty()),
+        ]);
+    }
+
+    /**
+     * Score exact, substring, prefix, and typo-tolerant fuzzy similarity for Indonesian queries.
+     *
+     * @param  array<int, string>  $queryTokens
+     */
+    private function scoreSearchText(string $queryLower, array $queryTokens, string $haystack, string $primaryLower): int
+    {
+        if ($primaryLower === $queryLower) {
+            return 100;
+        }
+        if (str_starts_with($primaryLower, $queryLower)) {
+            return 90;
+        }
+        if (str_contains($haystack, $queryLower)) {
+            return 75;
+        }
+
+        $hayTokens = array_values(array_filter(preg_split('/[\s\-\/&,.()]+/', $haystack) ?: []));
+        if ($queryTokens === [] || $hayTokens === []) {
+            return 0;
+        }
+
+        $matchedTokens = 0;
+        $fuzzyScore = 0;
+        foreach ($queryTokens as $qt) {
+            $tokenScore = 0;
+            foreach ($hayTokens as $ht) {
+                if ($ht === $qt) {
+                    $tokenScore = max($tokenScore, 45);
+                } elseif (str_starts_with($ht, $qt) || str_contains($ht, $qt)) {
+                    $tokenScore = max($tokenScore, 35);
+                } elseif (strlen($qt) >= 3 && strlen($ht) >= 3) {
+                    $maxDist = strlen($qt) <= 4 ? 1 : 2;
+                    $dist = levenshtein($qt, $ht);
+                    if ($dist <= $maxDist) {
+                        $tokenScore = max($tokenScore, 24 - ($dist * 6));
+                    }
+                }
+            }
+            if ($tokenScore > 0) {
+                $matchedTokens += 1;
+                $fuzzyScore += $tokenScore;
+            }
+        }
+
+        if ($matchedTokens === count($queryTokens)) {
+            return max(25, $fuzzyScore);
+        }
+
+        // Single-word typo fallback against multi-word phrase
+        if (count($queryTokens) === 1 && $matchedTokens > 0) {
+            return $fuzzyScore;
+        }
+
+        return 0;
+    }
+
+    private function bestFuzzyDistance(string $queryLower, string $termLower): int
+    {
+        $minDist = levenshtein($queryLower, $termLower);
+        $termWords = array_values(array_filter(preg_split('/[\s\-\/&,.()]+/', $termLower) ?: []));
+        foreach ($termWords as $word) {
+            $d = levenshtein($queryLower, $word);
+            if ($d < $minDist) {
+                $minDist = $d;
+            }
+        }
+
+        return $minDist;
+    }
+
     private function canInspectPartnerResource(?\App\Models\User $user, int $partnerId): bool
     {
         if (! $user) {

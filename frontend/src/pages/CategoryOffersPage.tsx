@@ -31,6 +31,7 @@ import {
 } from '../components/CategoryIcon';
 import { CityDropdown, CustomSelect } from '../components/CustomSelect';
 import { OfferCard } from '../components/OfferCard';
+import { ListRowSkeleton, OfferCardSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Offer } from '../types/gratoz';
@@ -1031,7 +1032,7 @@ export function CategoryOffersPage() {
           )}
 
           {/* Colorful Horizontal FUN Subcategory Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-3.5 px-3.5">
+          <div className="gratoz-snap-x flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-3.5 px-3.5">
             {FUN_CHIPS.map((chip) => {
               const active = funChip === chip.id;
               return (
@@ -1039,7 +1040,7 @@ export function CategoryOffersPage() {
                   key={chip.id}
                   type="button"
                   onClick={() => setFunChip(chip.id)}
-                  className={`gratoz-press px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
+                  className={`gratoz-snap-item gratoz-press px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
                     active
                       ? 'bg-violet-700 text-white shadow-xs'
                       : 'bg-white border border-slate-200/85 text-slate-800 hover:bg-violet-50/70'
@@ -1082,7 +1083,7 @@ export function CategoryOffersPage() {
           {loading ? (
             <div className="space-y-2.5">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-[114px] rounded-2xl bg-white border border-violet-100 animate-pulse" />
+                <ListRowSkeleton key={i} />
               ))}
             </div>
           ) : filteredFunOffers.length === 0 ? (
@@ -1437,7 +1438,7 @@ export function CategoryOffersPage() {
         {loading ? (
           <div className="grid grid-cols-2 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-[132px] rounded-2xl bg-white border border-slate-100 animate-pulse" />
+              <ListRowSkeleton key={i} />
             ))}
           </div>
         ) : filteredFoodOffers.length === 0 ? (
@@ -1802,7 +1803,7 @@ export function CategoryOffersPage() {
           )}
 
           {/* Colorful Horizontal Subcategory Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-3.5 px-3.5">
+          <div className="gratoz-snap-x flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-3.5 px-3.5">
             {FOOD_CHIPS.map((chip) => {
               const active = foodChip === chip.id;
               const Icon = chip.icon;
@@ -1811,7 +1812,7 @@ export function CategoryOffersPage() {
                   key={chip.id}
                   type="button"
                   onClick={() => setFoodChip(chip.id)}
-                  className={`gratoz-press px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
+                  className={`gratoz-snap-item gratoz-press px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
                     active
                       ? 'bg-[#0B7A4B] text-white shadow-xs'
                       : 'bg-white border border-slate-200/85 text-slate-800 hover:bg-slate-50'
@@ -1856,7 +1857,7 @@ export function CategoryOffersPage() {
           {loading ? (
             <div className="space-y-2.5">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-[108px] rounded-2xl bg-white border border-slate-100 animate-pulse" />
+                <ListRowSkeleton key={i} />
               ))}
             </div>
           ) : filteredFoodOffers.length === 0 ? (
@@ -1922,13 +1923,13 @@ export function CategoryOffersPage() {
 
       {/* Filter & Search Bar */}
       <div className={`flex ${isMobileView ? 'flex-col gap-2.5' : 'flex-row items-center justify-between gap-3'}`}>
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="gratoz-snap-x flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {chips.map((chip) => (
             <button
               key={chip}
               type="button"
               onClick={() => setSubcategory(chip)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+              className={`gratoz-snap-item px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                 subcategory === chip
                   ? isFun
                     ? 'bg-violet-600 text-white shadow-xs'
@@ -1974,7 +1975,7 @@ export function CategoryOffersPage() {
       {loading ? (
         <div className={`grid gap-4 ${isMobileView ? 'grid-cols-1' : 'grid-cols-3'}`}>
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-52 rounded-2xl bg-white border border-slate-100 animate-pulse" />
+            <OfferCardSkeleton key={i} />
           ))}
         </div>
       ) : (isFood ? filteredFoodOffers : offers).length === 0 ? (

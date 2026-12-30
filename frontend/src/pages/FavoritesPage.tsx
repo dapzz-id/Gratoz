@@ -14,6 +14,9 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { FoodGlyph } from '../components/CategoryIcon';
+import { PullToRefresh } from '../components/PullToRefresh';
+import { ListRowSkeleton } from '../components/Skeleton';
+import { SwipeToDismissRow } from '../components/SwipeToDismissRow';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Offer } from '../types/gratoz';
@@ -47,6 +50,12 @@ export function FavoritesPage() {
   const [favorites, setFavorites] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<FavoriteFilterTab>('all');
+
+  const loadFavorites = async () => {
+    if (!user) return;
+    const res = await apiRequest<{ favorites: Offer[] }>('/favorites');
+    setFavorites(res.favorites);
+  };
 
   useEffect(() => {
     if (!user) {
@@ -173,7 +182,7 @@ export function FavoritesPage() {
   ];
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F7FAF8]">
+    <PullToRefresh onRefresh={loadFavorites} className="flex-1 flex flex-col bg-[#F7FAF8]">
       {mobileHeader}
 
       <div
@@ -388,10 +397,7 @@ export function FavoritesPage() {
         {loading ? (
           <div className="space-y-2.5">
             {[1, 2, 3].map((item) => (
-              <div
-                key={item}
-                className="h-[104px] rounded-2xl bg-white border border-slate-100 animate-pulse"
-              />
+              <ListRowSkeleton key={item} />
             ))}
           </div>
         ) : favorites.length === 0 ? (
@@ -439,10 +445,14 @@ export function FavoritesPage() {
               const unit = getQuotaUnit(offer);
 
               return (
-                <article
+                <SwipeToDismissRow
                   key={offer.id}
-                  className="gratoz-press bg-white rounded-2xl border border-slate-200/85 shadow-[0_6px_18px_-12px_rgba(15,23,42,0.16)] hover:shadow-md hover:border-emerald-200/80 transition overflow-hidden flex items-center min-h-[96px]"
+                  dismissLabel="Hapus Favorit"
+                  onDismiss={() => handleToggleFavorite(offer.id)}
                 >
+                  <article
+                    className="gratoz-press bg-white rounded-2xl border border-slate-200/85 shadow-[0_6px_18px_-12px_rgba(15,23,42,0.16)] hover:shadow-md hover:border-emerald-200/80 transition overflow-hidden flex items-center min-h-[96px]"
+                  >
                   {/* Full-bleed Left Photo + Category Pill + Partner Emblem */}
                   <Link
                     to={`/offers/${offer.slug}`}
@@ -531,7 +541,8 @@ export function FavoritesPage() {
                       <ChevronRight className="w-4 h-4 text-[#044B2F] shrink-0 -mr-0.5" />
                     </Link>
                   </div>
-                </article>
+                  </article>
+                </SwipeToDismissRow>
               );
             })}
           </div>
@@ -549,10 +560,14 @@ export function FavoritesPage() {
               const unit = getQuotaUnit(offer);
 
               return (
-                <article
+                <SwipeToDismissRow
                   key={offer.id}
-                  className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_14px_-10px_rgba(15,23,42,0.18)] hover:shadow-md transition p-2.5 flex items-center gap-2.5 sm:gap-3"
+                  dismissLabel="Hapus Favorit"
+                  onDismiss={() => handleToggleFavorite(offer.id)}
                 >
+                  <article
+                    className="gratoz-press bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_14px_-10px_rgba(15,23,42,0.18)] hover:shadow-md transition p-2.5 flex items-center gap-2.5 sm:gap-3"
+                  >
                   {/* Thumbnail + Category Badge + Partner Emblem */}
                   <Link
                     to={`/offers/${offer.slug}`}
@@ -641,7 +656,8 @@ export function FavoritesPage() {
                       <ChevronRight className="w-3 h-3 text-[#044B2F] shrink-0 -mr-0.5" />
                     </Link>
                   </div>
-                </article>
+                  </article>
+                </SwipeToDismissRow>
               );
             })}
           </div>
@@ -659,6 +675,6 @@ export function FavoritesPage() {
           </div>
         )}
       </div>
-    </div>
+    </PullToRefresh>
   );
 }

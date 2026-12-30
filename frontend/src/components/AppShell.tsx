@@ -24,6 +24,7 @@ import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { FoodGlyph, FunTicketsGlyph } from './CategoryIcon';
 import { CityDropdown } from './CustomSelect';
+import { CommandPaletteModal, openCommandPalette } from './CommandPaletteModal';
 import { GratozLogo } from './GratozLogo';
 import { LegalConsentModal } from './LegalConsentModal';
 import { useUserGuide } from './UserGuideModal';
@@ -206,6 +207,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {children}
           </div>
         </main>
+        <CommandPaletteModal />
       </div>
     );
   }
@@ -235,7 +237,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <GratozLogo mini subtitle="Gratis untuk Semua" />
             </Link>
 
-            <div className="flex items-center justify-end gap-2 min-w-0 flex-1">
+            <div className="flex items-center justify-end gap-1.5 min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => openCommandPalette()}
+                aria-label="Cari penawaran, mitra, atau perintah"
+                className="w-9 h-9 rounded-full bg-white hover:bg-emerald-50 border border-slate-200/80 shadow-2xs text-slate-700 hover:text-[#0B7A4B] flex items-center justify-center transition shrink-0 cursor-pointer"
+              >
+                <Search className="w-[17px] h-[17px] stroke-[2.1]" />
+              </button>
+
               <CityDropdown compact />
 
               <Link
@@ -408,6 +419,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           );
         })()}
+        <CommandPaletteModal />
       </div>
     );
 
@@ -529,6 +541,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   >
                     Lihat Semua Kategori →
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      openCommandPalette(searchTerm);
+                    }}
+                    className="w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] text-[11.5px] font-extrabold flex items-center justify-between transition cursor-pointer"
+                  >
+                    <span>Pencarian Cerdas &amp; Aksi Cepat</span>
+                    <kbd className="px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-[10px]">
+                      Ctrl+K
+                    </kbd>
+                  </button>
                 </div>
               )}
             </div>
@@ -558,8 +583,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           </nav>
 
-          {/* Right: Location Pill, Notification Bell, Account Pill */}
+          {/* Right: Quick Search Trigger (Ctrl+K), Location Pill, Notification Bell, Account Pill */}
           <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => openCommandPalette()}
+              title="Pencarian Cerdas & Command Palette (Ctrl+K / Cmd+K)"
+              className="hidden xl:inline-flex items-center gap-2 px-3 py-2 rounded-full border border-slate-200/90 hover:border-emerald-300 bg-slate-50/90 hover:bg-white text-xs text-slate-500 hover:text-slate-800 transition cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5 text-[#0B7A4B]" />
+              <span className="font-semibold">Cari cepat...</span>
+              <kbd className="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600">
+                Ctrl+K
+              </kbd>
+            </button>
+
             <CityDropdown />
 
             <Link
@@ -765,6 +803,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         submitting={savingConsent}
         onAgreed={handleMandatoryConsent}
       />
+      <CommandPaletteModal />
     </div>
   );
 }

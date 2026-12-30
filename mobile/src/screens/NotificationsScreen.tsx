@@ -31,6 +31,8 @@ import {
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { GratozSmileWordmark } from '../components/CategoryIcon';
+import { ListRowSkeleton } from '../components/Skeleton';
+import { SwipeToDismissRow } from '../components/SwipeToDismissRow';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -260,6 +262,18 @@ export function NotificationsScreen() {
     }
   };
 
+  const dismissNotification = async (n: AppNotification) => {
+    setItems((prev) => prev.filter((item) => item.id !== n.id));
+    try {
+      await apiRequest(`/notifications/${n.id}`, { method: 'DELETE' });
+      await refreshUnreadNotifications();
+      showToast('Notifikasi diarsipkan.', 'info');
+    } catch (e: unknown) {
+      setItems((prev) => [n, ...prev]);
+      showToast(e instanceof Error ? e.message : 'Gagal menghapus notifikasi.', 'error');
+    }
+  };
+
   const classified = useMemo(
     () => items.map((n) => ({ item: n, tab: classifyTab(n) })),
     [items]
@@ -393,8 +407,10 @@ export function NotificationsScreen() {
           </View>
 
           {loading ? (
-            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-              <ActivityIndicator size="large" color={COLORS.green} />
+            <View style={{ paddingVertical: 8 }}>
+              <ListRowSkeleton />
+              <ListRowSkeleton />
+              <ListRowSkeleton />
             </View>
           ) : filtered.length === 0 ? (
             <View style={styles.emptyCard}>
@@ -412,15 +428,19 @@ export function NotificationsScreen() {
                   n.data?.voucher_uid || n.data?.voucher_id || n.data?.offer_slug
                 );
                 return (
-                  <TouchableOpacity
+                  <SwipeToDismissRow
                     key={n.id}
-                    activeOpacity={0.88}
-                    onPress={() => handlePressNotif(n)}
-                    style={[
-                      styles.notifCard,
-                      { backgroundColor: st.cardBg, borderColor: st.border },
-                    ]}
+                    dismissLabel="Arsipkan"
+                    onDismiss={() => dismissNotification(n)}
                   >
+                    <TouchableOpacity
+                      activeOpacity={0.88}
+                      onPress={() => handlePressNotif(n)}
+                      style={[
+                        styles.notifCard,
+                        { backgroundColor: st.cardBg, borderColor: st.border },
+                      ]}
+                    >
                     <View
                       style={[styles.emblemCircle, { backgroundColor: st.circleBg }]}
                     >
@@ -477,7 +497,8 @@ export function NotificationsScreen() {
                         )}
                       </View>
                     </View>
-                  </TouchableOpacity>
+                    </TouchableOpacity>
+                  </SwipeToDismissRow>
                 );
               })}
             </View>

@@ -1107,7 +1107,173 @@ class BusinessController extends Controller
         $menuItem->delete();
 
         return response()->json([
-            'message' => 'Menu berhasil dihapus dari profil mitra.',
+            'message' => 'Menu berhasil dipindahkan ke arsip terhapus (dapat dipulihkan).',
+        ]);
+    }
+
+    public function restoreMenuItem(Request $request, string $menuItemKey): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik atau admin mitra yang dapat memulihkan menu.');
+        }
+
+        $menuItem = PartnerMenuItem::withTrashed()->where('id', (int) $menuItemKey)->firstOrFail();
+        if (! $partners->pluck('id')->contains($menuItem->partner_id)) {
+            abort(403, 'Anda tidak mengelola menu mitra tersebut.');
+        }
+
+        if ($menuItem->trashed()) {
+            $menuItem->restore();
+        }
+
+        return response()->json([
+            'message' => 'Menu berhasil dipulihkan.',
+            'menu_item' => $menuItem->fresh(),
+        ]);
+    }
+
+    public function trash(Request $request): JsonResponse
+    {
+        [, $scopedPartnerIds] = $this->resolveScopedFilters($request);
+
+        $offers = Offer::onlyTrashed()
+            ->with(['category:id,slug,name,accent_color', 'partner:id,name'])
+            ->whereIn('partner_id', $scopedPartnerIds)
+            ->orderByDesc('deleted_at')
+            ->get();
+
+        $branches = PartnerBranch::onlyTrashed()
+            ->with('partner:id,name')
+            ->whereIn('partner_id', $scopedPartnerIds)
+            ->orderByDesc('deleted_at')
+            ->get();
+
+        $menuItems = PartnerMenuItem::onlyTrashed()
+            ->with('partner:id,name')
+            ->whereIn('partner_id', $scopedPartnerIds)
+            ->orderByDesc('deleted_at')
+            ->get();
+
+        return response()->json([
+            'offers' => $offers,
+            'branches' => $branches,
+            'menu_items' => $menuItems,
+        ]);
+    }
+
+    public function destroyOffer(Request $request, Offer $offer): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik atau admin mitra yang dapat menghapus penawaran.');
+        }
+        if (! $partners->pluck('id')->contains($offer->partner_id)) {
+            abort(403, 'Anda tidak mengelola penawaran mitra tersebut.');
+        }
+
+        $oldStatus = $offer->status;
+        $offer->delete();
+
+        AuditLogger::log(
+            $request->user()->id,
+            'offer',
+            $offer->id,
+            'partner_soft_deleted_offer',
+            $oldStatus,
+            'trashed',
+            "Mitra mengarsipkan (soft delete) penawaran: {$offer->title}"
+        );
+
+        return response()->json([
+            'message' => 'Penawaran dipindahkan ke arsip terhapus dan dapat dipulihkan.',
+        ]);
+    }
+
+    public function restoreOffer(Request $request, string $offerKey): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik atau admin mitra yang dapat memulihkan penawaran.');
+        }
+
+        $offer = Offer::withTrashed()
+            ->where(Str::isUuid($offerKey) ? 'uid' : 'id', $offerKey)
+            ->firstOrFail();
+
+        if (! $partners->pluck('id')->contains($offer->partner_id)) {
+            abort(403, 'Anda tidak mengelola penawaran mitra tersebut.');
+        }
+
+        if ($offer->trashed()) {
+            $offer->restore();
+        }
+
+        AuditLogger::log(
+            $request->user()->id,
+            'offer',
+            $offer->id,
+            'partner_restored_offer',
+            'trashed',
+            $offer->status,
+            "Mitra memulihkan penawaran: {$offer->title}"
+        );
+
+        return response()->json([
+            'message' => 'Penawaran berhasil dipulihkan.',
+            'offer' => $offer->fresh(['category', 'partner', 'branches']),
+        ]);
+    }
+
+    public function destroyBranch(Request $request, PartnerBranch $branch): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik atau admin mitra yang dapat menghapus cabang.');
+        }
+        if (! $partners->pluck('id')->contains($branch->partner_id)) {
+            abort(403, 'Anda tidak mengelola cabang mitra tersebut.');
+        }
+
+        $remainingCount = PartnerBranch::where('partner_id', $branch->partner_id)
+            ->where('id', '!=', $branch->id)
+            ->count();
+
+        if ($remainingCount === 0) {
+            throw ValidationException::withMessages([
+                'branch' => ['Minimal 1 cabang utama harus tetap aktif untuk profil mitra.'],
+            ]);
+        }
+
+        $branch->delete();
+
+        return response()->json([
+            'message' => 'Cabang dipindahkan ke arsip terhapus dan dapat dipulihkan.',
+        ]);
+    }
+
+    public function restoreBranch(Request $request, string $branchKey): JsonResponse
+    {
+        [$partners, , $staff] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+            abort(403, 'Hanya pemilik atau admin mitra yang dapat memulihkan cabang.');
+        }
+
+        $branch = PartnerBranch::withTrashed()
+            ->where(Str::isUuid($branchKey) ? 'uid' : 'id', $branchKey)
+            ->firstOrFail();
+
+        if (! $partners->pluck('id')->contains($branch->partner_id)) {
+            abort(403, 'Anda tidak mengelola cabang mitra tersebut.');
+        }
+
+        if ($branch->trashed()) {
+            $branch->restore();
+        }
+
+        return response()->json([
+            'message' => 'Cabang berhasil dipulihkan.',
+            'branch' => $branch->fresh(),
         ]);
     }
 

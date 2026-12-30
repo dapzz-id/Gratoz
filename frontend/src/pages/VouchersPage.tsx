@@ -18,6 +18,8 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { GratozLogo } from '../components/GratozLogo';
+import { PullToRefresh } from '../components/PullToRefresh';
+import { ListRowSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Voucher } from '../types/gratoz';
@@ -50,6 +52,16 @@ export function VouchersPage() {
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [counts, setCounts] = useState({ active: 0, history: 0 });
   const [loading, setLoading] = useState(true);
+
+  const reloadVouchers = async () => {
+    if (!user) return;
+    const res = await apiRequest<{
+      vouchers: Voucher[];
+      counts: { active: number; history: number };
+    }>(`/vouchers?tab=${tab}`);
+    setVouchers(res.vouchers);
+    setCounts(res.counts);
+  };
 
   useEffect(() => {
     if (!user) {
@@ -138,7 +150,7 @@ export function VouchersPage() {
   // DESKTOP VIEW (Unified GRATOZ design matching Pusat Notifikasi with perforated voucher tickets)
   if (!isMobileView) {
     return (
-      <div className="flex-1 bg-[#F7FAF8]">
+      <PullToRefresh onRefresh={reloadVouchers} className="flex-1 bg-[#F7FAF8]">
         <div className="max-w-6xl mx-auto w-full px-6 py-4 space-y-4">
           {/* Desktop Sub-Header */}
           <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/75">
@@ -317,10 +329,7 @@ export function VouchersPage() {
               {loading ? (
                 <div className="space-y-3">
                   {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="h-[132px] rounded-2xl bg-white border border-slate-100 animate-pulse"
-                    />
+                    <ListRowSkeleton key={i} />
                   ))}
                 </div>
               ) : filteredVouchers.length === 0 ? (
@@ -603,13 +612,13 @@ export function VouchersPage() {
             </aside>
           </div>
         </div>
-      </div>
+      </PullToRefresh>
     );
   }
 
   // MOBILE VIEW (Aligned with Desktop perforated-ticket GRATOZ design)
   return (
-    <div className="flex-1 bg-[#F7FAF8] w-full flex flex-col">
+    <PullToRefresh onRefresh={reloadVouchers} className="flex-1 bg-[#F7FAF8] w-full flex flex-col">
       <div className="w-full max-w-lg mx-auto flex-1 flex flex-col px-3.5 py-3 space-y-3 pb-6">
         {/* Signature Emerald Wave Hero Banner (Mobile) */}
         <section
@@ -752,10 +761,7 @@ export function VouchersPage() {
         {loading ? (
           <div className="space-y-2.5">
             {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-[112px] rounded-[18px] bg-white border border-slate-100 animate-pulse"
-              />
+              <ListRowSkeleton key={i} />
             ))}
           </div>
         ) : filteredVouchers.length === 0 ? (
@@ -964,6 +970,6 @@ export function VouchersPage() {
           </Link>
         </div>
       </div>
-    </div>
+    </PullToRefresh>
   );
 }

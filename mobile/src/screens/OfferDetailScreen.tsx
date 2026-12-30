@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   Linking,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -31,6 +32,7 @@ import {
 import { apiRequest } from '../api/client';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { PartnerMapCard } from '../components/PartnerMapCard';
+import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getPlayIntegrityPayload } from '../lib/playIntegrity';
@@ -64,6 +66,7 @@ export function OfferDetailScreen() {
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
   const [partySize, setPartySize] = useState<number>(1);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [claiming, setClaiming] = useState(false);
 
   const loadDetail = useCallback(async () => {
@@ -99,6 +102,7 @@ export function OfferDetailScreen() {
       showToast(e instanceof Error ? e.message : 'Penawaran tidak ditemukan', 'error');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [selectedBranchId, selectedDate, selectedSlot, showToast, slug, userCoords]);
 
@@ -160,8 +164,10 @@ export function OfferDetailScreen() {
     return (
       <View style={styles.root}>
         <MobileGlobalHeader />
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={COLORS.green} />
+        <View style={{ padding: 14, gap: 12 }}>
+          <HeroBannerSkeleton />
+          <ListRowSkeleton />
+          <ListRowSkeleton />
         </View>
       </View>
     );
@@ -222,6 +228,17 @@ export function OfferDetailScreen() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: 112 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void loadDetail();
+            }}
+            colors={[COLORS.green]}
+            tintColor={COLORS.green}
+          />
+        }
       >
         {/* Hero Photo */}
         <View style={styles.heroWrap}>

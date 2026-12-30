@@ -4,6 +4,7 @@ import {
   Image,
   Linking,
   Modal,
+  RefreshControl,
   ScrollView,
   Share,
   StyleSheet,
@@ -37,6 +38,7 @@ import { apiRequest, WEB_ORIGIN } from '../api/client';
 import { GratozLogo } from '../components/GratozLogo';
 import { OfferCard } from '../components/OfferCard';
 import { PartnerMapCard } from '../components/PartnerMapCard';
+import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -58,6 +60,7 @@ export function PublicPartnerScreen() {
 
   const [partner, setPartner] = useState<PartnerSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [subTab, setSubTab] = useState<PublicTab>('menu');
   const [menuFilter, setMenuFilter] = useState<'all' | 'free' | 'paid'>('all');
   const [catFilter, setCatFilter] = useState('Semua');
@@ -75,6 +78,7 @@ export function PublicPartnerScreen() {
       setPartner(null);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [slug, showToast]);
 
@@ -120,8 +124,10 @@ export function PublicPartnerScreen() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.green} />
+      <View style={[styles.root, { padding: 14, paddingTop: insets.top + 16, gap: 12 }]}>
+        <HeroBannerSkeleton />
+        <ListRowSkeleton />
+        <ListRowSkeleton />
       </View>
     );
   }
@@ -267,7 +273,21 @@ export function PublicPartnerScreen() {
         })}
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void loadPartner();
+            }}
+            colors={[COLORS.green]}
+            tintColor={COLORS.green}
+          />
+        }
+      >
         {subTab === 'menu' && (
           <>
             <View style={styles.searchBox}>

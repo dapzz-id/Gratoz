@@ -29,6 +29,7 @@ import {
   Star,
   Store,
   Ticket,
+  Trash2,
   TrendingUp,
   UserPlus,
   Users,
@@ -48,6 +49,7 @@ import { ManageOffersSection } from '../../components/ManageOffersSection';
 import { ManageStaffSection } from '../../components/ManageStaffSection';
 import { OfferDetailPartnerView } from '../../components/OfferDetailPartnerView';
 import { PartnerProfileSection } from '../../components/PartnerProfileSection';
+import { PartnerTrashModal } from '../../components/PartnerTrashModal';
 import { ReportsAnalyticsSection } from '../../components/ReportsAnalyticsSection';
 import { StaffMitraPortal } from '../../components/StaffMitraPortal';
 import { VoucherUsageSection } from '../../components/VoucherUsageSection';
@@ -586,6 +588,7 @@ export function BusinessPortalPage() {
 
   // Create Offer Multi-Step Wizard Modal State (OW-06..10)
   const [showCreateOffer, setShowCreateOffer] = useState(false);
+  const [showTrashModal, setShowTrashModal] = useState(false);
 
 
   const loadAll = async () => {
@@ -1466,6 +1469,30 @@ export function BusinessPortalPage() {
     }
   };
 
+  const handleDeleteOffer = async (offerId: number) => {
+    try {
+      const res = await apiRequest<{ message: string }>(`/business/offers/${offerId}`, {
+        method: 'DELETE',
+      });
+      showToast(res.message || 'Penawaran diarsipkan.', 'info');
+      loadAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengarsipkan penawaran', 'error');
+    }
+  };
+
+  const handleDeleteBranch = async (branchId: number) => {
+    try {
+      const res = await apiRequest<{ message: string }>(`/business/branches/${branchId}`, {
+        method: 'DELETE',
+      });
+      showToast(res.message || 'Cabang diarsipkan.', 'info');
+      loadAll();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengarsipkan cabang', 'error');
+    }
+  };
+
   const dashOfferNeedle = dashOfferSearch.trim().toLowerCase();
   const filteredDashOffers = (dashboard?.active_offers || []).filter((o) => {
     if (!dashOfferNeedle) return true;
@@ -2252,6 +2279,15 @@ export function BusinessPortalPage() {
             {canManageOffers && (
               <>
                 <span className="h-6 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => setShowTrashModal(true)}
+                  title="Arsip Data Terhapus"
+                  className="gratoz-press px-3 py-2 rounded-xl border border-slate-200 hover:bg-amber-50 hover:border-amber-300 text-slate-700 hover:text-amber-900 text-[12px] font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition whitespace-nowrap"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Arsip</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowCreateOffer(true)}
@@ -3267,6 +3303,8 @@ export function BusinessPortalPage() {
             setTab('offer_detail');
           }}
           onChangeStatus={handleOfferStatus}
+          onDeleteOffer={handleDeleteOffer}
+          onOpenTrash={() => setShowTrashModal(true)}
           page={offersPage}
           pageSize={offersPageSize}
           onPageChange={setOffersPage}
@@ -3361,6 +3399,8 @@ export function BusinessPortalPage() {
           onRefresh={loadAll}
           onBack={() => setTab('dashboard')}
           onNavigateMenu={(target) => setTab(target)}
+          onDeleteBranch={handleDeleteBranch}
+          onOpenTrash={() => setShowTrashModal(true)}
           onOpenProfile={() => setTab('profile')}
           onOpenPerformance={() => {
             setActiveBranchId('all');
@@ -3478,6 +3518,12 @@ export function BusinessPortalPage() {
           setShowCreateOffer(false);
           setTab(nextTab);
         }}
+      />
+
+      <PartnerTrashModal
+        open={showTrashModal}
+        onClose={() => setShowTrashModal(false)}
+        onRestored={loadAll}
       />
 
       {loading && <div className="text-xs text-slate-400">Memuat pembaruan data...</div>}

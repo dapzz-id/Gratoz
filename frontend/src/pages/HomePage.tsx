@@ -30,9 +30,11 @@ import {
   FunTicketsGlyph,
 } from '../components/CategoryIcon';
 import { ComingSoonModal } from '../components/ComingSoonModal';
+import { openCommandPalette } from '../components/CommandPaletteModal';
 import { CityDropdown } from '../components/CustomSelect';
 import { GratozLogo } from '../components/GratozLogo';
 import { OfferCard } from '../components/OfferCard';
+import { ListRowSkeleton, OfferCardSkeleton, SkeletonBox } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Category, HomeBanner, Offer } from '../types/gratoz';
@@ -1084,10 +1086,9 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
         {loading ? (
           <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 pb-1">
             {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="w-[170px] h-[168px] shrink-0 rounded-2xl bg-white border border-slate-100 animate-pulse"
-              />
+              <div key={i} className="w-[172px] shrink-0">
+                <OfferCardSkeleton />
+              </div>
             ))}
           </div>
         ) : items.length === 0 ? (
@@ -1113,14 +1114,15 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
             </div>
           </div>
         ) : (
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-3.5 -mx-3.5 px-3.5 pb-1">
+          <div className="gratoz-snap-x flex gap-2.5 overflow-x-auto no-scrollbar scroll-px-3.5 -mx-3.5 px-3.5 pb-1">
             {items.slice(0, 10).map((offer) => (
-              <OfferCard
-                key={offer.id}
-                offer={offer}
-                layout="carousel"
-                onToggleFavorite={handleToggleFavorite}
-              />
+              <div key={offer.id} className="gratoz-snap-item shrink-0">
+                <OfferCard
+                  offer={offer}
+                  layout="carousel"
+                  onToggleFavorite={handleToggleFavorite}
+                />
+              </div>
             ))}
           </div>
         )}
@@ -1636,7 +1638,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                 </Link>
               </div>
 
-              <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 pb-1">
+              <div className="gratoz-snap-x flex gap-2 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 pb-1">
                 {orderedCats.map((cat) => {
                   const isActive = cat.status === 'active';
                   const lbl = MEMBER_CAT_LABEL[cat.slug] || cat.name;
@@ -1716,10 +1718,9 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
               {loading ? (
                 <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 pb-1">
                   {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="w-[184px] h-[196px] shrink-0 rounded-2xl bg-white border border-slate-100 animate-pulse"
-                    />
+                    <div key={i} className="w-[184px] shrink-0">
+                      <OfferCardSkeleton />
+                    </div>
                   ))}
                 </div>
               ) : offers.length === 0 ? (
@@ -1734,9 +1735,9 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                   </button>
                 </div>
               ) : (
-                <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-3.5 -mx-3.5 px-3.5 pb-1">
+                <div className="gratoz-snap-x flex gap-2.5 overflow-x-auto no-scrollbar scroll-px-3.5 -mx-3.5 px-3.5 pb-1">
                   {offers.slice(0, 12).map((offer) => (
-                    <div key={offer.id} className="w-[184px] shrink-0 snap-start flex flex-col">
+                    <div key={offer.id} className="w-[184px] shrink-0 gratoz-snap-item flex flex-col">
                       <OfferCard
                         offer={offer}
                         layout="member_card"
@@ -1959,37 +1960,41 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
           ) : (
             <div className="grid grid-cols-4 gap-2">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-24 rounded-2xl bg-white border border-slate-100 animate-pulse" />
+                <SkeletonBox key={i} className="h-24 rounded-2xl" />
               ))}
             </div>
           )}
         </section>
 
-        {/* Search Input placed neatly below categories so top matches Blueprint Image 1 */}
+        {/* Search Input opening Tokopedia-style Command Palette */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            navigate(
-              mobileSearch.trim()
-                ? `/category/food?q=${encodeURIComponent(mobileSearch.trim())}`
-                : '/categories'
-            );
+            openCommandPalette(mobileSearch.trim());
           }}
           className="relative"
         >
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#0B7A4B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={mobileSearch}
+            onFocus={() => openCommandPalette(mobileSearch)}
             onChange={(e) => setMobileSearch(e.target.value)}
-            placeholder="Cari penawaran, mitra, atau kategori..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-slate-200/80 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B]"
+            placeholder="Cari menu, mitra, atau ketik perintah cepat..."
+            className="w-full pl-10 pr-24 py-2.5 rounded-2xl bg-white border border-slate-200/80 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B]"
           />
+          <button
+            type="button"
+            onClick={() => openCommandPalette(mobileSearch)}
+            className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-xl bg-emerald-50 text-[#0B7A4B] text-[10px] font-extrabold cursor-pointer"
+          >
+            Cari Cerdas
+          </button>
         </form>
 
         {/* Horizontal Popular Offer Carousels matching Blueprint Image 1 */}
         <section ref={feedSectionRef} className="space-y-4 scroll-mt-16">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="gratoz-snap-x flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={enableRealtimeLocation}
@@ -2672,7 +2677,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
           {loading ? (
             <div className="grid grid-cols-2 gap-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-[152px] rounded-3xl bg-white border border-slate-100 animate-pulse" />
+                <ListRowSkeleton key={i} />
               ))}
             </div>
           ) : offers.length === 0 ? (
@@ -2906,7 +2911,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
           {loading ? (
             <div className="grid grid-cols-3 gap-4 flex-1">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-[256px] rounded-2xl bg-white border border-slate-100 animate-pulse" />
+                <OfferCardSkeleton key={i} />
               ))}
             </div>
           ) : desktopFoodOffers.length === 0 ? (
@@ -2989,7 +2994,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
         {loading ? (
           <div className="grid grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-[256px] rounded-2xl bg-white border border-violet-100 animate-pulse" />
+              <OfferCardSkeleton key={i} />
             ))}
           </div>
         ) : desktopFunOffers.length === 0 ? (

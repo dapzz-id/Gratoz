@@ -58,6 +58,8 @@ import { ComingSoonModal } from '../components/ComingSoonModal';
 import { GratozLogo } from '../components/GratozLogo';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { OfferCard } from '../components/OfferCard';
+import { SearchCommandModal } from '../components/SearchCommandModal';
+import { OfferCardSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -413,6 +415,7 @@ export function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [mobileSearch, setMobileSearch] = useState('');
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [comingSoonCat, setComingSoonCat] = useState<Category | null>(null);
   const [bannerIndex, setBannerIndex] = useState(0);
   const [memberDrawerOpen, setMemberDrawerOpen] = useState(false);
@@ -698,6 +701,14 @@ export function HomeScreen() {
           </View>
 
           <View style={styles.memberTopRight}>
+            <TouchableOpacity
+              onPress={() => setSearchModalOpen(true)}
+              style={styles.iconCircle32}
+              accessibilityLabel="Cari promo, mitra, atau perintah cepat"
+            >
+              <Search size={18} color={COLORS.forest} strokeWidth={2.2} />
+            </TouchableOpacity>
+
             <TouchableOpacity
               onPress={() => navigation.navigate('Notifications')}
               style={styles.iconCircle32}
@@ -1164,9 +1175,15 @@ export function HomeScreen() {
               </View>
 
               {loading ? (
-                <View style={styles.loadingPad}>
-                  <ActivityIndicator color={COLORS.green} />
-                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 10, paddingRight: 8 }}
+                >
+                  {[1, 2, 3].map((i) => (
+                    <OfferCardSkeleton key={i} width={184} />
+                  ))}
+                </ScrollView>
               ) : offers.length === 0 ? (
                 <View style={styles.emptyCard}>
                   <Text style={styles.emptyCardTitle}>
@@ -1185,6 +1202,8 @@ export function HomeScreen() {
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
+                  snapToInterval={194}
+                  decelerationRate="fast"
                   contentContainerStyle={{ gap: 10, paddingRight: 8 }}
                 >
                   {offers.slice(0, 12).map((offer) => (
@@ -1510,6 +1529,11 @@ export function HomeScreen() {
           visible={!!comingSoonCat}
           onClose={() => setComingSoonCat(null)}
         />
+        <SearchCommandModal
+          visible={searchModalOpen}
+          initialQuery={mobileSearch}
+          onClose={() => setSearchModalOpen(false)}
+        />
       </View>
     );
   }
@@ -1603,9 +1627,15 @@ export function HomeScreen() {
       </View>
 
       {loading ? (
-        <View style={styles.loadingPad}>
-          <ActivityIndicator color={COLORS.green} />
-        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 10, paddingRight: 8 }}
+        >
+          {[1, 2, 3].map((i) => (
+            <OfferCardSkeleton key={i} width={172} />
+          ))}
+        </ScrollView>
       ) : items.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.emptyCardTitle}>
@@ -1630,6 +1660,8 @@ export function HomeScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          snapToInterval={182}
+          decelerationRate="fast"
           contentContainerStyle={{ gap: 10, paddingRight: 8 }}
         >
           {items.slice(0, 10).map((offer) => (
@@ -1849,24 +1881,34 @@ export function HomeScreen() {
           )}
         </View>
 
-        {/* Search Input placed below categories matching Blueprint Image 1 */}
-        <View style={styles.guestSearchWrap}>
-          <Search size={16} color={COLORS.slate400} />
+        {/* Search Input opening Tokopedia-style Command Palette */}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => setSearchModalOpen(true)}
+          style={styles.guestSearchWrap}
+        >
+          <Search size={16} color={COLORS.green} />
           <TextInput
+            editable={false}
+            pointerEvents="none"
             value={mobileSearch}
-            onChangeText={setMobileSearch}
-            onSubmitEditing={() =>
-              navigation.navigate('CategoryOffers', {
-                slug: 'food',
-                query: mobileSearch.trim() || undefined,
-              })
-            }
-            returnKeyType="search"
-            placeholder="Cari penawaran, mitra, atau kategori..."
+            placeholder="Cari menu, mitra, atau perintah cepat..."
             placeholderTextColor={COLORS.slate400}
             style={styles.guestSearchInput}
           />
-        </View>
+          <View
+            style={{
+              backgroundColor: '#ECFDF5',
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 10,
+            }}
+          >
+            <Text style={{ fontSize: 10, fontWeight: '800', color: COLORS.green }}>
+              Cari Cerdas
+            </Text>
+          </View>
+        </TouchableOpacity>
 
         {/* Location chips + Horizontal Popular Offer Carousels */}
         <View style={{ gap: 14 }}>
@@ -1973,6 +2015,11 @@ export function HomeScreen() {
         category={comingSoonCat}
         visible={!!comingSoonCat}
         onClose={() => setComingSoonCat(null)}
+      />
+      <SearchCommandModal
+        visible={searchModalOpen}
+        initialQuery={mobileSearch}
+        onClose={() => setSearchModalOpen(false)}
       />
     </View>
   );

@@ -28,6 +28,8 @@ import { FunTicketsGlyph } from '../components/CategoryIcon';
 import { CustomSelect } from '../components/CustomSelect';
 import { GratozLogo } from '../components/GratozLogo';
 import { PartnerMapCard } from '../components/PartnerMapCard';
+import { PullToRefresh } from '../components/PullToRefresh';
+import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { EligibilityInfo, Offer, SlotAvailability, Voucher } from '../types/gratoz';
@@ -56,6 +58,23 @@ export function OfferDetailPage() {
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const mapSectionRef = useRef<HTMLDivElement>(null);
   const reviewsSectionRef = useRef<HTMLDivElement>(null);
+
+  const reloadOffer = async () => {
+    const qs = new URLSearchParams();
+    qs.set('date', selectedDate);
+    if (userCoords) {
+      qs.set('lat', String(userCoords.lat));
+      qs.set('lng', String(userCoords.lng));
+    }
+    const res = await apiRequest<{
+      offer: Offer;
+      eligibility: EligibilityInfo;
+      slot_availability: SlotAvailability[];
+    }>(`/offers/${slug}?${qs.toString()}`);
+    setOffer(res.offer);
+    setEligibility(res.eligibility);
+    setSlotAvailability(res.slot_availability || []);
+  };
 
   useEffect(() => {
     let active = true;
@@ -222,18 +241,20 @@ export function OfferDetailPage() {
   if (loading) {
     if (isMobileView) {
       return (
-        <div className="space-y-4 pb-6">
-          <div className="h-56 bg-slate-200 animate-pulse" />
-          <div className="px-4 space-y-3">
-            <div className="h-28 rounded-2xl bg-white border border-slate-100 animate-pulse" />
-            <div className="h-44 rounded-2xl bg-white border border-slate-100 animate-pulse" />
-          </div>
+        <div className="space-y-4 pb-6 px-3.5 pt-3">
+          <HeroBannerSkeleton />
+          <ListRowSkeleton />
+          <ListRowSkeleton />
         </div>
       );
     }
     return (
-      <div className="max-w-5xl mx-auto px-6 py-8">
-        <div className="h-96 rounded-3xl bg-white border border-slate-100 animate-pulse" />
+      <div className="max-w-5xl mx-auto px-6 py-8 space-y-4">
+        <HeroBannerSkeleton />
+        <div className="grid grid-cols-2 gap-4">
+          <ListRowSkeleton />
+          <ListRowSkeleton />
+        </div>
       </div>
     );
   }
@@ -539,7 +560,7 @@ export function OfferDetailPage() {
   // Clean Edge-to-Edge Native Mobile Layout
   if (isMobileView) {
     return (
-      <div className="pb-4">
+      <PullToRefresh onRefresh={reloadOffer} className="pb-4">
         {/* Full-bleed Hero Media */}
         <div className="relative h-56 w-full bg-slate-200 overflow-hidden">
           <img
@@ -630,12 +651,12 @@ export function OfferDetailPage() {
 
           {reviewsCardEl}
         </div>
-      </div>
+      </PullToRefresh>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto w-full px-6 py-4 space-y-6">
+    <PullToRefresh onRefresh={reloadOffer} className="max-w-6xl mx-auto w-full px-6 py-4 space-y-6">
       {/* Sub-header Bar matching Desktop Mockup */}
       <div className="flex items-center justify-between gap-4 pb-2 border-b border-slate-200/75">
         <div className="flex items-center gap-3 min-w-0">
@@ -1243,6 +1264,6 @@ export function OfferDetailPage() {
       <div ref={reviewsSectionRef} className="scroll-mt-24">
         {reviewsCardEl}
       </div>
-    </div>
+    </PullToRefresh>
   );
 }
