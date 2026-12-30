@@ -55,6 +55,7 @@ import {
   GratozSmileWordmark,
   StorefrontPartnerEmblem,
 } from '../components/CategoryIcon';
+import { useTabBarSpace } from '../components/CustomTabBar';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 import { GratozLogo } from '../components/GratozLogo';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
@@ -401,6 +402,7 @@ function MainBlueprintHeroBanner({
 }
 
 export function HomeScreen() {
+  const tabBarSpace = useTabBarSpace();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
@@ -794,7 +796,7 @@ export function HomeScreen() {
         </View>
 
         <ScrollView
-          contentContainerStyle={{ paddingBottom: 112 }}
+          contentContainerStyle={{ paddingBottom: tabBarSpace }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -1765,7 +1767,7 @@ export function HomeScreen() {
       <MobileGlobalHeader />
 
       <ScrollView
-        contentContainerStyle={styles.guestBody}
+        contentContainerStyle={[styles.guestBody, { paddingBottom: tabBarSpace }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -2110,7 +2112,7 @@ const styles = StyleSheet.create({
   fillImg: { width: '100%', height: '100%' },
 
   // Guest Mobile Home
-  guestBody: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 112, gap: 16 },
+  guestBody: { paddingHorizontal: 14, paddingTop: 12, gap: 16 },
   guestCarouselFrame: {
     borderRadius: 24,
     overflow: 'hidden',

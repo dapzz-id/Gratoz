@@ -249,6 +249,7 @@ export interface EligibilityInfo {
   reason: string | null;
   customer_segment: 'new_customer' | 'returning_customer';
   requires_login?: boolean;
+  claim_fee?: number;
 }
 
 export interface SlotAvailability {

@@ -31,6 +31,7 @@ import {
   Ticket,
 } from 'lucide-react-native';
 import { ApiError, apiRequest } from '../api/client';
+import { useTabBarSpace } from '../components/CustomTabBar';
 import { FoodGlyph } from '../components/CategoryIcon';
 import { ListRowSkeleton } from '../components/Skeleton';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
@@ -56,6 +57,7 @@ function getQuotaUnit(offer: Offer): string {
 }
 
 export function FavoritesScreen() {
+  const tabBarSpace = useTabBarSpace();
   const navigation = useNavigation<Nav>();
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -193,7 +195,7 @@ export function FavoritesScreen() {
       <MobileGlobalHeader />
 
       <ScrollView
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, { paddingBottom: tabBarSpace }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -523,7 +525,7 @@ const styles = StyleSheet.create({
   },
   guestBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
 
-  body: { padding: 14, paddingBottom: 115, gap: 12 },
+  body: { padding: 14, gap: 12 },
 
   heroBanner: {
     borderRadius: 20,

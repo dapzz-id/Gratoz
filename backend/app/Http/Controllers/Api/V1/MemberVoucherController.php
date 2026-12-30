@@ -15,7 +15,6 @@ use App\Services\PlayIntegrityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class MemberVoucherController extends Controller
@@ -39,9 +38,10 @@ class MemberVoucherController extends Controller
 
         $validated = $request->validate([
             'branch_id' => ['nullable', 'integer', 'exists:partner_branches,id'],
-            'reservation_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'reservation_date' => ['nullable', 'date', 'after_or_equal:'.now('Asia/Jakarta')->toDateString()],
             'reservation_slot' => ['nullable', 'string', 'max:60'],
             'party_size' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'confirmed_fee' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $voucher = $this->claimPolicyService->claim($request->user(), $offer, $validated);
@@ -56,6 +56,8 @@ class MemberVoucherController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        Voucher::expireOverdue(fn ($q) => $q->where('user_id', $request->user()->id));
+
         $tab = $request->query('tab', 'active');
         $query = Voucher::with([
             'offer:id,category_id,partner_id,title,slug,benefit_label,badge_text,image_url,requires_purchase,duration_minutes,terms',
@@ -102,8 +104,10 @@ class MemberVoucherController extends Controller
             abort(404, 'Voucher tidak ditemukan.');
         }
 
+        Voucher::expireOverdue(fn ($q) => $q->whereKey($voucher->id));
+
         return response()->json([
-            'voucher' => $voucher->load([
+            'voucher' => $voucher->refresh()->load([
                 'offer.category',
                 'partner',
                 'branch',
@@ -112,25 +116,29 @@ class MemberVoucherController extends Controller
         ]);
     }
 
+    /**
+     * The QR is static for the voucher's lifetime. Kept for older app versions, whose
+     * 5-minute countdown calls this endpoint.
+     */
     public function refreshQr(Request $request, Voucher $voucher): JsonResponse
     {
         if ($voucher->user_id !== $request->user()->id) {
             abort(404, 'Voucher tidak ditemukan.');
         }
 
+        Voucher::expireOverdue(fn ($q) => $q->whereKey($voucher->id));
+        $voucher->refresh();
+
         if (! in_array($voucher->status, ['active', 'pending'], true)) {
             throw ValidationException::withMessages([
-                'voucher' => ['QR dinamis hanya tersedia untuk voucher berstatus aktif atau pending.'],
+                'voucher' => ['QR hanya tersedia untuk voucher berstatus aktif atau pending.'],
             ]);
         }
 
-        $voucher->update([
-            'qr_token' => 'QR-' . Str::upper(Str::random(16)),
-            'qr_expires_at' => now()->addMinutes(5),
-        ]);
+        $voucher->update(['qr_expires_at' => $voucher->expires_at]);
 
         return response()->json([
-            'message' => 'QR verifikasi diperbarui.',
+            'message' => 'QR berlaku sampai voucher dipakai atau kedaluwarsa.',
             'qr_token' => $voucher->qr_token,
             'qr_expires_at' => $voucher->qr_expires_at,
         ]);
@@ -194,7 +202,7 @@ class MemberVoucherController extends Controller
         }, 3);
 
         return response()->json([
-            'message' => 'Voucher berhasil dibatalkan dan kuota dikembalikan.',
+            'message' => 'Voucher berhasil dibatalkan. Biaya klaim tidak dikembalikan.',
             'voucher' => $voucher->fresh(['offer.category', 'partner', 'branch']),
         ]);
     }

@@ -8,7 +8,6 @@ import {
   Info,
   Layers,
   MapPin,
-  RefreshCw,
   Share2,
   Ticket,
   User as UserIcon,
@@ -18,7 +17,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Link } from 'react-router-dom';
 import { FoodGlyph, FunTicketsGlyph } from './CategoryIcon';
 import type { Offer, Voucher } from '../types/gratoz';
-import { formatDateId, getOfferFallbackSvg } from '../utils/format';
+import { formatCountdown, formatDateId, formatDateTimeId, getOfferFallbackSvg } from '../utils/format';
 
 interface ClaimSuccessViewProps {
   voucher: Voucher;
@@ -27,16 +26,8 @@ interface ClaimSuccessViewProps {
   onCopyCode: (code: string) => void;
   onShare?: () => void;
   secondsLeft?: number;
-  refreshingQr?: boolean;
-  onRefreshQr?: () => void;
   compactHeader?: boolean;
   desktop?: boolean;
-}
-
-function formatTimer(sec: number) {
-  const m = Math.floor(sec / 60).toString().padStart(2, '0');
-  const s = (sec % 60).toString().padStart(2, '0');
-  return `${m}:${s}`;
 }
 
 export function ClaimSuccessView({
@@ -46,8 +37,6 @@ export function ClaimSuccessView({
   onCopyCode,
   onShare,
   secondsLeft,
-  refreshingQr,
-  onRefreshQr,
   compactHeader = true,
   desktop = false,
 }: ClaimSuccessViewProps) {
@@ -257,7 +246,7 @@ export function ClaimSuccessView({
                     </p>
                     <p className="flex items-center gap-2 text-[14px] text-slate-700">
                       <Calendar className="w-4 h-4 text-[#0B7A4B] shrink-0" />
-                      <span>s.d. {formatDateId(voucher.expires_at)}</span>
+                      <span>s.d. {formatDateTimeId(voucher.expires_at)}</span>
                     </p>
                     <p className="flex items-center gap-2 text-[14px] text-slate-700">
                       <Clock className="w-4 h-4 text-[#0B7A4B] shrink-0" />
@@ -374,22 +363,13 @@ export function ClaimSuccessView({
                 Tunjukkan QR ini kepada petugas saat pengambilan menu.
               </p>
 
-              {typeof secondsLeft === 'number' && onRefreshQr && (
+              {typeof secondsLeft === 'number' && (
                 <div className="flex items-center gap-2 text-xs text-slate-500">
                   <Clock className="w-3.5 h-3.5 text-[#0B7A4B]" />
                   <span>Berlaku</span>
-                  <span className={`font-mono font-extrabold ${secondsLeft < 60 ? 'text-rose-600' : 'text-[#044B2F]'}`}>
-                    {formatTimer(secondsLeft)}
+                  <span className={`font-mono font-extrabold ${secondsLeft < 3600 ? 'text-rose-600' : 'text-[#044B2F]'}`}>
+                    {formatCountdown(secondsLeft)}
                   </span>
-                  <button
-                    type="button"
-                    onClick={onRefreshQr}
-                    disabled={refreshingQr}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] font-bold cursor-pointer"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${refreshingQr ? 'animate-spin' : ''}`} />
-                    Perbarui
-                  </button>
                 </div>
               )}
             </div>
@@ -591,7 +571,7 @@ export function ClaimSuccessView({
               </p>
               <p className="flex items-center gap-1 text-[10px] text-slate-600">
                 <Calendar className="w-3 h-3 text-[#0B7A4B] shrink-0" />
-                <span>s.d. {formatDateId(voucher.expires_at)}</span>
+                <span>s.d. {formatDateTimeId(voucher.expires_at)}</span>
               </p>
               <p className="flex items-center gap-1 text-[10px] text-slate-600">
                 <Clock className="w-3 h-3 text-[#0B7A4B] shrink-0" />
@@ -685,22 +665,13 @@ export function ClaimSuccessView({
             Tunjukkan QR ini kepada petugas saat pengambilan menu.
           </p>
 
-          {typeof secondsLeft === 'number' && onRefreshQr && (
+          {typeof secondsLeft === 'number' && (
             <div className="flex items-center gap-2 text-[11px] text-slate-500">
               <Clock className="w-3.5 h-3.5 text-[#0B7A4B]" />
               <span>Berlaku</span>
-              <span className={`font-mono font-extrabold ${secondsLeft < 60 ? 'text-rose-600' : 'text-[#044B2F]'}`}>
-                {formatTimer(secondsLeft)}
+              <span className={`font-mono font-extrabold ${secondsLeft < 3600 ? 'text-rose-600' : 'text-[#044B2F]'}`}>
+                {formatCountdown(secondsLeft)}
               </span>
-              <button
-                type="button"
-                onClick={onRefreshQr}
-                disabled={refreshingQr}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-[#0B7A4B] font-bold cursor-pointer"
-              >
-                <RefreshCw className={`w-3 h-3 ${refreshingQr ? 'animate-spin' : ''}`} />
-                Perbarui
-              </button>
             </div>
           )}
         </div>

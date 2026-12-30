@@ -79,3 +79,11 @@ export function formatBadgeTitle(text: string): string {
   if (upper === 'UPGRADE') return 'Upgrade';
   return text;
 }
+
+/** Countdown such as "23:59:59", or "3 hari 04:05:06" for longer periods. */
+export function formatCountdown(totalSeconds: number): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const days = Math.floor(totalSeconds / 86400);
+  const time = `${pad(Math.floor((totalSeconds % 86400) / 3600))}:${pad(Math.floor((totalSeconds % 3600) / 60))}:${pad(totalSeconds % 60)}`;
+  return days > 0 ? `${days} hari ${time}` : time;
+}

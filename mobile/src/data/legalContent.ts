@@ -17,7 +17,7 @@ export interface LegalDocumentContent {
   sections: LegalSection[];
 }
 
-export const LEGAL_POLICY_VERSION = '2026-12-v1';
+export const LEGAL_POLICY_VERSION = '2026-12-v2';
 
 export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
   id: {
@@ -52,13 +52,14 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
       },
       {
         id: 'klaim-voucher',
-        heading: '3. Klaim Penawaran, Reservasi Slot & Penukaran QR Dinamis',
+        heading: '3. Klaim Penawaran, Reservasi Slot & Penukaran QR',
         paragraphs: [
           'Setiap penawaran di GRATOZ memiliki rincian transparansi manfaat (GRATIS murni atau syarat pembelian tertentu jika dicantumkan secara eksplisit), batas kuota harian/total, serta batas klaim per member.',
         ],
         bullets: [
           'Untuk penawaran kategori GRATOZ FUN yang membutuhkan reservasi slot waktu, persetujuan mitra dan kehadiran sesuai jadwal bersifat wajib.',
-          'Voucher menggunakan QR dinamis anti-screenshot dengan pembaruan berkala (sekitar setiap 5 menit). QR yang telah ditebus otomatis hangus dan tidak dapat digunakan kembali.',
+          'Voucher berlaku 24 jam sejak diklaim, atau sampai penawaran berakhir jika lebih cepat. Voucher reservasi berlaku sampai akhir hari reservasi. Voucher yang lewat masa berlakunya hangus dan biaya klaim tidak dikembalikan.',
+          'Setiap voucher memiliki satu QR yang tetap sama selama masa berlakunya dan hanya dapat ditukar satu kali. Jangan membagikan QR atau kode voucher Anda kepada orang lain.',
           'Mitra usaha berhak menolak penukaran apabila kode tidak valid, sudah kedaluwarsa, melewati kuota periode, atau terindikasi penyalahgunaan.',
         ],
       },
@@ -67,6 +68,7 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
         heading: '4. Saldo Dompet GRATOZ & Pembayaran Top-Up',
         paragraphs: [
           'Fitur top-up saldo GRATOZ diproses secara aman melalui payment gateway FluxPay (QRIS, Virtual Account, E-Wallet, atau gerai ritel) sesuai batas minimum dan maksimum transaksi yang berlaku di aplikasi.',
+          'Setiap klaim voucher dikenai biaya klaim Rp1.000 yang dipotong dari saldo GRATOZ. Biaya ini adalah biaya layanan GRATOZ dan terpisah dari menu atau layanan gratis yang diberikan mitra. Biaya klaim dikembalikan otomatis ke saldo apabila mitra menolak reservasi atau voucher, dan tidak dikembalikan apabila member membatalkan sendiri, tidak hadir, atau voucher kedaluwarsa.',
           'Status transaksi top-up hanya diselesaikan berdasarkan konfirmasi webhook kriptografis yang terverifikasi. GRATOZ tidak menyimpan nomor kartu kredit atau PIN e-wallet/perbankan Anda secara langsung.',
         ],
       },
@@ -123,13 +125,14 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
       },
       {
         id: 'vouchers',
-        heading: '3. Offer Claims, Slot Reservations & Dynamic QR',
+        heading: '3. Offer Claims, Slot Reservations & QR Redemption',
         paragraphs: [
           'Every GRATOZ offer clearly discloses whether the benefit is purely free or requires an accompanying purchase, along with remaining quota and per-member claim limits.',
         ],
         bullets: [
           'For GRATOZ FUN offers requiring time-slot reservations, timely attendance and partner confirmation rules apply.',
-          'Member vouchers generate anti-screenshot dynamic QR tokens that refresh periodically (approximately every 5 minutes). Once redeemed, QR tokens are immediately invalidated.',
+          'Vouchers are valid for 24 hours after claiming, or until the offer ends if sooner. Reservation vouchers are valid until the end of the reserved day. Expired vouchers are forfeited and the claim fee is not refunded.',
+          'Each voucher has a single QR code that stays the same while the voucher is valid and can be redeemed only once. Do not share your QR or voucher code with others.',
           'Partner cashiers may decline redemption if a voucher is expired, already used, outside valid branch hours, or flagged for fraud.',
         ],
       },
@@ -138,6 +141,7 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
         heading: '4. GRATOZ Wallet & FluxPay Top-Ups',
         paragraphs: [
           'Wallet top-ups are securely processed through our licensed payment gateway partner FluxPay (QRIS, Virtual Account, E-Wallet, or retail channels) within configured minimum and maximum limits.',
+          'Each voucher claim costs a Rp1,000 claim fee deducted from your GRATOZ balance. This is a GRATOZ service fee, separate from the free item or service provided by the partner. The fee is automatically returned to your balance if the partner rejects the reservation or voucher, and is not refunded if you cancel, do not show up, or let the voucher expire.',
           'Wallet balances are credited strictly upon cryptographically verified payment gateway callbacks or verified status queries. GRATOZ never directly stores your banking PIN, card number, or e-wallet password.',
         ],
       },

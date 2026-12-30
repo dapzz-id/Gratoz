@@ -3165,7 +3165,7 @@ export function BusinessPortalPage() {
             <div>
               <h2 className="text-lg font-extrabold text-slate-900">Verifikasi Voucher / QR Member</h2>
               <p className="text-xs text-slate-500 mt-1">
-                Masukkan kode voucher atau hasil pindai QR dinamis milik member. Sistem memvalidasi cabang, masa berlaku, dan status sekali pakai.
+                Masukkan kode voucher atau hasil pindai QR milik member. Sistem memvalidasi cabang, masa berlaku, dan status sekali pakai.
               </p>
             </div>
 
@@ -3230,7 +3230,7 @@ export function BusinessPortalPage() {
                 {lookupResult.qr_expired && (
                   <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
-                    Token QR dinamis kedaluwarsa. Minta member menekan "Perbarui QR Dinamis".
+                    Voucher ini sudah kedaluwarsa dan tidak dapat ditukar.
                   </div>
                 )}
 
@@ -3287,7 +3287,7 @@ export function BusinessPortalPage() {
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#0B7A4B] shrink-0 mt-0.5" />
-                <span>QR statis hasil screenshot tidak berlaku jika token dinamis melewati batas 5 menit.</span>
+                <span>Setiap QR hanya dapat ditukar satu kali dan tidak berlaku setelah masa voucher habis.</span>
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#0B7A4B] shrink-0 mt-0.5" />

@@ -34,6 +34,7 @@ import { ApiError, apiRequest, fetchLiveOfferStocks } from '../api/client';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
+import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { promptMobileAuth } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
@@ -53,7 +54,7 @@ export function OfferDetailScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Rt>();
   const insets = useSafeAreaInsets();
-  const { user, userCoords } = useAuth();
+  const { user, userCoords, refreshUser } = useAuth();
   const { showToast } = useToast();
   const { slug } = route.params;
 
@@ -70,6 +71,9 @@ export function OfferDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [claiming, setClaiming] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const claimFee = eligibility?.claim_fee ?? 0;
+  const balance = Number(user?.wallet_balance ?? 0);
 
   const loadDetail = useCallback(async (forceRefresh = false) => {
     try {
@@ -175,8 +179,13 @@ export function OfferDetailScreen() {
     if (!user) {
       promptMobileAuth({
         reason: 'required',
-        feature: 'Mengklaim Penawaran Gratis',
+        feature: 'Mengklaim Voucher',
       });
+      return;
+    }
+    if (balance < claimFee) {
+      showToast(`Saldo Anda ${formatRupiah(balance)}. Klaim membutuhkan ${formatRupiah(claimFee)}, silakan top-up dulu.`, 'info');
+      setWalletOpen(true);
       return;
     }
     setClaiming(true);
@@ -191,14 +200,18 @@ export function OfferDetailScreen() {
             reservation_date: offer.reservation_mode !== 'none' ? selectedDate : null,
             reservation_slot: offer.reservation_mode !== 'none' ? selectedSlot : null,
             party_size: partySize,
+            confirmed_fee: claimFee,
             ...integrity,
           }),
         }
       );
       showToast(res.message, 'success');
+      void refreshUser();
       navigation.replace('VoucherQr', { id: res.voucher.uid || res.voucher.id, justClaimed: true });
     } catch (e: unknown) {
       showToast(e instanceof Error ? e.message : 'Klaim voucher gagal.', 'error');
+      // The cached offer may carry an outdated fee or quota.
+      if (e instanceof ApiError && e.status === 422) void loadDetail(true);
     } finally {
       setClaiming(false);
     }
@@ -463,6 +476,15 @@ export function OfferDetailScreen() {
               </View>
             )}
 
+            {claimFee > 0 && (
+              <Text style={styles.bodyText}>
+                Biaya klaim {formatRupiah(claimFee)} per voucher dipotong dari saldo. Voucher berlaku{' '}
+                {offer.reservation_mode !== 'none' ? 'sampai akhir hari reservasi' : 'maksimal 24 jam'}.
+                Biaya kembali otomatis jika ditolak mitra, tidak kembali jika Anda membatalkan atau
+                voucher kedaluwarsa.
+              </Text>
+            )}
+
             {/* Branch list */}
             <View style={styles.rowBetween}>
               <Text style={styles.cardTitle}>Pilih Cabang Mitra</Text>
@@ -679,8 +701,17 @@ export function OfferDetailScreen() {
             {offer.requires_purchase ? 'Program Bonus' : 'Manfaat Gratis'}
           </Text>
           <Text style={[styles.bottomPrice, { color: accent }]}>
-            {offer.requires_purchase ? offer.min_purchase_label : 'Rp 0 (Tanpa Syarat)'}
+            {offer.requires_purchase
+              ? offer.min_purchase_label
+              : claimFee > 0
+              ? `Biaya klaim ${formatRupiah(claimFee)}`
+              : 'Rp 0 (Tanpa Syarat)'}
           </Text>
+          {claimFee > 0 && (
+            <Text style={styles.bottomCaption}>
+              {user ? `Saldo Anda ${formatRupiah(balance)}` : 'Dipotong dari saldo'}
+            </Text>
+          )}
         </View>
         <TouchableOpacity
           onPress={handleClaim}
@@ -709,12 +740,15 @@ export function OfferDetailScreen() {
               {offer.quota_remaining <= 0
                 ? 'Kuota Habis'
                 : needsSlot
-                ? 'Reservasi & Ambil'
+                ? 'Reservasi & Klaim'
+                : claimFee > 0
+                ? 'Klaim Voucher'
                 : 'Ambil Voucher Gratis'}
             </Text>
           )}
         </TouchableOpacity>
       </View>
+      <WalletTopupModal visible={walletOpen} onClose={() => setWalletOpen(false)} />
     </View>
   );
 }

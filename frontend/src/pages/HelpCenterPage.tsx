@@ -75,7 +75,7 @@ const FAQ_LIST: FaqItem[] = [
   {
     topic: 'voucher',
     q: 'Bagaimana cara klaim voucher?',
-    a: 'Pilih penawaran FOOD atau FUN yang masih memiliki kuota, buka detail penawaran, lalu tekan tombol Ambil Voucher. Setelah klaim berhasil, QR dinamis langsung tersedia di menu Voucher Saya.',
+    a: 'Pilih penawaran FOOD atau FUN yang masih memiliki kuota, buka detail penawaran, lalu tekan tombol Klaim Voucher. Setiap klaim memotong saldo Rp1.000, jadi pastikan saldo Anda cukup (top-up minimal Rp2.000 di menu Akun). Setelah klaim berhasil, QR langsung tersedia di menu Voucher Saya.',
   },
   {
     topic: 'voucher',
@@ -85,17 +85,22 @@ const FAQ_LIST: FaqItem[] = [
   {
     topic: 'voucher',
     q: 'Bagaimana jika QR voucher tidak bisa dipindai?',
-    a: 'Pastikan kecerahan layar ponsel cukup tinggi dan timer QR belum habis (tekan "Perbarui" jika 00:00). Petugas mitra juga dapat memverifikasi secara manual menggunakan Kode Voucher di bawah QR.',
+    a: 'Pastikan kecerahan layar ponsel cukup tinggi dan masa berlaku voucher belum habis. Petugas mitra juga dapat memverifikasi secara manual menggunakan Kode Voucher di bawah QR.',
   },
   {
     topic: 'voucher',
     q: 'Kapan voucher saya kedaluwarsa?',
-    a: 'Setiap voucher memiliki tanggal berlaku serta jam pengambilan yang tertera pada kartu dan halaman Detail Voucher. Gunakan sebelum tanggal berakhir agar tidak hangus otomatis.',
+    a: 'Voucher berlaku 24 jam sejak diklaim, atau sampai penawaran berakhir jika lebih cepat. Voucher reservasi berlaku sampai akhir hari reservasi. Voucher yang lewat masa berlakunya hangus dan biaya klaim tidak dikembalikan.',
   },
   {
     topic: 'promo',
     q: 'Apakah klaim voucher GRATIS wajib membeli menu lain?',
-    a: 'Tidak. Seluruh penawaran berlabel GRATIS di GRATOZ wajib 100% gratis tanpa minimal pembelian. Pembelian tambahan di kasir bersifat sukarela.',
+    a: 'Tidak. Menu atau layanan berlabel GRATIS tidak mewajibkan pembelian apa pun di mitra, dan pembelian tambahan di kasir bersifat sukarela. Anda hanya membayar biaya klaim GRATOZ Rp1.000 per voucher dari saldo.',
+  },
+  {
+    topic: 'voucher',
+    q: 'Apakah biaya klaim Rp1.000 bisa dikembalikan?',
+    a: 'Biaya klaim otomatis kembali ke saldo jika mitra menolak reservasi atau voucher Anda. Biaya tidak dikembalikan jika Anda membatalkan sendiri, tidak hadir, atau voucher kedaluwarsa.',
   },
   {
     topic: 'account',

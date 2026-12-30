@@ -1714,7 +1714,7 @@ export function AdminVoucherMonitoringView({
               <div className="p-4 text-xs text-slate-700 space-y-2.5 leading-relaxed">
                 {modalView === 'rules' ? (
                   <>
-                    <p>• Setiap voucher menggunakan <strong>QR dinamis</strong> yang diverifikasi langsung oleh kasir/staf cabang.</p>
+                    <p>• Setiap voucher menggunakan <strong>QR</strong> yang diverifikasi langsung oleh kasir/staf cabang.</p>
                     <p>• Batas klaim per member dan segmen pelanggan baru/lama mengikuti pengaturan program.</p>
                     <p>• Transaksi tidak wajar atau indikasi <em>no-show</em> berulang dapat ditandai untuk audit Admin.</p>
                   </>

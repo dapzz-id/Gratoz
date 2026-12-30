@@ -13,6 +13,7 @@ use App\Models\PartnerStaff;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\AuditLogger;
+use App\Services\WalletService;
 use App\Support\SafeUpload;
 use App\Support\SafeUrl;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,8 @@ class BusinessController extends Controller
     public function dashboard(Request $request): JsonResponse
     {
         [$partners, $scopedPartnerIds, $scopedBranchId, $staff] = $this->resolveScopedFilters($request);
+
+        Voucher::expireOverdue(fn ($q) => $q->whereIn('partner_id', $scopedPartnerIds));
 
         $voucherQuery = Voucher::whereIn('partner_id', $scopedPartnerIds);
         if ($scopedBranchId) {
@@ -237,7 +240,7 @@ class BusinessController extends Controller
             'min_purchase_label' => $isFreeBenefit ? 'Min. pembelian: Rp 0' : 'Sesuai syarat program',
             'description' => $validated['description'],
             'terms' => $validated['terms'] ?? [
-                'Tunjukkan kode voucher/QR dinamis ke petugas mitra.',
+                'Tunjukkan kode voucher/QR ke petugas mitra.',
                 'Berlaku pada jam operasional dan cabang terpilih.',
             ],
             'image_url' => ($validated['image_url'] ?? null) ?: $defaultImage,
@@ -400,6 +403,8 @@ class BusinessController extends Controller
     {
         [, $scopedPartnerIds, $scopedBranchId] = $this->resolveScopedFilters($request);
 
+        Voucher::expireOverdue(fn ($q) => $q->whereIn('partner_id', $scopedPartnerIds));
+
         $query = Voucher::with([
             'offer:id,title,benefit_label,category_id,image_url',
             'offer.category:id,slug,name',
@@ -435,6 +440,8 @@ class BusinessController extends Controller
         ]);
 
         $code = trim($validated['code']);
+        Voucher::expireOverdue(fn ($q) => $q->where(fn ($w) => $w->where('voucher_code', $code)->orWhere('qr_token', $code)));
+
         $voucher = Voucher::with([
             'offer.category',
             'user:id,name',
@@ -459,13 +466,10 @@ class BusinessController extends Controller
             abort(403, 'Voucher ini ditujukan untuk cabang lain, bukan cabang tempat Anda bertugas.');
         }
 
-        $isQrTokenLookup = hash_equals((string) $voucher->qr_token, $code);
-        $qrExpired = $isQrTokenLookup && $voucher->qr_expires_at && $voucher->qr_expires_at->isPast();
-
         return response()->json([
             'voucher' => $this->formatPartnerVoucher($voucher),
-            'qr_expired' => $qrExpired,
-            'can_redeem' => $voucher->status === 'active' && ! $qrExpired && (! $voucher->expires_at || $voucher->expires_at->isFuture()),
+            'qr_expired' => $voucher->status === 'expired',
+            'can_redeem' => $voucher->status === 'active',
         ]);
     }
 
@@ -482,6 +486,9 @@ class BusinessController extends Controller
             'verification_note' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // Outside the transaction: the rejection below would roll the status change back.
+        Voucher::expireOverdue(fn ($q) => $q->whereKey($validated['voucher_id']));
+
         $voucher = DB::transaction(function () use ($validated, $partners, $scopedBranchId, $request) {
             /** @var Voucher $locked */
             $locked = Voucher::with(['offer', 'partner', 'branch', 'user:id,name'])
@@ -496,16 +503,15 @@ class BusinessController extends Controller
                 abort(403, 'Cabang tidak sesuai dengan kewenangan petugas.');
             }
 
-            if ($locked->status !== 'active') {
+            if ($locked->status === 'expired' || $locked->expires_at?->isPast()) {
                 throw ValidationException::withMessages([
-                    'voucher_id' => ["Voucher berstatus '{$locked->status}' sehingga tidak dapat ditebus."],
+                    'voucher_id' => ['Masa berlaku voucher ini telah habis.'],
                 ]);
             }
 
-            if ($locked->expires_at && $locked->expires_at->isPast()) {
-                $locked->update(['status' => 'expired']);
+            if ($locked->status !== 'active') {
                 throw ValidationException::withMessages([
-                    'voucher_id' => ['Masa berlaku voucher ini telah habis.'],
+                    'voucher_id' => ["Voucher berstatus '{$locked->status}' sehingga tidak dapat ditebus."],
                 ]);
             }
 
@@ -551,7 +557,7 @@ class BusinessController extends Controller
         ]);
     }
 
-    public function reservationDecision(Request $request, Voucher $voucher): JsonResponse
+    public function reservationDecision(Request $request, Voucher $voucher, WalletService $walletService): JsonResponse
     {
         [$partners, $scopedBranchId, $staff] = $this->resolveScope($request->user());
         if ($request->user()->role === 'partner_staff' && ! $staff?->can_verify_vouchers) {
@@ -569,7 +575,11 @@ class BusinessController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
-        DB::transaction(function () use ($voucher, $validated, $request) {
+        Voucher::expireOverdue(fn ($q) => $q->whereKey($voucher->id));
+
+        DB::transaction(function () use ($voucher, $validated, $request, $walletService) {
+            // Same lock order as claiming (User -> Offer -> Voucher); a rejection also refunds the user's wallet.
+            User::whereKey($voucher->user_id)->lockForUpdate()->first();
             $offer = Offer::lockForUpdate()->find($voucher->offer_id);
             $lockedVoucher = Voucher::lockForUpdate()->findOrFail($voucher->id);
             $oldStatus = $lockedVoucher->status;
@@ -598,6 +608,10 @@ class BusinessController extends Controller
                 }
                 $notifTitle = 'Reservasi tidak dapat dipenuhi';
                 $notifBody = "Mohon maaf, reservasi {$lockedVoucher->voucher_code} dibatalkan oleh mitra.";
+                $refunded = $walletService->refundVoucherClaim($lockedVoucher);
+                if ($refunded > 0) {
+                    $notifBody .= ' Biaya klaim Rp'.number_format($refunded, 0, ',', '.').' sudah dikembalikan ke saldo Anda.';
+                }
             } elseif ($decision === 'no_show' && $oldStatus === 'active') {
                 $lockedVoucher->update([
                     'status' => 'no_show',
@@ -628,10 +642,10 @@ class BusinessController extends Controller
                 $lockedVoucher->id,
                 'reservation_' . $decision,
                 $oldStatus,
-                $voucher->status,
+                $lockedVoucher->status,
                 $validated['reason'] ?? null
             );
-        });
+        }, 3);
 
         return response()->json([
             'message' => 'Status reservasi berhasil diperbarui.',

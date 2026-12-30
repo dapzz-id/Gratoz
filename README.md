@@ -19,10 +19,10 @@ Aplikasi ekosistem **GRATOZ** yang menghubungkan member lintas gerai makanan (**
 - Satu akun member (login ringan via OTP / password tanpa wajib unggah KTP) dapat mengklaim **FOOD** dan **FUN** di hari yang sama.
 - Deteksi **Pelanggan Baru vs Pelanggan Lama** per mitra + kuota alokasi terpisah (misal 70/30).
 - Reservasi slot waktu untuk **GRATOZ FUN** dilengkapi pengecekan kapasitas slot dan **pencegahan bentrok jadwal** pada member yang sama.
-- **QR Dinamis (anti-screenshot)** dengan masa aktif 5 menit yang dapat diperbarui dari menu **Voucher Saya**.
+- **QR sekali pakai** yang tetap sama selama voucher berlaku (24 jam, atau sampai akhir hari reservasi).
 
 ### 3. Tiga Portal Terintegrasi dalam Satu Ekosistem
-1. **Aplikasi Member (Web Desktop & Mobile)**: Beranda, Splash (`/welcome`), Kategori, Daftar Penawaran FOOD/FUN, Detail Penawaran + Peta Lokasi Mitra, Klaim & Reservasi, Voucher Saya + QR Dinamis, Ulasan, Favorit, Notifikasi, Pusat Bantuan.
+1. **Aplikasi Member (Web Desktop & Mobile)**: Beranda, Splash (`/welcome`), Kategori, Daftar Penawaran FOOD/FUN, Detail Penawaran + Peta Lokasi Mitra, Klaim & Reservasi, Voucher Saya + QR, Ulasan, Favorit, Notifikasi, Pusat Bantuan.
 2. **GRATOZ Business (`/business`)**: Dashboard KPI mitra, Kelola Penawaran (+ Buat Penawaran sesuai kepatuhan Blueprint), Verifikasi QR/Kode di kasir (dengan input opsional penjualan tambahan sukarela), Manajemen Reservasi (`Setujui` / `Tolak` / `No-Show`), serta pembatasan hak akses **Petugas Cabang (`partner_staff`)**.
 3. **Admin GRATOZ (`/admin`)**: KPI seluruh ekosistem, Moderasi Penawaran (`Setujui & Publikasikan` / `Minta Revisi`), Daftar Mitra, Penanganan Tiket Komplain, dan Jejak Audit Sistem (`audit_logs`).
 

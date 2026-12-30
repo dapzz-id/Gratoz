@@ -515,7 +515,7 @@ class GratozSeeder extends Seeder
                 'min_purchase_label' => 'Min. pembelian: Rp 0',
                 'description' => 'Nikmati 1 porsi nasi ayam geprek spesial lengkap dengan sambal pilihan dan lalapan segar. Khusus untuk member GRATOZ tanpa syarat pembelian minimum.',
                 'terms' => [
-                    'Tunjukkan kode voucher atau QR dinamis ke kasir Warung Kita.',
+                    'Tunjukkan kode voucher atau QR ke kasir Warung Kita.',
                     'Berlaku untuk makan di tempat (dine-in) pada jam operasional cabang.',
                     'Tidak mensyaratkan pembelian menu lain. Pembelian tambahan bersifat sukarela.',
                     'Tidak dapat digabung dengan promo internal lain.',
@@ -726,7 +726,7 @@ class GratozSeeder extends Seeder
                 'min_purchase_label' => 'Min. pembelian: Rp 0',
                 'description' => 'Nikmati 1 jam karaoke gratis untuk ruang standar (hingga 4 orang) setiap hari pada jam promo, khusus pengguna GRATOZ. Ajak teman-temanmu dan rasakan keseruannya!',
                 'terms' => [
-                    'Tunjukkan kode voucher/QR dinamis ke petugas resepsionis Happy Time Karaoke.',
+                    'Tunjukkan kode voucher/QR ke petugas resepsionis Happy Time Karaoke.',
                     'Berlaku setiap hari, jam operasional 12.00 - 22.00 sesuai slot reservasi.',
                     'Tidak wajib membeli makanan/minuman. Tambahan durasi bersifat sukarela.',
                     'Hadir maksimal 15 menit sebelum slot dimulai untuk menghindari status no-show.',
@@ -1756,7 +1756,7 @@ class GratozSeeder extends Seeder
                     'min_purchase_label' => $item['min_label'],
                     'description' => "Nikmati {$item['offer_title']} ({$item['benefit_label']}) di {$item['branch_name']}. {$item['purchase_note']}",
                     'terms' => [
-                        "Tunjukkan voucher/QR dinamis GRATOZ di {$item['branch_name']}.",
+                        "Tunjukkan voucher/QR GRATOZ di {$item['branch_name']}.",
                         "Berlaku pada jam operasional {$item['hours']}.",
                         $item['purchase_note'],
                     ],

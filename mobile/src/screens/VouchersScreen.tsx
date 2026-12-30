@@ -13,13 +13,14 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Calendar, ChevronRight, QrCode, Ticket } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
+import { useTabBarSpace } from '../components/CustomTabBar';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS, SHADOWS } from '../theme';
 import type { Voucher } from '../types/gratoz';
-import { formatDateId, resolveImageSource } from '../utils/format';
+import { formatDateId, formatDateTimeId, resolveImageSource } from '../utils/format';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -36,6 +37,7 @@ const STATUS_BADGES: Record<string, { label: string; bg: string; color: string }
  * Exact 1:1 port of VouchersPage.tsx mobile layout
  */
 export function VouchersScreen() {
+  const tabBarSpace = useTabBarSpace();
   const navigation = useNavigation<Nav>();
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -126,7 +128,7 @@ export function VouchersScreen() {
       <MobileGlobalHeader />
 
       <ScrollView
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, { paddingBottom: tabBarSpace }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -142,7 +144,7 @@ export function VouchersScreen() {
         <View style={{ gap: 2 }}>
           <Text style={styles.pageTitle}>Voucher Saya</Text>
           <Text style={styles.pageSub}>
-            Tunjukkan QR dinamis ke petugas mitra saat menukarkan manfaat di lokasi.
+            Tunjukkan QR ke petugas mitra saat menukarkan manfaat di lokasi.
           </Text>
         </View>
 
@@ -259,7 +261,7 @@ export function VouchersScreen() {
                       </View>
                     ) : (
                       <Text numberOfLines={1} style={styles.expiryText}>
-                        Berlaku hingga {formatDateId(v.expires_at)}
+                        Berlaku hingga {formatDateTimeId(v.expires_at)}
                       </Text>
                     )}
                   </View>
@@ -306,7 +308,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
 
-  body: { padding: 16, paddingBottom: 112, gap: 14 },
+  body: { padding: 16, gap: 14 },
   pageTitle: { fontSize: 20, fontWeight: '900', color: COLORS.slate900 },
   pageSub: { fontSize: 12, color: COLORS.slate500, lineHeight: 17 },
 

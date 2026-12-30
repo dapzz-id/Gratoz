@@ -55,6 +55,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
+import { useTabBarSpace } from '../components/CustomTabBar';
 import { GratozSmileWordmark } from '../components/CategoryIcon';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { WalletTopupModal } from '../components/WalletTopupModal';
@@ -94,6 +95,7 @@ function getRolePillLabel(role?: string): string {
 }
 
 export function AccountScreen() {
+  const tabBarSpace = useTabBarSpace();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const { user, logout, refreshUser, unreadNotifications } = useAuth();
@@ -447,7 +449,7 @@ export function AccountScreen() {
       {mobileHeader}
 
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 115 }}
+        contentContainerStyle={{ paddingBottom: tabBarSpace }}
         showsVerticalScrollIndicator={false}
       >
         {/* Emerald Wave Profile Hero Banner matching AccountPage.tsx */}
@@ -906,7 +908,7 @@ export function AccountScreen() {
                 </View>
 
                 <Text style={styles.secNote}>
-                  GRATOZ mendukung masuk aman menggunakan kode OTP sekali pakai (berlaku 10 menit) serta QR dinamis anti-screenshot saat penukaran voucher.
+                  GRATOZ mendukung masuk aman menggunakan kode OTP sekali pakai (berlaku 10 menit) serta QR sekali pakai saat penukaran voucher.
                 </Text>
               </View>
             )}

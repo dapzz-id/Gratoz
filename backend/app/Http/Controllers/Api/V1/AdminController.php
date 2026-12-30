@@ -818,6 +818,8 @@ class AdminController extends Controller
     {
         $this->ensureAdmin($request->user());
 
+        Voucher::expireOverdue();
+
         $query = Voucher::with([
             'offer:id,title,benefit_label,image_url,category_id',
             'offer.category:id,slug,name',
@@ -931,7 +933,7 @@ class AdminController extends Controller
                 'label' => 'End User / Member',
                 'scope' => 'Konsumsi Manfaat & Voucher',
                 'users_count' => (int) ($roleCounts['member'] ?? 0),
-                'capabilities' => ['Jelajah penawaran FOOD & FUN', 'Klaim voucher GRATIS & QR dinamis', 'Ulasan, Favorit & Tiket Bantuan'],
+                'capabilities' => ['Jelajah penawaran FOOD & FUN', 'Klaim voucher GRATIS & QR', 'Ulasan, Favorit & Tiket Bantuan'],
             ],
         ];
 
