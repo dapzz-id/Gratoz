@@ -41,9 +41,12 @@ import type {
   WalletTopupReceipt,
 } from '../types/gratoz';
 
+export type WalletModalTab = 'topup' | 'pending' | 'history';
+
 interface WalletTopupModalProps {
   visible: boolean;
   onClose: () => void;
+  initialTab?: WalletModalTab;
 }
 
 const PRESET_AMOUNTS = [2000, 5000, 10000, 25000, 50000, 100000];
@@ -236,13 +239,14 @@ function buildFallbackReceipt(
   };
 }
 
-export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
+export function WalletTopupModal({ visible, onClose, initialTab = 'topup' }: WalletTopupModalProps) {
   const { user, refreshUser } = useAuth();
   const { showToast } = useToast();
 
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
   const [methods, setMethods] = useState<FluxPayPaymentMethod[]>(FALLBACK_METHODS);
   const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<WalletModalTab>(initialTab);
 
   const [amountText, setAmountText] = useState('10000');
   const [selectedMethodType, setSelectedMethodType] = useState<FluxPayMethodType>('qris');
@@ -314,8 +318,15 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
         const pendingOrRetryable = data.topups.find(
           (t) => t.status === 'pending' || Boolean(t.can_retry),
         );
-        if (pendingOrRetryable) {
+        if (initialTab === 'history') {
+          setActiveTopup(null);
+        } else if (pendingOrRetryable) {
           setActiveTopup(pendingOrRetryable);
+          if (initialTab === 'pending') {
+            setActiveTab('pending');
+          }
+        } else {
+          setActiveTopup(null);
         }
       }
 
@@ -352,9 +363,11 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
       });
       return;
     }
+    setActiveTab(initialTab);
+    setReceiptData(null);
     setCustomerPhone(user.phone || '');
     loadWallet(false);
-  }, [visible, user]);
+  }, [visible, user, initialTab]);
 
   useEffect(() => {
     if (!visible || !activeTopup || activeTopup.status === 'paid' || activeTopup.status === 'cancelled') return;
@@ -482,6 +495,7 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
       });
       autoRenewGuardRef.current = null;
       setReceiptData(null);
+      setActiveTab('pending');
       setActiveTopup(res.topup);
       showToast(
         effectiveMethodType === 'qris'
@@ -646,6 +660,63 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
                 </TouchableOpacity>
               )}
             </View>
+
+            {summary && !receiptData && (
+              <View style={styles.tabBar}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setActiveTab('topup');
+                    setActiveTopup(null);
+                  }}
+                  style={[styles.tabBtn, activeTab === 'topup' && !activeTopup && styles.tabBtnActive]}
+                >
+                  <Text
+                    style={[styles.tabText, activeTab === 'topup' && !activeTopup && styles.tabTextActive]}
+                  >
+                    Top-up
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    setActiveTab('pending');
+                    if (!activeTopup && pendingOrRetryableList.length > 0) {
+                      setActiveTopup(pendingOrRetryableList[0]);
+                    }
+                  }}
+                  style={[
+                    styles.tabBtn,
+                    (activeTab === 'pending' || (activeTab === 'topup' && activeTopup !== null)) &&
+                      styles.tabBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.tabText,
+                      (activeTab === 'pending' || (activeTab === 'topup' && activeTopup !== null)) &&
+                        styles.tabTextActive,
+                    ]}
+                  >
+                    Pending{pendingOrRetryableList.length > 0 ? ` (${pendingOrRetryableList.length})` : ''}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    setActiveTab('history');
+                    setActiveTopup(null);
+                  }}
+                  style={[styles.tabBtn, activeTab === 'history' && !activeTopup && styles.tabBtnActive]}
+                >
+                  <Text
+                    style={[
+                      styles.tabText,
+                      activeTab === 'history' && !activeTopup && styles.tabTextActive,
+                    ]}
+                  >
+                    Riwayat & Struk
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
             {loading && !summary ? (
               <View style={styles.loadingWrap}>
@@ -1117,45 +1188,81 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
               </View>
             )}
 
-            {/* Riwayat Top-up & Struk */}
-            {!receiptData && summary && summary.topups.length > 0 && (
+            {/* Riwayat Top-up, Mutasi Saldo & Struk */}
+            {!receiptData && (activeTab === 'history' || (activeTab === 'pending' && !activeTopup)) && (
               <View style={styles.historySection}>
-                <Text style={styles.fieldLabel}>Riwayat Top-up & Struk</Text>
-                {summary.topups.slice(0, 6).map((item) => (
-                  <View key={item.id} style={styles.historyRow}>
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <Text style={styles.historyAmt}>
-                        {formatIdr(item.amount)} • {getStatusLabel(item.status)}
-                      </Text>
-                      <Text style={styles.historyRef} numberOfLines={1}>
-                        {item.reference_id}
-                      </Text>
-                    </View>
-                    <View style={styles.historyBtns}>
-                      {(item.status === 'pending' || item.can_retry) && (
+                <Text style={styles.fieldLabel}>
+                  {activeTab === 'pending' ? 'Pembayaran Menunggu (< 24 Jam)' : 'Riwayat Pembelian & Cetak Struk'}
+                </Text>
+                {(activeTab === 'pending' ? pendingOrRetryableList : summary?.topups ?? []).length === 0 ? (
+                  <Text style={styles.mutedLabel}>
+                    {activeTab === 'pending'
+                      ? 'Tidak ada pembayaran yang sedang menunggu.'
+                      : 'Belum ada riwayat pembelian top-up.'}
+                  </Text>
+                ) : (
+                  (activeTab === 'pending' ? pendingOrRetryableList : summary?.topups ?? []).map((item) => (
+                    <View key={item.id} style={styles.historyRow}>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <Text style={styles.historyAmt}>
+                          {formatIdr(item.amount)} • {getStatusLabel(item.status)}
+                        </Text>
+                        <Text style={styles.historyRef} numberOfLines={1}>
+                          {item.reference_id} • {formatDateTimeId(item.paid_at || item.created_at)}
+                        </Text>
+                      </View>
+                      <View style={styles.historyBtns}>
+                        {(item.status === 'pending' || item.can_retry) && (
+                          <TouchableOpacity
+                            onPress={() => {
+                              setActiveTab('pending');
+                              setActiveTopup(item);
+                              if (item.can_retry) {
+                                void handleRetryTopup(item, false);
+                              }
+                            }}
+                            style={styles.historyPayBtn}
+                          >
+                            <Text style={styles.historyPayBtnText}>
+                              {item.can_retry ? 'Perbarui' : 'Bayar'}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
                         <TouchableOpacity
-                          onPress={() => {
-                            setActiveTopup(item);
-                            if (item.can_retry) {
-                              void handleRetryTopup(item, false);
-                            }
-                          }}
-                          style={styles.historyPayBtn}
+                          onPress={() => handleOpenReceipt(item)}
+                          style={styles.historyReceiptBtn}
                         >
-                          <Text style={styles.historyPayBtnText}>
-                            {item.can_retry ? 'Perbarui' : 'Bayar'}
-                          </Text>
+                          <Text style={styles.historyReceiptBtnText}>Struk</Text>
                         </TouchableOpacity>
-                      )}
-                      <TouchableOpacity
-                        onPress={() => handleOpenReceipt(item)}
-                        style={styles.historyReceiptBtn}
-                      >
-                        <Text style={styles.historyReceiptBtnText}>Struk</Text>
-                      </TouchableOpacity>
+                      </View>
                     </View>
+                  ))
+                )}
+
+                {activeTab === 'history' && summary && summary.transactions.length > 0 && (
+                  <View style={{ marginTop: 8, gap: 6 }}>
+                    <Text style={styles.fieldLabel}>Mutasi Saldo (Top-up & Klaim)</Text>
+                    {summary.transactions.slice(0, 10).map((tx) => (
+                      <View key={tx.id} style={styles.historyRow}>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={styles.historyAmt} numberOfLines={1}>
+                            {tx.description}
+                          </Text>
+                          <Text style={styles.historyRef}>{formatDateTimeId(tx.created_at)}</Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.historyAmt,
+                            { color: tx.amount >= 0 ? '#047857' : '#BE123C' },
+                          ]}
+                        >
+                          {tx.amount >= 0 ? '+' : ''}
+                          {formatIdr(tx.amount)}
+                        </Text>
+                      </View>
+                    ))}
                   </View>
-                ))}
+                )}
               </View>
             )}
           </ScrollView>
@@ -1166,6 +1273,32 @@ export function WalletTopupModal({ visible, onClose }: WalletTopupModalProps) {
 }
 
 const styles = StyleSheet.create({
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  tabBtnActive: {
+    backgroundColor: '#FFFFFF',
+  },
+  tabText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  tabTextActive: {
+    color: COLORS.forest,
+    fontWeight: '800',
+  },
   backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: '#fff',

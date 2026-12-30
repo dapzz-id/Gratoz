@@ -32,9 +32,12 @@ import type {
   WalletTopupReceipt,
 } from '../types/gratoz';
 
+export type WalletModalTab = 'topup' | 'pending' | 'history';
+
 interface WalletTopupModalProps {
   open: boolean;
   onClose: () => void;
+  initialTab?: WalletModalTab;
 }
 
 const PRESET_AMOUNTS = [2000, 5000, 10000, 25000, 50000, 100000];
@@ -265,13 +268,14 @@ function buildFallbackReceipt(
   };
 }
 
-export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
+export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: WalletTopupModalProps) {
   const { user, refreshUser } = useAuth();
   const { showToast } = useToast();
 
   const [summary, setSummary] = useState<WalletSummaryResponse | null>(null);
   const [methods, setMethods] = useState<FluxPayPaymentMethod[]>(FALLBACK_METHODS);
   const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<WalletModalTab>(initialTab);
 
   const [amountText, setAmountText] = useState('10000');
   const [selectedMethodType, setSelectedMethodType] = useState<FluxPayMethodType>('qris');
@@ -344,8 +348,15 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
         const pendingOrRetryable = data.topups.find(
           (t) => t.status === 'pending' || Boolean(t.can_retry),
         );
-        if (pendingOrRetryable) {
+        if (initialTab === 'history') {
+          setActiveTopup(null);
+        } else if (pendingOrRetryable) {
           setActiveTopup(pendingOrRetryable);
+          if (initialTab === 'pending') {
+            setActiveTab('pending');
+          }
+        } else {
+          setActiveTopup(null);
         }
       }
 
@@ -382,9 +393,11 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
       });
       return;
     }
+    setActiveTab(initialTab);
+    setReceiptData(null);
     setCustomerPhone(user.phone || '');
     loadWallet(false);
-  }, [open, user]);
+  }, [open, user, initialTab]);
 
   // Live 1s countdown ticker while modal is open on an active order
   useEffect(() => {
@@ -540,6 +553,7 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
       });
       autoRenewGuardRef.current = null;
       setReceiptData(null);
+      setActiveTab('pending');
       setActiveTopup(res.topup);
       showToast(
         effectiveMethodType === 'qris'
@@ -774,6 +788,61 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
             <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800">
               <strong>Peringatan Konfigurasi:</strong> Environment FluxPay (
               <code>{summary.fluxpay_env}</code>) tidak cocok dengan prefix API key yang terpasang.
+            </div>
+          )}
+
+          {/* 3-Tab Navigation: Top-up / Pending / Riwayat & Struk */}
+          {summary && !receiptData && (
+            <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('topup');
+                  setActiveTopup(null);
+                }}
+                className={`py-2 px-2 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                  activeTab === 'topup' && !activeTopup
+                    ? 'bg-white text-[#044B2F] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Top-up Saldo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('pending');
+                  if (!activeTopup && pendingOrRetryableList.length > 0) {
+                    setActiveTopup(pendingOrRetryableList[0]);
+                  }
+                }}
+                className={`py-2 px-2 rounded-xl text-[11px] font-extrabold transition cursor-pointer flex items-center justify-center gap-1 ${
+                  activeTab === 'pending' || (activeTab === 'topup' && activeTopup !== null)
+                    ? 'bg-white text-[#044B2F] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <span>Pending</span>
+                {pendingOrRetryableList.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-black">
+                    {pendingOrRetryableList.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('history');
+                  setActiveTopup(null);
+                }}
+                className={`py-2 px-2 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                  activeTab === 'history' && !activeTopup
+                    ? 'bg-white text-[#044B2F] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Riwayat & Struk
+              </button>
             </div>
           )}
 
@@ -1128,6 +1197,159 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
                 </div>
               )}
             </div>
+          ) : activeTab === 'history' && !activeTopup ? (
+            /* Riwayat Pembelian Top-up & Mutasi Saldo (Cetak Struk) */
+            <div className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs font-extrabold text-slate-800">Riwayat Pembelian Top-up</p>
+                  <span className="text-[10px] font-semibold text-slate-500">
+                    {summary?.topups.length ?? 0} transaksi
+                  </span>
+                </div>
+                {!summary?.topups.length ? (
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                    Belum ada transaksi top-up.
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                    {summary.topups.map((item) => {
+                      const badge = getStatusBadgeMeta(item.status);
+                      return (
+                        <div
+                          key={item.id}
+                          className="bg-slate-50 px-3.5 py-2.5 rounded-2xl border border-slate-200/80 space-y-2 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-extrabold text-slate-900">{formatIdr(item.amount)}</span>
+                                <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${badge.cls}`}>
+                                  {badge.label}
+                                </span>
+                                <span className="text-[10px] font-semibold text-slate-500">
+                                  • {item.method_code || item.method_type.toUpperCase()}
+                                </span>
+                              </div>
+                              <p className="text-[10px] font-mono text-slate-500 truncate mt-0.5">
+                                {item.reference_id}
+                              </p>
+                              <p className="text-[10px] text-slate-400">
+                                {formatDateTimeId(item.paid_at || item.created_at)}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {(item.status === 'pending' || item.can_retry) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveTab('pending');
+                                  setActiveTopup(item);
+                                  if (item.can_retry) {
+                                    void handleRetryTopup(item, false);
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-[#044B2F] text-white text-[10.5px] font-bold cursor-pointer"
+                              >
+                                {item.can_retry ? 'Perbarui & Bayar' : 'Lanjut Bayar'}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenReceipt(item)}
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <FileText className="w-3 h-3" /> Lihat Struk
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handlePrintReceipt(buildFallbackReceipt(item, user, summary?.fluxpay_env))
+                              }
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-[#044B2F] text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Printer className="w-3 h-3" /> Cetak PDF
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {summary && summary.transactions.length > 0 && (
+                <div className="pt-2 border-t border-slate-100">
+                  <p className="text-xs font-extrabold text-slate-800 mb-2">Mutasi Saldo (Top-up & Klaim)</p>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+                    {summary.transactions.map((tx) => (
+                      <div
+                        key={tx.id}
+                        className="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-100"
+                      >
+                        <div className="min-w-0 pr-2">
+                          <p className="font-semibold text-slate-800 truncate">{tx.description}</p>
+                          <p className="text-[10px] text-slate-500">{formatDateTimeId(tx.created_at)}</p>
+                        </div>
+                        <span
+                          className={`font-extrabold whitespace-nowrap ${
+                            tx.amount >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                          }`}
+                        >
+                          {tx.amount >= 0 ? '+' : ''}
+                          {formatIdr(tx.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : activeTab === 'pending' && !activeTopup ? (
+            /* Empty / List state for Pending Tab */
+            <div className="space-y-3">
+              {pendingOrRetryableList.length === 0 ? (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center space-y-2.5">
+                  <p className="text-xs font-semibold text-slate-600">
+                    Tidak ada pembayaran yang sedang menunggu.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('topup')}
+                    className="px-4 py-2 rounded-xl bg-[#044B2F] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Buat Top-up Saldo
+                  </button>
+                </div>
+              ) : (
+                pendingOrRetryableList.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 bg-amber-50/70 px-3.5 py-3 rounded-2xl border border-amber-200 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-slate-900">
+                        {formatIdr(item.amount)} • {item.method_code || item.method_type.toUpperCase()}
+                      </p>
+                      <p className="text-[10px] font-mono text-slate-500 truncate">{item.reference_id}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTopup(item);
+                        if (item.can_retry) {
+                          void handleRetryTopup(item, false);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-[#044B2F] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                    >
+                      {item.can_retry ? 'Perbarui & Bayar' : 'Lanjut Bayar'}
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
           ) : (
             /* Create Top-up Form */
             <form onSubmit={handleCreateTopup} className="space-y-4">
@@ -1308,89 +1530,6 @@ export function WalletTopupModal({ open, onClose }: WalletTopupModalProps) {
                 {isBelowQrisThreshold ? 'Bayar Langsung via QRIS' : 'Lanjutkan Top-up Saldo'}
               </button>
             </form>
-          )}
-
-          {/* Top-up History & Struk Reports */}
-          {!receiptData && summary && summary.topups.length > 0 && (
-            <div className="pt-2 border-t border-slate-100">
-              <p className="text-xs font-bold text-slate-700 mb-2">Riwayat Top-up & Struk</p>
-              <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
-                {summary.topups.slice(0, 6).map((item) => {
-                  const badge = getStatusBadgeMeta(item.status);
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-100"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-slate-900">{formatIdr(item.amount)}</span>
-                          <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${badge.cls}`}>
-                            {badge.label}
-                          </span>
-                        </div>
-                        <p className="text-[10px] font-mono text-slate-500 truncate">
-                          {item.reference_id} • {formatDateTimeId(item.created_at)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {(item.status === 'pending' || item.can_retry) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTopup(item);
-                              if (item.can_retry) {
-                                void handleRetryTopup(item, false);
-                              }
-                            }}
-                            className="px-2 py-1 rounded-lg bg-[#044B2F] text-white text-[10px] font-bold cursor-pointer"
-                          >
-                            {item.can_retry ? 'Bayar Ulang' : 'Bayar'}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleOpenReceipt(item)}
-                          className="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[10px] font-bold cursor-pointer"
-                        >
-                          Struk
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Recent Wallet Ledger */}
-          {!receiptData && summary && summary.transactions.length > 0 && (
-            <div className="pt-2 border-t border-slate-100">
-              <p className="text-xs font-bold text-slate-700 mb-2">Mutasi Saldo Terakhir</p>
-              <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                {summary.transactions.slice(0, 5).map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <p className="font-semibold text-slate-800 truncate">{tx.description}</p>
-                      <p className="text-[10px] text-slate-500">
-                        {formatDateTimeId(tx.created_at)}
-                      </p>
-                    </div>
-                    <span
-                      className={`font-extrabold whitespace-nowrap ${
-                        tx.amount >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                      }`}
-                    >
-                      {tx.amount >= 0 ? '+' : ''}
-                      {formatIdr(tx.amount)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
           )}
         </div>
       </div>

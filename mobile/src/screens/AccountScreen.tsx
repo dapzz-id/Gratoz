@@ -58,11 +58,12 @@ import { apiRequest } from '../api/client';
 import { useTabBarSpace } from '../components/CustomTabBar';
 import { GratozSmileWordmark } from '../components/CategoryIcon';
 import { FeedbackModal } from '../components/FeedbackModal';
-import { WalletTopupModal } from '../components/WalletTopupModal';
+import { WalletTopupModal, type WalletModalTab } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { validateSafeMobileMedia } from '../utils/mediaUpload';
 import type { RootStackParamList } from '../navigation/types';
+import type { WalletSummaryResponse } from '../types/gratoz';
 import { COLORS, SHADOWS } from '../theme';
 import { resolveImageSource } from '../utils/format';
 
@@ -116,7 +117,12 @@ export function AccountScreen() {
   const [exportingData, setExportingData] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<AccountPanelKey | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [walletOpen, setWalletOpen] = useState(false);
+  const [walletTab, setWalletTab] = useState<WalletModalTab | null>(null);
+  const [walletMeta, setWalletMeta] = useState({
+    balance: Number(user?.wallet_balance ?? 0),
+    pendingCount: 0,
+    topupsCount: 0,
+  });
 
   const [stats, setStats] = useState({
     activeVouchers: 0,
@@ -130,11 +136,12 @@ export function AccountScreen() {
     setName(user.name);
     setCity(user.city || 'Bekasi');
     try {
-      const [vRes, fRes] = await Promise.all([
+      const [vRes, fRes, wRes] = await Promise.all([
         apiRequest<{ counts?: { active: number; used?: number; history?: number } }>(
           '/vouchers?tab=active'
         ),
         apiRequest<{ favorites: unknown[] }>('/favorites'),
+        apiRequest<WalletSummaryResponse>('/wallet').catch(() => null),
       ]);
       const activeCount = vRes.counts?.active ?? 0;
       const historyCount = vRes.counts?.history ?? 0;
@@ -145,6 +152,16 @@ export function AccountScreen() {
         totalClaims: activeCount + historyCount,
         favoritesCount: Array.isArray(fRes.favorites) ? fRes.favorites.length : 0,
       });
+      if (wRes) {
+        const pendingCount = (wRes.topups ?? []).filter(
+          (t) => t.status === 'pending' || Boolean(t.can_retry),
+        ).length;
+        setWalletMeta({
+          balance: Number(wRes.wallet_balance ?? user.wallet_balance ?? 0),
+          pendingCount,
+          topupsCount: (wRes.topups ?? []).length,
+        });
+      }
     } catch {
       // ignore
     }
@@ -638,8 +655,20 @@ export function AccountScreen() {
               divider
               Icon={Wallet}
               title="Saldo Gratoz & Top-up"
-              subtitle={`Rp ${Number(user?.wallet_balance ?? 0).toLocaleString('id-ID')} • Top-up via FluxPay`}
-              onPress={() => setWalletOpen(true)}
+              subtitle={`Rp ${Number(walletMeta.balance || user?.wallet_balance || 0).toLocaleString('id-ID')} • Min. Rp 2.000 via FluxPay`}
+              badge={walletMeta.pendingCount > 0 ? `${walletMeta.pendingCount} Pending` : undefined}
+              onPress={() => setWalletTab(walletMeta.pendingCount > 0 ? 'pending' : 'topup')}
+            />
+            <MenuRow
+              divider
+              Icon={FileText}
+              title="Riwayat Pembayaran & Struk"
+              subtitle={
+                walletMeta.topupsCount > 0
+                  ? `${walletMeta.topupsCount} transaksi • Lanjut bayar & cetak struk`
+                  : 'Cek tagihan pending & bagikan struk pembayaran'
+              }
+              onPress={() => setWalletTab('history')}
             />
             <MenuRow
               divider
@@ -1053,7 +1082,14 @@ export function AccountScreen() {
         onClose={() => setFeedbackOpen(false)}
         pageContext="mobile_account"
       />
-      <WalletTopupModal visible={walletOpen} onClose={() => setWalletOpen(false)} />
+      <WalletTopupModal
+        visible={walletTab !== null}
+        initialTab={walletTab ?? 'topup'}
+        onClose={() => {
+          setWalletTab(null);
+          void loadStats();
+        }}
+      />
     </View>
   );
 }

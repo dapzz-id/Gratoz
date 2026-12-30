@@ -37,7 +37,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { useUserGuide } from '../components/UserGuideModal';
-import { WalletTopupModal } from '../components/WalletTopupModal';
+import { WalletTopupModal, type WalletModalTab } from '../components/WalletTopupModal';
+import type { WalletSummaryResponse } from '../types/gratoz';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { prepareSafeImageUpload } from '../utils/mediaUpload';
@@ -87,8 +88,29 @@ export function AccountPage() {
   const [deletePassword, setDeletePassword] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [exportingData, setExportingData] = useState(false);
-  const [walletOpen, setWalletOpen] = useState(false);
+  const [walletTab, setWalletTab] = useState<WalletModalTab | null>(null);
+  const [walletMeta, setWalletMeta] = useState<{ balance: number; pendingCount: number; topupsCount: number }>({
+    balance: Number(user?.wallet_balance ?? 0),
+    pendingCount: 0,
+    topupsCount: 0,
+  });
   const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  const loadWalletMeta = () => {
+    if (!user) return;
+    apiRequest<WalletSummaryResponse>('/wallet')
+      .then((wRes) => {
+        const pendingCount = (wRes.topups ?? []).filter(
+          (t) => t.status === 'pending' || Boolean(t.can_retry),
+        ).length;
+        setWalletMeta({
+          balance: Number(wRes.wallet_balance ?? user.wallet_balance ?? 0),
+          pendingCount,
+          topupsCount: (wRes.topups ?? []).length,
+        });
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -99,8 +121,9 @@ export function AccountPage() {
     Promise.all([
       apiRequest<{ counts?: { active: number; used?: number; history?: number } }>('/vouchers?tab=active'),
       apiRequest<{ favorites: unknown[] }>('/favorites'),
+      apiRequest<WalletSummaryResponse>('/wallet').catch(() => null),
     ])
-      .then(([vRes, fRes]) => {
+      .then(([vRes, fRes, wRes]) => {
         if (!active) return;
         const activeCount = vRes.counts?.active ?? 0;
         const historyCount = vRes.counts?.history ?? 0;
@@ -111,6 +134,16 @@ export function AccountPage() {
           totalClaims: activeCount + historyCount,
           favoritesCount: Array.isArray(fRes.favorites) ? fRes.favorites.length : 0,
         });
+        if (wRes) {
+          const pendingCount = (wRes.topups ?? []).filter(
+            (t) => t.status === 'pending' || Boolean(t.can_retry),
+          ).length;
+          setWalletMeta({
+            balance: Number(wRes.wallet_balance ?? user.wallet_balance ?? 0),
+            pendingCount,
+            topupsCount: (wRes.topups ?? []).length,
+          });
+        }
       })
       .catch(() => {});
 
@@ -661,8 +694,19 @@ export function AccountPage() {
         <MenuRowButton
           icon={Wallet}
           title="Saldo Gratoz & Top-up"
-          subtitle={`Rp ${Number(user?.wallet_balance ?? 0).toLocaleString('id-ID')} • Top-up via FluxPay`}
-          onClick={() => setWalletOpen(true)}
+          subtitle={`Rp ${Number(walletMeta.balance || user?.wallet_balance || 0).toLocaleString('id-ID')} • Min. Rp 2.000 via FluxPay`}
+          badge={walletMeta.pendingCount > 0 ? `${walletMeta.pendingCount} Pending` : undefined}
+          onClick={() => setWalletTab(walletMeta.pendingCount > 0 ? 'pending' : 'topup')}
+        />
+        <MenuRowButton
+          icon={FileText}
+          title="Riwayat Pembayaran & Struk"
+          subtitle={
+            walletMeta.topupsCount > 0
+              ? `${walletMeta.topupsCount} transaksi top-up • Lanjut bayar & cetak PDF`
+              : 'Lihat tagihan pending & cetak struk pembayaran'
+          }
+          onClick={() => setWalletTab('history')}
         />
         <MenuRowButton
           icon={Coins}
@@ -1252,6 +1296,30 @@ export function AccountPage() {
 
               <button
                 type="button"
+                onClick={() => setWalletTab(walletMeta.pendingCount > 0 ? 'pending' : 'topup')}
+                className="w-full px-6 py-6 flex items-center gap-3.5 text-left hover:bg-emerald-50/45 transition cursor-pointer"
+              >
+                <span className="w-11 h-11 rounded-full bg-[#E6F5EE] border-[2.5px] border-[#0A6A42]/30 flex items-center justify-center shrink-0 shadow-2xs">
+                  <Wallet className="w-5 h-5 text-[#0A6A42]" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-[13.5px] font-bold text-slate-600 leading-tight">Saldo Gratoz</p>
+                    {walletMeta.pendingCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">
+                        {walletMeta.pendingCount} Pending
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[20px] font-black text-[#044129] leading-tight mt-0.5 whitespace-nowrap">
+                    Rp {Number(walletMeta.balance || user?.wallet_balance || 0).toLocaleString('id-ID')}
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-[#0A6A42] stroke-[2.2] shrink-0" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => openPanel('points')}
                 className="w-full px-6 py-6 flex items-center gap-3.5 text-left hover:bg-emerald-50/45 transition cursor-pointer"
               >
@@ -1270,7 +1338,48 @@ export function AccountPage() {
 
             {/* Right 2-Column Menu Grid + Actions */}
             <div className="col-span-9 space-y-4">
+              {walletMeta.pendingCount > 0 && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-3.5 flex items-center justify-between gap-4 shadow-2xs">
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-extrabold text-amber-950">
+                      Anda memiliki {walletMeta.pendingCount} pembayaran top-up yang masih menunggu (berlaku 24 jam)
+                    </p>
+                    <p className="text-[12px] text-amber-800">
+                      Klik untuk membuka kode QRIS/VA Anda atau perbarui otomatis jika masa 30 menit sudah lewat.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWalletTab('pending')}
+                    className="px-4 py-2 rounded-xl bg-[#044B2F] hover:bg-[#033A24] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    Bayar Pending Sekarang
+                  </button>
+                </div>
+              )}
+
               <div className="bg-white rounded-[26px] border border-slate-200/75 shadow-[0_8px_28px_-14px_rgba(6,78,59,0.16)] overflow-hidden divide-y divide-slate-100">
+                <div className="grid grid-cols-2 divide-x divide-slate-100">
+                  <DesktopMenuButton
+                    icon={Wallet}
+                    title="Saldo Gratoz & Top-up"
+                    subtitle={`Saldo Rp ${Number(walletMeta.balance || user?.wallet_balance || 0).toLocaleString('id-ID')} • Min. Rp 2.000 via FluxPay`}
+                    badge={walletMeta.pendingCount > 0 ? `${walletMeta.pendingCount} Pending` : undefined}
+                    badgeTone={walletMeta.pendingCount > 0 ? 'rose' : 'mint'}
+                    onClick={() => setWalletTab('topup')}
+                  />
+                  <DesktopMenuButton
+                    icon={FileText}
+                    title="Riwayat Pembayaran & Struk"
+                    subtitle={
+                      walletMeta.topupsCount > 0
+                        ? `${walletMeta.topupsCount} transaksi top-up • Lanjut bayar & cetak PDF`
+                        : 'Cek tagihan pending, status & cetak struk pembayaran'
+                    }
+                    onClick={() => setWalletTab('history')}
+                  />
+                </div>
+
                 <div className="grid grid-cols-2 divide-x divide-slate-100">
                   <DesktopMenuButton
                     icon={UserIcon}
@@ -1487,7 +1596,14 @@ export function AccountPage() {
         onClose={() => setFeedbackOpen(false)}
         pageContext="/account"
       />
-      <WalletTopupModal open={walletOpen} onClose={() => setWalletOpen(false)} />
+      <WalletTopupModal
+        open={walletTab !== null}
+        initialTab={walletTab ?? 'topup'}
+        onClose={() => {
+          setWalletTab(null);
+          loadWalletMeta();
+        }}
+      />
 
       {/* Delete Account Confirmation Modal */}
       {deleteOpen &&
