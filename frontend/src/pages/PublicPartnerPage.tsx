@@ -25,6 +25,7 @@ import { PartnerQrModal } from '../components/PartnerQrModal';
 import { useAuth } from '../context/AuthContext';
 import type { PartnerMenuItem, PartnerSummary } from '../types/gratoz';
 import { formatDateId, formatRupiah } from '../utils/format';
+import { applySeoMeta, getSiteUrl, resolveAbsoluteSeoUrl } from '../utils/seo';
 
 type PublicTab = 'menu' | 'info' | 'branches' | 'gallery';
 
@@ -75,6 +76,48 @@ export function PublicPartnerPage() {
       active = false;
     };
   }, [slug]);
+
+  useEffect(() => {
+    if (!partner) return;
+    const mainBranch = partner.branches?.[0];
+    const desc =
+      partner.description?.trim() ||
+      `Kunjungi ${partner.name} (${partner.business_type}) di GRATOZ dan nikmati penawaran gratis via QR.`;
+    const canonicalPath = `/mitra/${partner.slug || slug}`;
+    applySeoMeta({
+      title: `${partner.name} — Mitra Resmi GRATOZ`,
+      description: desc,
+      canonicalPath,
+      imageUrl: partner.cover_url || partner.logo_url,
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'LocalBusiness',
+        name: partner.name,
+        description: desc,
+        url: `${getSiteUrl()}${canonicalPath}`,
+        image: resolveAbsoluteSeoUrl(partner.cover_url || partner.logo_url),
+        ...(mainBranch
+          ? {
+              address: {
+                '@type': 'PostalAddress',
+                streetAddress: mainBranch.address,
+                addressLocality: mainBranch.city,
+                addressCountry: 'ID',
+              },
+            }
+          : {}),
+        ...(partner.review_count > 0
+          ? {
+              aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: partner.rating,
+                reviewCount: partner.review_count,
+              },
+            }
+          : {}),
+      },
+    });
+  }, [partner, slug]);
 
   const menuItems = useMemo<PartnerMenuItem[]>(
     () => partner?.menu_items || [],

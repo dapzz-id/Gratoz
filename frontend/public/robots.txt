@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+
+# Halaman internal, autentikasi, dan akun pribadi tidak perlu diindeks Google
+Disallow: /admin
+Disallow: /business
+Disallow: /marketing
+Disallow: /management
+Disallow: /account
+Disallow: /vouchers
+Disallow: /favorites
+Disallow: /notifications
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://gratoz.com/sitemap.xml

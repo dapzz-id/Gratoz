@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { LiveUpdateWatcher } from './components/LiveUpdateWatcher';
+import { SeoManager } from './components/SeoManager';
 import { UserGuideProvider } from './components/UserGuideModal';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
@@ -36,6 +37,7 @@ function MainShellLayout() {
 export function App() {
   return (
     <BrowserRouter>
+      <SeoManager />
       <NativeBridge />
       <ToastProvider>
         <AuthProvider>

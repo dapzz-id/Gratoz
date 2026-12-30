@@ -1,0 +1,18 @@
+{
+  "name": "GRATOZ — Manfaat Nyata. Peluang Bersama.",
+  "short_name": "GRATOZ",
+  "description": "Platform gaya hidup & pengalaman gratis pertama di Indonesia. Klaim penawaran makanan, minuman, hiburan, dan layanan gratis dari mitra sekitar Anda via QR.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F8F7",
+  "theme_color": "#065F3B",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/images/gratoz-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

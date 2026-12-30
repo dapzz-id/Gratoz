@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\FluxPayWebhookController;
 use App\Http\Controllers\Api\V1\MemberVoucherController;
 use App\Http\Controllers\Api\V1\OperationsController;
 use App\Http\Controllers\Api\V1\WalletController;
+use App\Http\Controllers\SeoController;
 use App\Services\PlayIntegrityService;
 use App\Services\TurnstileService;
 use Illuminate\Support\Facades\Route;
@@ -56,6 +57,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/partners', [CatalogController::class, 'partners']);
         Route::get('/partners/{slugOrId}', [CatalogController::class, 'showPartner']);
     });
+
+    Route::get('/seo/sitemap.xml', [SeoController::class, 'sitemap'])->middleware('throttle:60,1');
 
     Route::post('/webhooks/fluxpay', FluxPayWebhookController::class)->middleware('throttle:fluxpay-webhook');
 

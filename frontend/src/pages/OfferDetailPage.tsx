@@ -32,6 +32,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { EligibilityInfo, Offer, SlotAvailability, Voucher } from '../types/gratoz';
 import { formatDateId, formatRupiah, getOfferFallbackSvg } from '../utils/format';
+import { applySeoMeta, getSiteUrl, resolveAbsoluteSeoUrl } from '../utils/seo';
 
 export function OfferDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
@@ -97,6 +98,44 @@ export function OfferDetailPage() {
       active = false;
     };
   }, [slug, selectedDate, user, userCoords]);
+
+  useEffect(() => {
+    if (!offer) return;
+    const partnerName = offer.partner?.name || 'Mitra GRATOZ';
+    const cityName = offer.branches?.[0]?.city || 'Indonesia';
+    const desc =
+      offer.description?.trim() ||
+      `Klaim ${offer.title} gratis di ${partnerName} (${cityName}) via QR GRATOZ.`;
+    const canonicalPath = `/offers/${offer.slug || slug}`;
+    applySeoMeta({
+      title: `${offer.title} — ${partnerName} | GRATOZ`,
+      description: desc,
+      canonicalPath,
+      imageUrl: offer.image_url || offer.partner?.cover_url,
+      ogType: 'product',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: offer.title,
+        description: desc,
+        image: resolveAbsoluteSeoUrl(offer.image_url || offer.partner?.cover_url),
+        brand: {
+          '@type': 'Brand',
+          name: partnerName,
+        },
+        offers: {
+          '@type': 'Offer',
+          url: `${getSiteUrl()}${canonicalPath}`,
+          priceCurrency: 'IDR',
+          price: '0',
+          availability:
+            offer.quota_remaining > 0
+              ? 'https://schema.org/InStock'
+              : 'https://schema.org/OutOfStock',
+        },
+      },
+    });
+  }, [offer, slug]);
 
   const handleToggleFavorite = async () => {
     if (!offer) return;

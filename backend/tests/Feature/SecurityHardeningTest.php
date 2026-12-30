@@ -689,4 +689,33 @@ class SecurityHardeningTest extends TestCase
             'play_integrity_nonce' => $nonce2,
         ])->assertStatus(422)->assertJsonValidationErrors(['play_integrity_token']);
     }
+
+    public function test_seo_sitemap_and_robots_headers_work_and_exclude_inactive_entries(): void
+    {
+        $health = $this->getJson('/api/v1/health');
+        $health->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $activeOffer = Offer::where('status', 'active')->firstOrFail();
+        $hiddenSlug = 'hidden-draft-seo-offer-'.uniqid();
+        $draftOffer = $activeOffer->replicate(['uid']);
+        $draftOffer->title = 'Draft Offer Should Not Be Indexed';
+        $draftOffer->slug = $hiddenSlug;
+        $draftOffer->status = 'draft';
+        $draftOffer->save();
+
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $webSitemap = $this->get('/sitemap.xml');
+        $webSitemap->assertOk();
+        $this->assertStringContainsString('application/xml', (string) $webSitemap->headers->get('Content-Type'));
+        $body = $webSitemap->getContent();
+        $this->assertStringContainsString('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', $body);
+        $this->assertStringContainsString('/category/food</loc>', $body);
+        $this->assertStringContainsString('/offers/'.$activeOffer->slug.'</loc>', $body);
+        $this->assertStringNotContainsString($hiddenSlug, $body);
+
+        $apiSitemap = $this->get('/api/v1/seo/sitemap.xml');
+        $apiSitemap->assertOk();
+        $this->assertStringContainsString('/terms</loc>', $apiSitemap->getContent());
+    }
 }

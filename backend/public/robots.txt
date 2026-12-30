@@ -1,2 +1,4 @@
 User-agent: *
-Disallow:
+Allow: /sitemap.xml
+Allow: /api/v1/seo/sitemap.xml
+Disallow: /
