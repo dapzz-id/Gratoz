@@ -221,7 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
           >
             <Link to="/" className="leading-none shrink-0 flex items-center">
-              <GratozLogo mini subtitle="Gratis untuk Semua" />
+              <GratozLogo mini subtitle="Cari Gratis? Gratoz ajaa!" />
             </Link>
 
             <div className="flex items-center justify-end gap-1.5 min-w-0 flex-1">
@@ -451,7 +451,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-7xl mx-auto px-6 h-[72px] flex items-center justify-between gap-4">
           {/* Left: Official GRATOZ Logo */}
           <Link to="/" className="shrink-0">
-            <GratozLogo compact subtitle="Gratis untuk Semua" />
+            <GratozLogo compact subtitle="Cari Gratis? Gratoz ajaa!" />
           </Link>
 
           {/* Center: Clean 4-item Primary Navigation matching Desktop Reference */}

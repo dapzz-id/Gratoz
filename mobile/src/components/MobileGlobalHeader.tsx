@@ -14,7 +14,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 /**
  * Exact 1:1 port of AppShell.tsx mobile global header:
- * White sticky bar with GratozLogo mini subtitle="Gratis untuk Semua" + compact CityDropdown + circular Bell button
+ * White sticky bar with GratozLogo mini subtitle="Cari Gratis? Gratoz ajaa!" + compact CityDropdown + circular Bell button
  */
 export function MobileGlobalHeader() {
   const insets = useSafeAreaInsets();
@@ -29,7 +29,7 @@ export function MobileGlobalHeader() {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
         >
-          <GratozLogo mini subtitle="Gratis untuk Semua" />
+          <GratozLogo mini subtitle="Cari Gratis? Gratoz ajaa!" />
         </TouchableOpacity>
 
         <View style={styles.rightRow}>
