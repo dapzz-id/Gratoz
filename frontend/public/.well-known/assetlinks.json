@@ -1,11 +1,17 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "ncs.transkreasi.gratoz",
       "sha256_cert_fingerprints": [
-        "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C"
+        "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C",
+        "3F:20:35:8D:E4:93:41:1E:4C:7D:1B:4C:97:ED:0E:F2:48:E7:CE:EB:44:B2:A4:71:AA:CC:5F:26:00:89:8D:97",
+        "23:0A:EA:E1:07:49:85:93:CC:3B:61:3D:A3:C2:B0:54:93:C5:95:B5:72:07:27:46:41:71:26:40:77:9D:0B:7B",
+        "2A:EF:8A:70:6E:6C:A1:8D:EB:2A:75:77:CF:A5:4E:1F:34:A4:C9:49:98:17:B0:C6:DC:FE:D6:F5:BE:96:4D:D9"
       ]
     }
   }
