@@ -75,6 +75,7 @@ interface AuthContextValue {
   ) => Promise<User>;
   loginWithFacebook: (params: {
     idToken?: string;
+    oauthAccessToken?: string | null;
     handoffCode?: string;
     handoffState?: string;
     turnstileToken?: string | null;
@@ -84,6 +85,7 @@ interface AuthContextValue {
   linkSocialAccount: (params: {
     provider: 'google' | 'facebook';
     idToken?: string;
+    oauthAccessToken?: string | null;
     handoffCode?: string;
     handoffState?: string;
   }) => Promise<User>;
@@ -482,6 +484,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({
         id_token: idToken,
         city,
+        client_platform: Platform.OS === 'ios' ? 'ios' : 'android',
         ...integrity,
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
         ...(privacyConsent ? { privacy_consent: true } : {}),
@@ -495,6 +498,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginWithFacebook = async ({
     idToken,
+    oauthAccessToken,
     handoffCode,
     handoffState,
     turnstileToken,
@@ -502,6 +506,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     consentChallenge,
   }: {
     idToken?: string;
+    oauthAccessToken?: string | null;
     handoffCode?: string;
     handoffState?: string;
     turnstileToken?: string | null;
@@ -513,8 +518,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify({
         ...(idToken ? { id_token: idToken } : {}),
+        ...(oauthAccessToken ? { oauth_access_token: oauthAccessToken } : {}),
         ...(handoffCode ? { handoff_code: handoffCode, handoff_state: handoffState } : {}),
         city,
+        client_platform: Platform.OS === 'ios' ? 'ios' : 'android',
         ...integrity,
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
         ...(privacyConsent ? { privacy_consent: true } : {}),
@@ -529,11 +536,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const linkSocialAccount = async ({
     provider,
     idToken,
+    oauthAccessToken,
     handoffCode,
     handoffState,
   }: {
     provider: 'google' | 'facebook';
     idToken?: string;
+    oauthAccessToken?: string | null;
     handoffCode?: string;
     handoffState?: string;
   }): Promise<User> => {
@@ -542,6 +551,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({
         provider,
         ...(idToken ? { id_token: idToken } : {}),
+        ...(oauthAccessToken ? { oauth_access_token: oauthAccessToken } : {}),
         ...(handoffCode ? { handoff_code: handoffCode, handoff_state: handoffState } : {}),
       }),
     });

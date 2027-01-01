@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
   Modal,
   ScrollView,
   Share,
@@ -55,7 +54,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react-native';
-import { API_BASE, apiRequest } from '../api/client';
+import { apiRequest } from '../api/client';
 import { useTabBarSpace } from '../components/CustomTabBar';
 import { FacebookIconSvg, GoogleIconSvg, GratozSmileWordmark } from '../components/CategoryIcon';
 import { FeedbackModal } from '../components/FeedbackModal';
@@ -63,7 +62,9 @@ import { WalletTopupModal, type WalletModalTab } from '../components/WalletTopup
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
+  FacebookSignInCancelledError,
   GoogleSignInCancelledError,
+  signInWithFacebookAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
 } from '../lib/firebase';
 import { validateSafeMobileMedia } from '../utils/mediaUpload';
@@ -113,7 +114,6 @@ export function AccountScreen() {
     unreadNotifications,
   } = useAuth();
   const { showToast } = useToast();
-  const facebookBindStateRef = useRef<string | null>(null);
   const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | null>(null);
 
   const [name, setName] = useState(user?.name || '');
@@ -339,78 +339,42 @@ export function AccountScreen() {
     }
   };
 
-  useEffect(() => {
-    const sub = Linking.addEventListener('url', ({ url }) => {
-      if (!url || !url.startsWith('gratoz://auth')) return;
-      const queryPart = url.split('?')[1] || '';
-      const params = new URLSearchParams(queryPart);
-      const provider = params.get('provider');
-      const action = params.get('action');
-      const code = params.get('code');
-      const state = params.get('state');
-      if (
-        provider === 'facebook' &&
-        action === 'link' &&
-        code &&
-        state &&
-        facebookBindStateRef.current &&
-        state === facebookBindStateRef.current
-      ) {
-        facebookBindStateRef.current = null;
-        setBindingProvider('facebook');
-        void linkSocialAccount({
-          provider: 'facebook',
-          handoffCode: code,
-          handoffState: state,
-        })
-          .then(() => {
-            showToast('Akun Facebook berhasil ditautkan ke profil GRATOZ Anda.', 'success');
-          })
-          .catch((err) => {
-            showToast(
-              err instanceof Error ? err.message : 'Gagal menautkan akun Facebook.',
-              'error'
-            );
-          })
-          .finally(() => {
-            setBindingProvider(null);
-          });
-      }
-    });
-    return () => sub.remove();
-  }, [linkSocialAccount, showToast]);
-
-  const handleBindGoogle = async () => {
-    setBindingProvider('google');
+  const handleBindSocial = async (provider: 'google' | 'facebook') => {
+    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+    setBindingProvider(provider);
     try {
-      const googleRes = await signInWithGoogleAndGetFirebaseToken();
-      await linkSocialAccount({ provider: 'google', idToken: googleRes.idToken });
-      showToast('Akun Google berhasil ditautkan ke profil GRATOZ Anda.', 'success');
+      let idToken: string;
+      let oauthAccessToken: string | null = null;
+      if (provider === 'facebook') {
+        const fbRes = await signInWithFacebookAndGetFirebaseToken();
+        idToken = fbRes.idToken;
+        oauthAccessToken = fbRes.oauthAccessToken;
+      } else {
+        const googleRes = await signInWithGoogleAndGetFirebaseToken();
+        idToken = googleRes.idToken;
+      }
+      await linkSocialAccount({
+        provider,
+        idToken,
+        oauthAccessToken,
+      });
+      showToast(`Akun ${label} berhasil ditautkan ke profil GRATOZ Anda.`, 'success');
     } catch (err) {
-      if (err instanceof GoogleSignInCancelledError) {
+      if (
+        err instanceof GoogleSignInCancelledError ||
+        err instanceof FacebookSignInCancelledError
+      ) {
         showToast(err.message, 'info');
       } else {
-        showToast(err instanceof Error ? err.message : 'Gagal menautkan akun Google.', 'error');
+        showToast(err instanceof Error ? err.message : `Gagal menautkan akun ${label}.`, 'error');
       }
     } finally {
       setBindingProvider(null);
     }
   };
 
-  const handleBindFacebook = async () => {
-    const state =
-      Math.random().toString(36).slice(2, 14) + Math.random().toString(36).slice(2, 14);
-    facebookBindStateRef.current = state;
-    const isDevApi = API_BASE.includes('api-dev.gratoz.com');
-    const siteOrigin = isDevApi ? 'https://dev.gratoz.com' : 'https://gratoz.com';
-    const targetUrl = `${siteOrigin}/login?mobile_social=facebook&mobile_action=link&mobile_state=${encodeURIComponent(state)}`;
-    try {
-      await Linking.openURL(targetUrl);
-    } catch {
-      facebookBindStateRef.current = null;
-      showToast('Tidak dapat membuka browser untuk menautkan Facebook.', 'error');
-    }
-  };
+  const handleBindGoogle = () => handleBindSocial('google');
+  const handleBindFacebook = () => handleBindSocial('facebook');
 
   const handleUnbindSocial = (provider: 'google' | 'facebook') => {
     const label = provider === 'facebook' ? 'Facebook' : 'Google';

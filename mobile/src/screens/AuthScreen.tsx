@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -37,7 +36,7 @@ import {
   UserPlus,
   Utensils,
 } from 'lucide-react-native';
-import { ApiError, API_BASE, apiRequest } from '../api/client';
+import { ApiError, apiRequest } from '../api/client';
 import {
   FacebookIconSvg,
   GoogleIconSvg,
@@ -52,7 +51,9 @@ import { LegalConsentModal } from '../components/LegalConsentModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
+  FacebookSignInCancelledError,
   GoogleSignInCancelledError,
+  signInWithFacebookAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
 } from '../lib/firebase';
 import type { RootStackParamList } from '../navigation/types';
@@ -112,9 +113,15 @@ export function AuthScreen() {
   const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
   const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | 'google' | 'facebook' | null>(null);
-  const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{ idToken: string; consentChallenge?: string } | null>(null);
-  const [pendingFacebookConsent, setPendingFacebookConsent] = useState<{ consentChallenge: string } | null>(null);
-  const facebookStateRef = useRef<string | null>(null);
+  const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{
+    idToken: string;
+    consentChallenge?: string;
+  } | null>(null);
+  const [pendingFacebookAuth, setPendingFacebookAuth] = useState<{
+    idToken: string;
+    oauthAccessToken?: string | null;
+    consentChallenge?: string;
+  } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useMobileTurnstileConfig();
@@ -379,121 +386,89 @@ export function AuthScreen() {
     }
   };
 
-  const handleGoogleLogin = async (
+  const handleSocialLogin = async (
+    provider: 'google' | 'facebook',
     forceConsent?: boolean,
-    overrideAuth?: { idToken: string; consentChallenge?: string }
+    overrideAuth?: { idToken: string; oauthAccessToken?: string | null; consentChallenge?: string }
   ) => {
+    const label = provider === 'facebook' ? 'Facebook' : 'Google';
     if (!overrideAuth && turnstileConfig.enabled && !turnstileToken) {
       showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'error');
       return;
     }
     setSubmitting(true);
     let activeIdToken = overrideAuth?.idToken;
+    let activeOAuthAccessToken = overrideAuth?.oauthAccessToken ?? null;
     try {
       if (!activeIdToken) {
-        const googleRes = await signInWithGoogleAndGetFirebaseToken();
-        activeIdToken = googleRes.idToken;
+        if (provider === 'facebook') {
+          const fbRes = await signInWithFacebookAndGetFirebaseToken();
+          activeIdToken = fbRes.idToken;
+          activeOAuthAccessToken = fbRes.oauthAccessToken;
+        } else {
+          const googleRes = await signInWithGoogleAndGetFirebaseToken();
+          activeIdToken = googleRes.idToken;
+        }
       }
 
-      const loggedUser = await loginWithGoogle(
-        activeIdToken,
-        overrideAuth ? null : turnstileToken,
-        forceConsent,
-        overrideAuth?.consentChallenge
-      );
-      setPendingGoogleAuth(null);
+      const loggedUser =
+        provider === 'facebook'
+          ? await loginWithFacebook({
+              idToken: activeIdToken,
+              oauthAccessToken: activeOAuthAccessToken,
+              turnstileToken: overrideAuth ? null : turnstileToken,
+              privacyConsent: forceConsent,
+              consentChallenge: overrideAuth?.consentChallenge,
+            })
+          : await loginWithGoogle(
+              activeIdToken,
+              overrideAuth ? null : turnstileToken,
+              forceConsent,
+              overrideAuth?.consentChallenge
+            );
+
+      if (provider === 'facebook') {
+        setPendingFacebookAuth(null);
+      } else {
+        setPendingGoogleAuth(null);
+      }
       showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
       navigateAfterLogin(loggedUser.role);
     } catch (err) {
-      if (err instanceof GoogleSignInCancelledError) {
+      if (
+        err instanceof GoogleSignInCancelledError ||
+        err instanceof FacebookSignInCancelledError
+      ) {
         showToast(err.message, 'info');
         return;
       }
       if (err instanceof ApiError && err.requiresConsent && activeIdToken) {
-        setPendingGoogleAuth({
-          idToken: activeIdToken,
-          consentChallenge: err.consentChallenge,
-        });
-        setConsentModalTarget('google');
-        showToast(err.message, 'error');
+        if (provider === 'facebook') {
+          setPendingFacebookAuth({
+            idToken: activeIdToken,
+            oauthAccessToken: activeOAuthAccessToken,
+            consentChallenge: err.consentChallenge,
+          });
+          setConsentModalTarget('facebook');
+        } else {
+          setPendingGoogleAuth({
+            idToken: activeIdToken,
+            consentChallenge: err.consentChallenge,
+          });
+          setConsentModalTarget('google');
+        }
+        showToast(err.message, 'warning');
         return;
       }
       setTurnstileResetKey((k) => k + 1);
-      showToast(err instanceof Error ? err.message : 'Gagal masuk dengan Google.', 'error');
+      showToast(err instanceof Error ? err.message : `Gagal masuk dengan ${label}.`, 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const completeFacebookHandoff = useCallback(
-    async (opts: { handoffCode?: string; handoffState?: string; forceConsent?: boolean; consentChallenge?: string }) => {
-      setSubmitting(true);
-      try {
-        const loggedUser = await loginWithFacebook({
-          handoffCode: opts.handoffCode,
-          handoffState: opts.handoffState,
-          privacyConsent: opts.forceConsent,
-          consentChallenge: opts.consentChallenge,
-        });
-        facebookStateRef.current = null;
-        setPendingFacebookConsent(null);
-        showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
-        navigateAfterLogin(loggedUser.role);
-      } catch (err) {
-        if (err instanceof ApiError && err.requiresConsent && err.consentChallenge) {
-          setPendingFacebookConsent({ consentChallenge: err.consentChallenge });
-          setConsentModalTarget('facebook');
-          showToast(err.message, 'error');
-          return;
-        }
-        showToast(err instanceof Error ? err.message : 'Gagal masuk dengan Facebook.', 'error');
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [loginWithFacebook, showToast]
-  );
-
-  useEffect(() => {
-    const handleDeepLinkUrl = (url: string | null) => {
-      if (!url || !url.startsWith('gratoz://auth')) return;
-      const queryPart = url.split('?')[1] || '';
-      const params = new URLSearchParams(queryPart);
-      const provider = params.get('provider');
-      const action = params.get('action') || 'login';
-      const code = params.get('code');
-      const state = params.get('state');
-      if (
-        provider === 'facebook' &&
-        action !== 'link' &&
-        code &&
-        state &&
-        facebookStateRef.current &&
-        state === facebookStateRef.current
-      ) {
-        void completeFacebookHandoff({ handoffCode: code, handoffState: state });
-      }
-    };
-
-    const sub = Linking.addEventListener('url', ({ url }) => handleDeepLinkUrl(url));
-    void Linking.getInitialURL().then((url) => handleDeepLinkUrl(url ?? null));
-    return () => sub.remove();
-  }, [completeFacebookHandoff]);
-
-  const handleFacebookLogin = async () => {
-    const state =
-      Math.random().toString(36).slice(2, 14) + Math.random().toString(36).slice(2, 14);
-    facebookStateRef.current = state;
-    const isDevApi = API_BASE.includes('api-dev.gratoz.com');
-    const siteOrigin = isDevApi ? 'https://dev.gratoz.com' : 'https://gratoz.com';
-    const targetUrl = `${siteOrigin}/login?mobile_social=facebook&mobile_state=${encodeURIComponent(state)}`;
-    try {
-      await Linking.openURL(targetUrl);
-    } catch {
-      facebookStateRef.current = null;
-      showToast('Tidak dapat membuka browser untuk autentikasi Facebook.', 'error');
-    }
-  };
+  const handleGoogleLogin = () => handleSocialLogin('google');
+  const handleFacebookLogin = () => handleSocialLogin('facebook');
 
   // =========================================================================
   // 1. DEDICATED FULL-SCREEN 6-BOX OTP VERIFICATION UI (Exact match to AuthPage.tsx)
@@ -1389,12 +1364,9 @@ export function AuthScreen() {
             setOtpPrivacyConsent(true);
             void handleVerifyOtp(true);
           } else if (target === 'google' && pendingGoogleAuth) {
-            void handleGoogleLogin(true, pendingGoogleAuth);
-          } else if (target === 'facebook' && pendingFacebookConsent) {
-            void completeFacebookHandoff({
-              forceConsent: true,
-              consentChallenge: pendingFacebookConsent.consentChallenge,
-            });
+            void handleSocialLogin('google', true, pendingGoogleAuth);
+          } else if (target === 'facebook' && pendingFacebookAuth) {
+            void handleSocialLogin('facebook', true, pendingFacebookAuth);
           }
         }}
       />

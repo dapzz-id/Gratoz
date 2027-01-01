@@ -1,5 +1,11 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { GoogleAuthProvider, getAuth, signInWithCredential, signOut } from 'firebase/auth';
+import {
+  FacebookAuthProvider,
+  GoogleAuthProvider,
+  getAuth,
+  signInWithCredential,
+  signOut,
+} from 'firebase/auth';
 import {
   GoogleSignin,
   isCancelledResponse,
@@ -7,6 +13,11 @@ import {
   isSuccessResponse,
   statusCodes,
 } from '@react-native-google-signin/google-signin';
+import {
+  AccessToken as FacebookAccessToken,
+  LoginManager as FacebookLoginManager,
+  Settings as FacebookSettings,
+} from 'react-native-fbsdk-next';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || 'AIzaSyDlrYnuhkLibBnWNrqVe0KGWKCl7ADq_R0',
@@ -21,7 +32,13 @@ const GOOGLE_WEB_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
   '695351621017-6bc88sdguojept2k9scu55glntie0m3n.apps.googleusercontent.com';
 
+const FACEBOOK_APP_ID =
+  process.env.EXPO_PUBLIC_FACEBOOK_APP_ID || '2263701017545787';
+const FACEBOOK_CLIENT_TOKEN =
+  process.env.EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN || '2cc4efca6922fd37827747a2d9a73a45';
+
 let configured = false;
+let fbConfigured = false;
 
 function ensureConfigured() {
   if (!configured) {
@@ -30,6 +47,17 @@ function ensureConfigured() {
       offlineAccess: false,
     });
     configured = true;
+  }
+}
+
+function ensureFacebookConfigured() {
+  if (!fbConfigured) {
+    FacebookSettings.setAppID(FACEBOOK_APP_ID);
+    FacebookSettings.setClientToken(FACEBOOK_CLIENT_TOKEN);
+    FacebookSettings.setAutoLogAppEventsEnabled(false);
+    FacebookSettings.setAdvertiserIDCollectionEnabled(false);
+    FacebookSettings.initializeSDK();
+    fbConfigured = true;
   }
 }
 
@@ -42,6 +70,44 @@ export class GoogleSignInCancelledError extends Error {
   constructor() {
     super('Login Google dibatalkan.');
   }
+}
+
+export class FacebookSignInCancelledError extends Error {
+  constructor() {
+    super('Login Facebook dibatalkan.');
+  }
+}
+
+function mapNativeFirebaseError(err: unknown, providerLabel: string): Error {
+  const msg = err instanceof Error ? err.message : '';
+  const fbCode =
+    typeof err === 'object' && err && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+
+  if (
+    fbCode === 'auth/account-exists-with-different-credential' ||
+    fbCode === 'auth/credential-already-in-use'
+  ) {
+    return new Error(
+      `Email akun ${providerLabel} ini sudah terdaftar menggunakan metode masuk lain (Google atau kata sandi). Silakan masuk dengan metode tersebut.`
+    );
+  }
+  if (fbCode === 'auth/network-request-failed') {
+    return new Error(
+      `Koneksi ke layanan ${providerLabel} terputus. Periksa jaringan Anda lalu coba lagi.`
+    );
+  }
+  if (fbCode === 'auth/user-disabled') {
+    return new Error('Akun ini sedang dinonaktifkan. Silakan hubungi Pusat Bantuan GRATOZ.');
+  }
+  if (/TurboModule|RNGoogleSignin|RNFBSDK|not linked/i.test(msg)) {
+    return new Error(`Login ${providerLabel} memerlukan build aplikasi Android native (.apk / .aab).`);
+  }
+  if (fbCode.startsWith('auth/') || /^Firebase:/i.test(msg) || /\(auth\/[a-z0-9-]+\)/i.test(msg)) {
+    return new Error(`Masuk dengan ${providerLabel} sedang mengalami kendala. Silakan coba lagi beberapa saat.`);
+  }
+  return err instanceof Error ? err : new Error(`Gagal masuk dengan ${providerLabel}.`);
 }
 
 export async function signInWithGoogleAndGetFirebaseToken(): Promise<{
@@ -87,21 +153,54 @@ export async function signInWithGoogleAndGetFirebaseToken(): Promise<{
         throw new Error('Google Play Services tidak tersedia di perangkat ini.');
       }
     }
-    const msg = err instanceof Error ? err.message : '';
-    const fbCode =
-      typeof err === 'object' && err && 'code' in err
-        ? String((err as { code?: unknown }).code || '')
-        : '';
-    if (/TurboModule|RNGoogleSignin|not linked/i.test(msg)) {
-      throw new Error('Login Google memerlukan build aplikasi Android native (.apk / .aab).');
+    throw mapNativeFirebaseError(err, 'Google');
+  }
+}
+
+export async function signInWithFacebookAndGetFirebaseToken(): Promise<{
+  idToken: string;
+  oauthAccessToken: string;
+  email: string | null;
+  name: string | null;
+}> {
+  try {
+    ensureFacebookConfigured();
+    try {
+      FacebookLoginManager.logOut();
+    } catch {
+      // ignore stale session cleanup
     }
-    if (fbCode === 'auth/network-request-failed') {
-      throw new Error('Koneksi ke layanan Google terputus. Periksa jaringan Anda lalu coba lagi.');
+
+    const loginResult = await FacebookLoginManager.logInWithPermissions([
+      'public_profile',
+      'email',
+    ]);
+
+    if (loginResult.isCancelled) {
+      throw new FacebookSignInCancelledError();
     }
-    if (fbCode.startsWith('auth/') || /^Firebase:/i.test(msg) || /\(auth\/[a-z0-9-]+\)/i.test(msg)) {
-      throw new Error('Masuk dengan Google sedang mengalami kendala. Silakan coba lagi beberapa saat.');
+
+    const tokenData = await FacebookAccessToken.getCurrentAccessToken();
+    if (!tokenData?.accessToken) {
+      throw new Error('Gagal mendapatkan akses Facebook. Silakan coba lagi.');
     }
-    throw err;
+
+    const auth = getFirebaseAuth();
+    const credential = FacebookAuthProvider.credential(tokenData.accessToken);
+    const userCredential = await signInWithCredential(auth, credential);
+    const firebaseIdToken = await userCredential.user.getIdToken(true);
+
+    return {
+      idToken: firebaseIdToken,
+      oauthAccessToken: tokenData.accessToken,
+      email: userCredential.user.email,
+      name: userCredential.user.displayName,
+    };
+  } catch (err) {
+    if (err instanceof FacebookSignInCancelledError) {
+      throw err;
+    }
+    throw mapNativeFirebaseError(err, 'Facebook');
   }
 }
 
@@ -116,6 +215,13 @@ export async function signOutFirebaseAndGoogle(): Promise<void> {
   try {
     if (configured) {
       await GoogleSignin.signOut();
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    if (fbConfigured) {
+      FacebookLoginManager.logOut();
     }
   } catch {
     // ignore

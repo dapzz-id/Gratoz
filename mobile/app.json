@@ -3,7 +3,7 @@
     "name": "GRATOZ",
     "slug": "gratoz-mobile",
     "scheme": "gratoz",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "splash": {
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "ncs.transkreasi.gratoz",
-      "versionCode": 8,
+      "versionCode": 9,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
@@ -40,7 +40,10 @@
       "intentFilters": [
         {
           "action": "VIEW",
-          "category": ["BROWSABLE", "DEFAULT"],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
           "data": [
             {
               "scheme": "gratoz",
@@ -87,26 +90,101 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "category": ["BROWSABLE", "DEFAULT"],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
           "data": [
-            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/offers" },
-            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/mitra" },
-            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/vouchers" },
-            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/category" },
-            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/categories" },
-            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/favorites" },
-            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/notifications" },
-            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/account" },
-            { "scheme": "https", "host": "gratoz.com", "pathPrefix": "/help" },
-            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/offers" },
-            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/mitra" },
-            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/vouchers" },
-            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/category" },
-            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/categories" },
-            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/favorites" },
-            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/notifications" },
-            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/account" },
-            { "scheme": "https", "host": "dev.gratoz.com", "pathPrefix": "/help" }
+            {
+              "scheme": "https",
+              "host": "gratoz.com",
+              "pathPrefix": "/offers"
+            },
+            {
+              "scheme": "https",
+              "host": "gratoz.com",
+              "pathPrefix": "/mitra"
+            },
+            {
+              "scheme": "https",
+              "host": "gratoz.com",
+              "pathPrefix": "/vouchers"
+            },
+            {
+              "scheme": "https",
+              "host": "gratoz.com",
+              "pathPrefix": "/category"
+            },
+            {
+              "scheme": "https",
+              "host": "gratoz.com",
+              "pathPrefix": "/categories"
+            },
+            {
+              "scheme": "https",
+              "host": "gratoz.com",
+              "pathPrefix": "/favorites"
+            },
+            {
+              "scheme": "https",
+              "host": "gratoz.com",
+              "pathPrefix": "/notifications"
+            },
+            {
+              "scheme": "https",
+              "host": "gratoz.com",
+              "pathPrefix": "/account"
+            },
+            {
+              "scheme": "https",
+              "host": "gratoz.com",
+              "pathPrefix": "/help"
+            },
+            {
+              "scheme": "https",
+              "host": "dev.gratoz.com",
+              "pathPrefix": "/offers"
+            },
+            {
+              "scheme": "https",
+              "host": "dev.gratoz.com",
+              "pathPrefix": "/mitra"
+            },
+            {
+              "scheme": "https",
+              "host": "dev.gratoz.com",
+              "pathPrefix": "/vouchers"
+            },
+            {
+              "scheme": "https",
+              "host": "dev.gratoz.com",
+              "pathPrefix": "/category"
+            },
+            {
+              "scheme": "https",
+              "host": "dev.gratoz.com",
+              "pathPrefix": "/categories"
+            },
+            {
+              "scheme": "https",
+              "host": "dev.gratoz.com",
+              "pathPrefix": "/favorites"
+            },
+            {
+              "scheme": "https",
+              "host": "dev.gratoz.com",
+              "pathPrefix": "/notifications"
+            },
+            {
+              "scheme": "https",
+              "host": "dev.gratoz.com",
+              "pathPrefix": "/account"
+            },
+            {
+              "scheme": "https",
+              "host": "dev.gratoz.com",
+              "pathPrefix": "/help"
+            }
           ]
         }
       ],
@@ -132,6 +210,17 @@
           "photosPermission": "GRATOZ memerlukan akses galeri untuk mengunggah foto profil atau menu mitra.",
           "cameraPermission": "GRATOZ memerlukan akses kamera untuk mengambil foto.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "react-native-fbsdk-next",
+        {
+          "appID": "2263701017545787",
+          "clientToken": "2cc4efca6922fd37827747a2d9a73a45",
+          "displayName": "GRATOZ",
+          "scheme": "fb22637010175457827747a2d9a73a45",
+          "autoLogAppEventsEnabled": false,
+          "advertiserIDCollectionEnabled": false
         }
       ]
     ],
