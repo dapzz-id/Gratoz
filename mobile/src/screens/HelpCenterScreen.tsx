@@ -98,7 +98,7 @@ const FAQ_LIST: Array<{ topic: HelpTopicKey; q: string; a: string }> = [
   {
     topic: 'account',
     q: 'Bagaimana cara masuk ke akun GRATOZ?',
-    a: 'Buka halaman Masuk, lalu login menggunakan Email dan kata sandi, atau masuk praktis sekali klik lewat akun Google, Facebook, maupun Microsoft Anda.',
+    a: 'Buka halaman Masuk, lalu login menggunakan Email dan kata sandi, atau masuk praktis sekali klik lewat akun Google maupun Facebook Anda.',
   },
   {
     topic: 'location',

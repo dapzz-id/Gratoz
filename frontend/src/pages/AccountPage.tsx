@@ -47,6 +47,7 @@ import {
   signInWithFacebookAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
   signInWithMicrosoftAndGetFirebaseToken,
+  useWebMicrosoftEnabled,
 } from '../lib/firebase';
 import { prepareSafeImageUpload } from '../utils/mediaUpload';
 
@@ -89,6 +90,7 @@ export function AccountPage() {
   const [city, setCity] = useState(user?.city || 'Bekasi');
   const [saving, setSaving] = useState(false);
   const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | 'microsoft' | null>(null);
+  const microsoftEnabled = useWebMicrosoftEnabled();
 
   const [stats, setStats] = useState({
     activeVouchers: 0,
@@ -564,31 +566,35 @@ export function AccountPage() {
             <div>
               <p className="font-extrabold text-slate-900">Tautkan Akun Sosial</p>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Hubungkan Google, Facebook, dan/atau Microsoft untuk masuk lebih cepat ke akun yang sama.
+                {microsoftEnabled
+                  ? 'Hubungkan Google, Facebook, dan/atau Microsoft untuk masuk lebih cepat ke akun yang sama.'
+                  : 'Hubungkan Google dan/atau Facebook untuk masuk lebih cepat ke akun yang sama.'}
               </p>
             </div>
-            {(
-              [
-                {
-                  key: 'google' as const,
-                  label: 'Google',
-                  linked: Boolean(user.google_linked),
-                  detail: user.google_email || 'Masuk sekali ketuk via Google',
-                },
-                {
-                  key: 'facebook' as const,
-                  label: 'Facebook',
-                  linked: Boolean(user.facebook_linked),
-                  detail: user.facebook_email || 'Masuk & sinkronisasi foto profil Facebook',
-                },
-                {
-                  key: 'microsoft' as const,
-                  label: 'Microsoft',
-                  linked: Boolean(user.microsoft_linked),
-                  detail: user.microsoft_email || 'Masuk cepat via akun Microsoft / Outlook',
-                },
-              ]
-            ).map((item) => {
+            {[
+              {
+                key: 'google' as const,
+                label: 'Google',
+                linked: Boolean(user.google_linked),
+                detail: user.google_email || 'Masuk sekali ketuk via Google',
+              },
+              {
+                key: 'facebook' as const,
+                label: 'Facebook',
+                linked: Boolean(user.facebook_linked),
+                detail: user.facebook_email || 'Masuk & sinkronisasi foto profil Facebook',
+              },
+              ...(microsoftEnabled || user.microsoft_linked
+                ? [
+                    {
+                      key: 'microsoft' as const,
+                      label: 'Microsoft',
+                      linked: Boolean(user.microsoft_linked),
+                      detail: user.microsoft_email || 'Masuk cepat via akun Microsoft / Outlook',
+                    },
+                  ]
+                : []),
+            ].map((item) => {
               const busy = bindingProvider === item.key;
               return (
                 <div
@@ -630,7 +636,7 @@ export function AccountPage() {
           </div>
 
           <p className="text-slate-600 leading-relaxed">
-            GRATOZ mendukung masuk aman menggunakan Email, Google, Facebook, atau Microsoft serta QR sekali pakai saat penukaran voucher.
+            GRATOZ mendukung masuk aman menggunakan Email, Google, atau Facebook serta QR sekali pakai saat penukaran voucher.
           </p>
           <Link
             to="/login"

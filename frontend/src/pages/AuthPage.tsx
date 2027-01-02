@@ -26,6 +26,7 @@ import {
   signInWithFacebookAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
   signInWithMicrosoftAndGetFirebaseToken,
+  useWebMicrosoftEnabled,
 } from '../lib/firebase';
 
 function GratozSmileWordmark({
@@ -199,6 +200,7 @@ export function AuthPage() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useTurnstileConfig();
+  const microsoftEnabled = useWebMicrosoftEnabled();
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -629,7 +631,7 @@ export function AuthPage() {
           </div>
 
           {/* Social buttons */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className={`grid ${microsoftEnabled ? 'grid-cols-3 gap-2' : 'grid-cols-2 gap-2.5'}`}>
             <button
               type="button"
               disabled={submitting}
@@ -648,15 +650,17 @@ export function AuthPage() {
               <FacebookIcon />
               <span>Facebook</span>
             </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => void handleSocialLogin('microsoft')}
-              className="gratoz-press py-2.5 px-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-60"
-            >
-              <MicrosoftIcon />
-              <span>Microsoft</span>
-            </button>
+            {microsoftEnabled && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleSocialLogin('microsoft')}
+                className="gratoz-press py-2.5 px-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-60"
+              >
+                <MicrosoftIcon />
+                <span>Microsoft</span>
+              </button>
+            )}
           </div>
         </form>
       )}

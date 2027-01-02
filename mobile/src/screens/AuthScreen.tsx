@@ -650,13 +650,13 @@ export function AuthScreen() {
                   <View style={styles.dividerLine} />
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: microsoftCfg.enabled ? 8 : 10 }}>
                   <TouchableOpacity
                     onPress={() => void handleGoogleLogin()}
                     disabled={submitting}
                     style={styles.socialBtn}
                   >
-                    <GoogleIconSvg size={16} />
+                    <GoogleIconSvg size={17} />
                     <Text style={styles.socialBtnText}>Google</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -664,17 +664,19 @@ export function AuthScreen() {
                     disabled={submitting}
                     style={styles.socialBtn}
                   >
-                    <FacebookIconSvg size={16} />
+                    <FacebookIconSvg size={17} />
                     <Text style={styles.socialBtnText}>Facebook</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => void handleMicrosoftLogin()}
-                    disabled={submitting}
-                    style={styles.socialBtn}
-                  >
-                    <MicrosoftIconSvg size={15} />
-                    <Text style={styles.socialBtnText}>Microsoft</Text>
-                  </TouchableOpacity>
+                  {microsoftCfg.enabled && (
+                    <TouchableOpacity
+                      onPress={() => void handleMicrosoftLogin()}
+                      disabled={submitting}
+                      style={styles.socialBtn}
+                    >
+                      <MicrosoftIconSvg size={15} />
+                      <Text style={styles.socialBtnText}>Microsoft</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             )}

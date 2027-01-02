@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { getApp, getApps, initializeApp } from 'firebase/app';
+import { apiRequest } from '../api/client';
 import {
   type AuthProvider,
   FacebookAuthProvider,
@@ -75,6 +77,39 @@ export async function signInWithMicrosoftAndGetFirebaseToken() {
   provider.addScope('User.Read');
   provider.setCustomParameters({ prompt: 'select_account' });
   return signInWithFirebaseProviderPopup(provider);
+}
+
+let cachedWebMicrosoftEnabled: boolean | null = null;
+let webMicrosoftPromise: Promise<boolean> | null = null;
+
+export function fetchWebMicrosoftEnabled(): Promise<boolean> {
+  if (cachedWebMicrosoftEnabled !== null) return Promise.resolve(cachedWebMicrosoftEnabled);
+  if (!webMicrosoftPromise) {
+    webMicrosoftPromise = apiRequest<{ microsoft?: { enabled?: boolean } }>('/security/config')
+      .then((res) => {
+        const enabled = Boolean(res.microsoft?.enabled);
+        cachedWebMicrosoftEnabled = enabled;
+        return enabled;
+      })
+      .catch(() => false);
+  }
+  return webMicrosoftPromise;
+}
+
+export function useWebMicrosoftEnabled(): boolean {
+  const [enabled, setEnabled] = useState<boolean>(() => Boolean(cachedWebMicrosoftEnabled));
+
+  useEffect(() => {
+    let active = true;
+    fetchWebMicrosoftEnabled().then((val) => {
+      if (active) setEnabled(val);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return enabled;
 }
 
 export function mapFirebaseAuthError(

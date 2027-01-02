@@ -1007,7 +1007,9 @@ export function AccountScreen() {
                 <View style={styles.secBox}>
                   <Text style={[styles.inputLabel, { marginBottom: 2 }]}>Tautkan Akun Sosial</Text>
                   <Text style={{ fontSize: 11, color: COLORS.slate500, marginBottom: 6 }}>
-                    Hubungkan Google, Facebook, &amp; Microsoft agar bisa masuk ke akun yang sama lebih cepat.
+                    {microsoftCfg.enabled
+                      ? 'Hubungkan Google, Facebook, & Microsoft agar bisa masuk ke akun yang sama lebih cepat.'
+                      : 'Hubungkan Google & Facebook agar bisa masuk ke akun yang sama lebih cepat.'}
                   </Text>
                   {[
                     {
@@ -1024,13 +1026,17 @@ export function AccountScreen() {
                       detail: user.facebook_email || 'Sinkronisasi akun & foto Facebook',
                       Icon: FacebookIconSvg,
                     },
-                    {
-                      key: 'microsoft' as const,
-                      label: 'Microsoft',
-                      linked: Boolean(user.microsoft_linked),
-                      detail: user.microsoft_email || 'Masuk cepat via akun Microsoft / Outlook',
-                      Icon: MicrosoftIconSvg,
-                    },
+                    ...(microsoftCfg.enabled || user.microsoft_linked
+                      ? [
+                          {
+                            key: 'microsoft' as const,
+                            label: 'Microsoft',
+                            linked: Boolean(user.microsoft_linked),
+                            detail: user.microsoft_email || 'Masuk cepat via akun Microsoft / Outlook',
+                            Icon: MicrosoftIconSvg,
+                          },
+                        ]
+                      : []),
                   ].map((item) => {
                     const busy = bindingProvider === item.key;
                     const IconComp = item.Icon;
@@ -1151,7 +1157,7 @@ export function AccountScreen() {
                 </View>
 
                 <Text style={styles.secNote}>
-                  GRATOZ mendukung masuk aman menggunakan Email, Google, Facebook, atau Microsoft serta QR sekali pakai saat penukaran voucher.
+                  GRATOZ mendukung masuk aman menggunakan Email, Google, atau Facebook serta QR sekali pakai saat penukaran voucher.
                 </Text>
               </View>
             )}
