@@ -19,10 +19,10 @@ import {
   Info,
   Layers,
   LogOut,
+  Mail,
   MapPin,
   Megaphone,
   MessageSquareHeart,
-  Phone,
   Settings,
   Shield,
   ShieldCheck,
@@ -353,7 +353,7 @@ export function AccountPage() {
   }
 
   const gratozPoints = stats.usedVouchers * 50;
-  const isProfileComplete = Boolean(user.name && user.city && (user.phone || user.email) && user.email && user.phone);
+  const isProfileComplete = Boolean(user.name && user.city && user.email && (user.email_verified ?? user.is_verified));
   const roleLabel = getRolePillLabel(user.role);
   const hasPortalAccess =
     user.role === 'partner_owner' ||
@@ -547,18 +547,28 @@ export function AccountPage() {
                 {user.account_status || 'active'}
               </span>
             </div>
-            {user.phone && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-slate-700">Nomor HP</span>
-                <span className="font-mono font-bold text-slate-900">{user.phone}</span>
-              </div>
-            )}
             {user.email && (
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-700">Email</span>
                 <span className="font-bold text-slate-900 truncate max-w-[190px]">{user.email}</span>
               </div>
             )}
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-slate-700">Verifikasi Email</span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold ${
+                  (user.email_verified ?? (Boolean(user.email) && user.is_verified))
+                    ? 'bg-emerald-100 text-[#044B2F]'
+                    : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {user.email
+                  ? (user.email_verified ?? user.is_verified)
+                    ? 'Terverifikasi'
+                    : 'Belum Terverifikasi'
+                  : 'Belum diisi'}
+              </span>
+            </div>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2.5">
@@ -654,12 +664,13 @@ export function AccountPage() {
     }
 
     if (panel === 'verification') {
+      const isEmailVerified = Boolean(user.email && (user.email_verified ?? user.is_verified));
       return (
         <div className="space-y-3 text-xs">
           <div className="p-3.5 rounded-2xl bg-[#FFF9E8] border border-[#F5E3AC] flex items-start gap-2.5">
             <ShieldCheck className="w-4 h-4 text-[#C27803] shrink-0 mt-0.5" />
             <p className="text-slate-800 leading-snug">
-              <strong>Tanpa KTP (Privacy by Design):</strong> GRATOZ hanya meminta data minimal — nama tampilan, kontak aktif (HP/Email), dan kota utama.
+              <strong>Tanpa KTP (Privacy by Design):</strong> GRATOZ hanya meminta data minimal — nama tampilan, email aktif terverifikasi, dan kota utama.
             </p>
           </div>
           <div className="space-y-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
@@ -667,16 +678,10 @@ export function AccountPage() {
               <span className="text-slate-600">Nama Tampilan</span>
               <span className="font-bold text-[#0B7A4B]">{user.name ? 'Lengkap' : 'Belum diisi'}</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600">Nomor HP</span>
-              <span className={`font-bold ${user.phone ? 'text-[#0B7A4B]' : 'text-amber-700'}`}>
-                {user.phone ? 'Terisi' : 'Opsional'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-slate-600">Email</span>
-              <span className={`font-bold ${user.email ? 'text-[#0B7A4B]' : 'text-amber-700'}`}>
-                {user.email ? 'Terisi' : 'Opsional'}
+              <span className={`font-bold ${isEmailVerified ? 'text-[#0B7A4B]' : 'text-amber-700'}`}>
+                {user.email ? (isEmailVerified ? 'Terverifikasi' : 'Belum Terverifikasi') : 'Belum diisi'}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -692,6 +697,24 @@ export function AccountPage() {
               </span>
             </div>
           </div>
+          {user.email && !isEmailVerified && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const res = await apiRequest<{ message: string }>('/auth/email/resend-verification', {
+                    method: 'POST',
+                  });
+                  showToast(res.message, 'success');
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Gagal mengirim link verifikasi.', 'error');
+                }
+              }}
+              className="gratoz-press w-full py-2.5 rounded-full border border-[#0B7A4B] text-[#044B2F] hover:bg-emerald-50 font-extrabold cursor-pointer"
+            >
+              Kirim Ulang Link Verifikasi Email
+            </button>
+          )}
           <button
             type="button"
             onClick={() => openPanel('profile')}
@@ -817,9 +840,9 @@ export function AccountPage() {
           onClick={() => openPanel('profile')}
         />
         <MenuRowButton
-          icon={Phone}
+          icon={ShieldCheck}
           title="Keamanan Akun"
-          subtitle="Kata sandi, verifikasi nomor, dan keamanan login"
+          subtitle="Kata sandi, verifikasi email, dan keamanan login"
           onClick={() => openPanel('security')}
         />
         <MenuRowButton
@@ -1181,8 +1204,8 @@ export function AccountPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-emerald-50/95 pt-0.5">
                   <span className="inline-flex items-center gap-1 font-semibold truncate max-w-full">
-                    <Phone className="w-3 h-3 text-emerald-200 shrink-0" />
-                    <span className="truncate">{user.phone || user.email}</span>
+                    <Mail className="w-3 h-3 text-emerald-200 shrink-0" />
+                    <span className="truncate">{user.email || 'Akun Terhubung'}</span>
                   </span>
                   {user.is_verified && (
                     <span className="inline-flex items-center gap-1 text-emerald-100 font-bold shrink-0">
@@ -1364,8 +1387,8 @@ export function AccountPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[14.5px] font-semibold text-white/95 pt-0.5">
                   <span className="inline-flex items-center gap-2 min-w-0">
-                    <Phone className="w-4 h-4 text-emerald-100 shrink-0" />
-                    <span className="truncate">{user.phone || user.email}</span>
+                    <Mail className="w-4 h-4 text-emerald-100 shrink-0" />
+                    <span className="truncate">{user.email || 'Akun Terhubung'}</span>
                   </span>
                   {user.is_verified && (
                     <span className="inline-flex items-center gap-1.5 text-white font-bold shrink-0">
@@ -1542,9 +1565,9 @@ export function AccountPage() {
                     onClick={() => openPanel('profile')}
                   />
                   <DesktopMenuButton
-                    icon={Phone}
+                    icon={ShieldCheck}
                     title="Keamanan Akun"
-                    subtitle="Kata sandi, verifikasi nomor, dan keamanan login"
+                    subtitle="Kata sandi, verifikasi email, dan keamanan login"
                     onClick={() => openPanel('security')}
                   />
                 </div>

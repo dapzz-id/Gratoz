@@ -26,6 +26,7 @@ import { ManagementPortalPage } from './pages/operations/ManagementPortalPage';
 import { MarketingPortalPage } from './pages/operations/MarketingPortalPage';
 import { PublicPartnerPage } from './pages/PublicPartnerPage';
 import { TermsPage } from './pages/TermsPage';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { VoucherQrPage } from './pages/VoucherQrPage';
 import { VouchersPage } from './pages/VouchersPage';
 import { WalletPage } from './pages/WalletPage';
@@ -68,6 +69,7 @@ export function App() {
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/login" element={<GuestOnlyRoute><AuthPage /></GuestOnlyRoute>} />
               <Route path="/register" element={<GuestOnlyRoute><AuthPage /></GuestOnlyRoute>} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/wallet" element={<WalletPage />} />
               <Route path="/business" element={<BusinessPortalPage />} />

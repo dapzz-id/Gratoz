@@ -56,6 +56,7 @@ const SKIP_REFRESH_PREFIXES = [
   '/auth/github/exchange',
   '/auth/refresh',
   '/auth/password/',
+  '/auth/email/',
 ];
 
 export function getAuthToken(): string | null {
@@ -315,19 +316,25 @@ export class ApiError extends Error {
   errors?: Record<string, string[]>;
   requiresConsent?: boolean;
   consentChallenge?: string;
+  requiresEmailVerification?: boolean;
+  email?: string | null;
 
   constructor(
     message: string,
     status: number,
     errors?: Record<string, string[]>,
     requiresConsent?: boolean,
-    consentChallenge?: string
+    consentChallenge?: string,
+    requiresEmailVerification?: boolean,
+    email?: string | null
   ) {
     super(message);
     this.status = status;
     this.errors = errors;
     this.requiresConsent = requiresConsent;
     this.consentChallenge = consentChallenge;
+    this.requiresEmailVerification = requiresEmailVerification;
+    this.email = email ?? null;
   }
 }
 
@@ -485,7 +492,9 @@ export async function apiRequest<T>(
       response.status,
       data?.errors,
       Boolean(data?.requires_consent),
-      typeof data?.consent_challenge === 'string' ? data.consent_challenge : undefined
+      typeof data?.consent_challenge === 'string' ? data.consent_challenge : undefined,
+      Boolean(data?.requires_email_verification),
+      typeof data?.email === 'string' ? data.email : null
     );
   }
 

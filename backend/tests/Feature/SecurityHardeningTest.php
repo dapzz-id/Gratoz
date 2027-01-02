@@ -311,11 +311,18 @@ class SecurityHardeningTest extends TestCase
             'privacy_consent' => true,
         ]);
         $regRes->assertCreated()
+            ->assertJsonPath('requires_email_verification', true)
+            ->assertJsonPath('user.email_verified', false)
             ->assertJsonPath('user.privacy_consent_version', '2026-12-v2')
             ->assertJsonPath('user.terms_version', '2026-12-v2');
 
-        $token1 = $regRes->json('token');
         $user = User::where('email', 'dewi.pdp@example.test')->firstOrFail();
+        $user->forceFill(['email_verified_at' => now(), 'is_verified' => true])->save();
+        $loginDewi = $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'dewi.pdp@example.test',
+            'password' => 'StrongPass123!',
+        ])->assertOk();
+        $token1 = (string) $loginDewi->json('token');
         $token2 = $user->createToken('second-device')->plainTextToken;
 
         // Password update requires current_password and revokes other sessions
@@ -406,6 +413,7 @@ class SecurityHardeningTest extends TestCase
 
         $user = User::where('email', 'raka.argon@example.test')->firstOrFail();
         $this->assertStringStartsWith('$argon2id$', (string) $user->password);
+        $user->forceFill(['email_verified_at' => now(), 'is_verified' => true])->save();
 
         // Legacy bcrypt hash in DB is verified and transparently upgraded to Argon2id on login
         $legacyBcrypt = password_hash('LegacyPass123!', PASSWORD_BCRYPT, ['cost' => 4]);
@@ -628,11 +636,14 @@ class SecurityHardeningTest extends TestCase
         $okRes->assertOk()
             ->assertJsonStructure(['token', 'user'])
             ->assertJsonPath('user.email', 'sari.google@example.test')
+            ->assertJsonPath('user.email_verified', true)
+            ->assertJsonPath('user.is_verified', true)
             ->assertJsonPath('user.auth_provider', 'google')
             ->assertJsonPath('user.privacy_consent_version', '2026-12-v2');
 
         $created = User::where('email', 'sari.google@example.test')->firstOrFail();
         $this->assertSame('firebase-uid-sari-001', $created->firebase_uid);
+        $this->assertNotNull($created->email_verified_at);
     }
 
     public function test_play_integrity_challenge_and_server_verification_prevents_replay_and_tampering(): void
@@ -1367,6 +1378,8 @@ class SecurityHardeningTest extends TestCase
             'client_platform' => 'android',
         ])->assertOk()
             ->assertJsonPath('user.email', 'dewi.fb@example.test')
+            ->assertJsonPath('user.email_verified', true)
+            ->assertJsonPath('user.is_verified', true)
             ->assertJsonPath('user.auth_provider', 'facebook')
             ->assertJsonPath('max_session_days', 365);
 

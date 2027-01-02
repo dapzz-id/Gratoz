@@ -85,7 +85,12 @@ interface AuthContextValue {
     oauthAccessToken?: string | null;
   }) => Promise<User>;
   unlinkSocialAccount: (provider: 'google' | 'facebook' | 'microsoft' | 'github') => Promise<User>;
-  registerAccount: (payload: Record<string, unknown>) => Promise<User>;
+  registerAccount: (payload: Record<string, unknown>) => Promise<{
+    requiresEmailVerification: boolean;
+    email: string | null;
+    message?: string;
+    user: User;
+  }>;
   logout: () => Promise<void>;
   mobilePreviewMode: boolean;
   setMobilePreviewMode: (val: boolean) => void;
@@ -930,14 +935,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
-  const registerAccount = async (payload: Record<string, unknown>): Promise<User> => {
-    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/register', {
+  const registerAccount = async (payload: Record<string, unknown>): Promise<{
+    requiresEmailVerification: boolean;
+    email: string | null;
+    message?: string;
+    user: User;
+  }> => {
+    const res = await apiRequest<SessionDeadlinePayload & {
+      token?: string;
+      access_token?: string;
+      refresh_token?: string;
+      requires_email_verification?: boolean;
+      email?: string | null;
+      message?: string;
+      user: User;
+    }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ ...payload, client_platform: 'web' }),
     });
-    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
-    await refreshUnreadNotifications();
-    return res.user;
+    const accessToken = res.access_token || res.token;
+    if (!res.requires_email_verification && accessToken) {
+      persistSession(accessToken, res.user, res.refresh_token ?? null, res);
+      await refreshUnreadNotifications();
+    }
+    return {
+      requiresEmailVerification: Boolean(res.requires_email_verification),
+      email: res.email ?? res.user?.email ?? null,
+      message: res.message,
+      user: res.user,
+    };
   };
 
   const logout = async () => {

@@ -115,6 +115,7 @@ class GratozSeeder extends Seeder
                 'member_number' => 'GRZ-M-00001',
                 'city' => 'Bekasi',
                 'is_verified' => true,
+                'email_verified_at' => now(),
                 'account_status' => 'active',
                 'privacy_consent_at' => now()->subDays(10),
             ]
@@ -130,6 +131,7 @@ class GratozSeeder extends Seeder
                 'member_number' => 'GRZ-M-00002',
                 'city' => 'Bekasi',
                 'is_verified' => true,
+                'email_verified_at' => now(),
                 'account_status' => 'active',
                 'privacy_consent_at' => now()->subDays(3),
             ]
@@ -144,6 +146,7 @@ class GratozSeeder extends Seeder
                 'role' => 'partner_owner',
                 'city' => 'Bekasi',
                 'is_verified' => true,
+                'email_verified_at' => now(),
                 'privacy_consent_at' => now()->subDays(30),
             ]
         );
@@ -157,6 +160,7 @@ class GratozSeeder extends Seeder
                 'role' => 'partner_staff',
                 'city' => 'Bekasi',
                 'is_verified' => true,
+                'email_verified_at' => now(),
                 'privacy_consent_at' => now()->subDays(15),
             ]
         );
@@ -170,6 +174,7 @@ class GratozSeeder extends Seeder
                 'role' => 'admin',
                 'city' => 'Jakarta',
                 'is_verified' => true,
+                'email_verified_at' => now(),
                 'account_status' => 'active',
                 'privacy_consent_at' => now()->subDays(60),
             ]
@@ -184,6 +189,7 @@ class GratozSeeder extends Seeder
                 'role' => 'marketing',
                 'city' => 'Jakarta',
                 'is_verified' => true,
+                'email_verified_at' => now(),
                 'account_status' => 'active',
                 'privacy_consent_at' => now()->subDays(45),
             ]
@@ -198,6 +204,7 @@ class GratozSeeder extends Seeder
                 'role' => 'management',
                 'city' => 'Jakarta',
                 'is_verified' => true,
+                'email_verified_at' => now(),
                 'account_status' => 'active',
                 'privacy_consent_at' => now()->subDays(90),
             ]

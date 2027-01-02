@@ -35,6 +35,7 @@ import { PrivacyPolicyScreen } from './src/screens/PrivacyPolicyScreen';
 import { PublicPartnerScreen } from './src/screens/PublicPartnerScreen';
 import { StaffLoginScreen } from './src/screens/StaffLoginScreen';
 import { TermsScreen } from './src/screens/TermsScreen';
+import { VerifyEmailScreen } from './src/screens/VerifyEmailScreen';
 import { VoucherQrScreen } from './src/screens/VoucherQrScreen';
 import { VouchersScreen } from './src/screens/VouchersScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
@@ -82,6 +83,7 @@ const linking: LinkingOptions<RootStackParamList> = {
       HelpCenter: 'help',
       Terms: 'terms',
       PrivacyPolicy: 'privacy',
+      VerifyEmail: 'verify-email',
     },
   },
 };
@@ -148,6 +150,7 @@ export default function App() {
               <Stack.Screen name="Terms" component={TermsScreen} />
               <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
               <Stack.Screen name="Auth" component={AuthScreen} />
+              <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
               <Stack.Screen name="StaffLogin" component={StaffLoginScreen} />
               <Stack.Screen name="BusinessPortal" component={BusinessPortalScreen} />
               <Stack.Screen name="AdminPortal" component={AdminPortalScreen} />

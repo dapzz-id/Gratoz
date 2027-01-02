@@ -40,10 +40,10 @@ import {
   KeyRound,
   Layers,
   LogOut,
+  Mail,
   MapPin,
   Megaphone,
   MessageSquareHeart,
-  Phone,
   Settings,
   Shield,
   ShieldCheck,
@@ -564,7 +564,7 @@ export function AccountScreen() {
   }
 
   const gratozPoints = stats.usedVouchers * 50;
-  const isProfileComplete = Boolean(user.name && user.city && user.email && user.phone);
+  const isProfileComplete = Boolean(user.name && user.city && user.email && (user.email_verified ?? user.is_verified));
   const roleLabel = getRolePillLabel(user.role);
   const hasPortalAccess =
     user.role === 'partner_owner' ||
@@ -683,9 +683,9 @@ export function AccountScreen() {
                 <Text style={styles.rolePillText}>{roleLabel}</Text>
               </View>
               <View style={styles.contactRow}>
-                <Phone size={11} color="#A7F3D0" />
+                <Mail size={11} color="#A7F3D0" />
                 <Text numberOfLines={1} style={styles.contactText}>
-                  {user.phone || user.email}
+                  {user.email || 'Akun Terhubung'}
                 </Text>
                 {user.is_verified && (
                   <View style={styles.verifiedRow}>
@@ -769,9 +769,9 @@ export function AccountScreen() {
             />
             <MenuRow
               divider
-              Icon={Phone}
+              Icon={ShieldCheck}
               title="Keamanan Akun"
-              subtitle="Kata sandi, verifikasi nomor, dan keamanan login"
+              subtitle="Kata sandi, verifikasi email, dan keamanan login"
               onPress={() => setMobileSheet('security')}
             />
             <MenuRow
@@ -1030,18 +1030,22 @@ export function AccountScreen() {
                       {(user.account_status || 'active').toUpperCase()}
                     </Text>
                   </View>
-                  {!!user.phone && (
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.secKey}>Nomor HP</Text>
-                      <Text style={styles.secVal}>{user.phone}</Text>
-                    </View>
-                  )}
                   {!!user.email && (
                     <View style={styles.rowBetween}>
                       <Text style={styles.secKey}>Email</Text>
                       <Text style={styles.secVal}>{user.email}</Text>
                     </View>
                   )}
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.secKey}>Verifikasi Email</Text>
+                    <Text style={styles.secValGreen}>
+                      {user.email
+                        ? (user.email_verified ?? user.is_verified)
+                          ? 'Terverifikasi'
+                          : 'Belum Terverifikasi'
+                        : 'Belum diisi'}
+                    </Text>
+                  </View>
                 </View>
 
                 <View style={styles.secBox}>
@@ -1217,10 +1221,28 @@ export function AccountScreen() {
                   <ShieldCheck size={17} color="#C27803" />
                   <Text style={styles.privacyText}>
                     <Text style={{ fontWeight: '800' }}>Tanpa KTP (Privacy by Design): </Text>
-                    GRATOZ hanya meminta data minimal — nama tampilan, kontak aktif (HP/Email), dan kota utama.
+                    GRATOZ hanya meminta data minimal — nama tampilan, email aktif terverifikasi, dan kota utama.
                   </Text>
                 </View>
                 <View style={styles.secBox}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.secKey}>Nama Tampilan</Text>
+                    <Text style={styles.secValGreen}>{user.name ? 'Lengkap' : 'Belum diisi'}</Text>
+                  </View>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.secKey}>Email</Text>
+                    <Text style={styles.secValGreen}>
+                      {user.email
+                        ? (user.email_verified ?? user.is_verified)
+                          ? 'Terverifikasi'
+                          : 'Belum Terverifikasi'
+                        : 'Belum diisi'}
+                    </Text>
+                  </View>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.secKey}>Kota Utama</Text>
+                    <Text style={styles.secValGreen}>{user.city || 'Belum diisi'}</Text>
+                  </View>
                   <View style={styles.rowBetween}>
                     <Text style={styles.secKey}>Persetujuan UU PDP</Text>
                     <Text style={styles.secValGreen}>
@@ -1230,6 +1252,35 @@ export function AccountScreen() {
                     </Text>
                   </View>
                 </View>
+                {!!user.email && !(user.email_verified ?? user.is_verified) && (
+                  <TouchableOpacity
+                    onPress={async () => {
+                      try {
+                        const res = await apiRequest<{ message: string }>('/auth/email/resend-verification', {
+                          method: 'POST',
+                        });
+                        showToast(res.message, 'success');
+                      } catch (err) {
+                        showToast(
+                          err instanceof Error ? err.message : 'Gagal mengirim link verifikasi.',
+                          'error'
+                        );
+                      }
+                    }}
+                    style={[
+                      styles.sheetPrimaryBtn,
+                      {
+                        backgroundColor: '#FFFFFF',
+                        borderWidth: 1,
+                        borderColor: COLORS.forest,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.sheetPrimaryBtnText, { color: COLORS.forest }]}>
+                      Kirim Ulang Link Verifikasi Email
+                    </Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
                   onPress={() => setMobileSheet('profile')}
                   style={styles.sheetPrimaryBtn}

@@ -99,8 +99,9 @@ export function AuthScreen() {
   const [regAccountType, setRegAccountType] = useState<'member' | 'partner'>('member');
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [verificationPendingEmail, setVerificationPendingEmail] = useState<string | null>(null);
+  const [resendingVerify, setResendingVerify] = useState(false);
   const [regCity, setRegCity] = useState('Bekasi');
   const [regBusinessName, setRegBusinessName] = useState('');
   const [regBusinessType, setRegBusinessType] = useState('Restoran');
@@ -211,6 +212,11 @@ export function AuthScreen() {
         showToast(err.message, 'error');
         return;
       }
+      if (err instanceof ApiError && err.requiresEmailVerification) {
+        setVerificationPendingEmail(err.email || identifier.trim());
+        showToast(err.message, 'error');
+        return;
+      }
       showToast(err instanceof Error ? err.message : 'Login gagal', 'error');
     } finally {
       setSubmitting(false);
@@ -306,10 +312,10 @@ export function AuthScreen() {
     }
     setSubmitting(true);
     try {
-      const created = await registerAccount({
+      const regResult = await registerAccount({
         name: regName.trim(),
         email: regEmail.trim(),
-        phone: regPhone.trim() || null,
+        phone: null,
         password: regPassword,
         city: regCity.trim() || 'Bekasi',
         account_type: regAccountType,
@@ -320,13 +326,43 @@ export function AuthScreen() {
         privacy_consent: regPrivacyConsent,
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
       });
+      if (regResult.requiresEmailVerification) {
+        const sentEmail = regResult.email || regEmail.trim();
+        setVerificationPendingEmail(sentEmail);
+        setIdentifier(sentEmail);
+        setPassword('');
+        setAuthTab('login');
+        setLoginMethod('password');
+        showToast(
+          regResult.message || `Link verifikasi telah dikirim ke ${sentEmail}. Cek email Anda sebelum masuk.`,
+          'success'
+        );
+        return;
+      }
       showToast('Pendaftaran berhasil!', 'success');
-      navigateAfterLogin(created.role);
+      navigateAfterLogin(regResult.user.role);
     } catch (err) {
       setTurnstileResetKey((k) => k + 1);
       showToast(err instanceof Error ? err.message : 'Pendaftaran gagal', 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendVerificationEmail = async () => {
+    const emailTarget = (verificationPendingEmail || identifier).trim();
+    if (!emailTarget || resendingVerify) return;
+    setResendingVerify(true);
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/email/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({ email: emailTarget }),
+      });
+      showToast(res.message, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengirim ulang link verifikasi.', 'error');
+    } finally {
+      setResendingVerify(false);
     }
   };
 
@@ -612,6 +648,40 @@ export function AuthScreen() {
             {/* PASSWORD LOGIN */}
             {authTab === 'login' && loginMethod === 'password' && (
               <View style={{ gap: 12 }}>
+                {!!verificationPendingEmail && (
+                  <View
+                    style={{
+                      backgroundColor: '#FFFBEB',
+                      borderWidth: 1,
+                      borderColor: '#FDE68A',
+                      borderRadius: 14,
+                      padding: 12,
+                      gap: 6,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#78350F' }}>
+                      Verifikasi Email Diperlukan
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: '#92400E', lineHeight: 17 }}>
+                      Tautan aktivasi telah dikirim ke {verificationPendingEmail}. Silakan klik tautan di email Anda sebelum masuk.
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => void handleResendVerificationEmail()}
+                      disabled={resendingVerify}
+                      style={{
+                        alignSelf: 'flex-start',
+                        backgroundColor: COLORS.forest,
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>
+                        {resendingVerify ? 'Mengirim...' : 'Kirim Ulang Link Verifikasi'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
                 <View>
                   <Text style={styles.fieldLabel}>Email</Text>
                   <View style={styles.pillInputRow}>
@@ -916,23 +986,15 @@ export function AuthScreen() {
                   />
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View>
                   <TextInput
                     value={regEmail}
                     onChangeText={setRegEmail}
-                    placeholder="Email aktif"
+                    placeholder="Email aktif (link verifikasi dikirim ke sini)"
                     placeholderTextColor={COLORS.slate400}
                     keyboardType="email-address"
                     autoCapitalize="none"
-                    style={[styles.regSmallInput, { flex: 1 }]}
-                  />
-                  <TextInput
-                    value={regPhone}
-                    onChangeText={setRegPhone}
-                    placeholder="Nomor HP (opsional)"
-                    placeholderTextColor={COLORS.slate400}
-                    keyboardType="phone-pad"
-                    style={[styles.regSmallInput, { flex: 1 }]}
+                    style={styles.regSmallInput}
                   />
                 </View>
 

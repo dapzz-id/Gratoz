@@ -186,8 +186,9 @@ export function AuthPage() {
   const [regAccountType, setRegAccountType] = useState<'member' | 'partner'>('member');
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [verificationPendingEmail, setVerificationPendingEmail] = useState<string | null>(null);
+  const [resendingVerify, setResendingVerify] = useState(false);
   const [regCity, setRegCity] = useState('Bekasi');
   const [regBusinessName, setRegBusinessName] = useState('');
   const [regBusinessType, setRegBusinessType] = useState('Restoran');
@@ -252,6 +253,11 @@ export function AuthPage() {
       setTurnstileResetKey((k) => k + 1);
       if (err instanceof ApiError && err.requiresConsent) {
         setConsentModalTarget('login');
+        showToast(err.message, 'warning');
+        return;
+      }
+      if (err instanceof ApiError && err.requiresEmailVerification) {
+        setVerificationPendingEmail(err.email || identifier.trim());
         showToast(err.message, 'warning');
         return;
       }
@@ -345,10 +351,10 @@ export function AuthPage() {
     }
     setSubmitting(true);
     try {
-      const created = await registerAccount({
+      const regResult = await registerAccount({
         name: regName,
         email: regEmail.trim(),
-        phone: regPhone || null,
+        phone: null,
         password: regPassword,
         city: regCity,
         account_type: regAccountType,
@@ -359,13 +365,43 @@ export function AuthPage() {
         privacy_consent: regPrivacyConsent,
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
       });
+      if (regResult.requiresEmailVerification) {
+        const sentEmail = regResult.email || regEmail.trim();
+        setVerificationPendingEmail(sentEmail);
+        setIdentifier(sentEmail);
+        setPassword('');
+        setAuthTab('login');
+        setLoginMethod('password');
+        showToast(
+          regResult.message || `Link verifikasi telah dikirim ke ${sentEmail}. Cek email Anda sebelum masuk.`,
+          'success',
+        );
+        return;
+      }
       showToast('Pendaftaran berhasil!', 'success');
-      navigate(created.role === 'partner_owner' ? '/business' : '/');
+      navigate(regResult.user.role === 'partner_owner' ? '/business' : '/');
     } catch (err) {
       setTurnstileResetKey((k) => k + 1);
       showToast(err instanceof Error ? err.message : 'Pendaftaran gagal', 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendVerificationEmail = async () => {
+    const emailTarget = (verificationPendingEmail || identifier).trim();
+    if (!emailTarget || resendingVerify) return;
+    setResendingVerify(true);
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/email/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({ email: emailTarget }),
+      });
+      showToast(res.message, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengirim ulang link verifikasi.', 'error');
+    } finally {
+      setResendingVerify(false);
     }
   };
 
@@ -574,6 +610,22 @@ export function AuthPage() {
       {/* LOGIN TAB */}
       {authTab === 'login' && loginMethod === 'password' && (
         <form key="login-pwd" onSubmit={handlePasswordLogin} className="gratoz-page-enter space-y-3.5">
+          {verificationPendingEmail && (
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2 text-xs">
+              <p className="font-extrabold text-amber-950">Verifikasi Email Diperlukan</p>
+              <p className="text-amber-900 leading-relaxed">
+                Kami telah mengirimkan tautan aktivasi ke <strong>{verificationPendingEmail}</strong>. Klik tautan di kotak masuk atau folder spam Anda sebelum masuk.
+              </p>
+              <button
+                type="button"
+                disabled={resendingVerify}
+                onClick={() => void handleResendVerificationEmail()}
+                className="px-3.5 py-1.5 rounded-full bg-[#044B2F] hover:bg-[#033A24] text-white text-[11px] font-extrabold cursor-pointer disabled:opacity-60"
+              >
+                {resendingVerify ? 'Mengirim...' : 'Kirim Ulang Link Verifikasi'}
+              </button>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-extrabold text-slate-900 mb-1.5">
               Email
@@ -886,20 +938,13 @@ export function AuthPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div>
             <input
               type="email"
               required
               value={regEmail}
               onChange={(e) => setRegEmail(e.target.value)}
-              placeholder="Email aktif"
-              className="w-full px-3.5 py-2.5 rounded-full border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
-            />
-            <input
-              type="text"
-              value={regPhone}
-              onChange={(e) => setRegPhone(e.target.value)}
-              placeholder="Nomor HP (opsional)"
+              placeholder="Email aktif (link verifikasi akan dikirim ke sini)"
               className="w-full px-3.5 py-2.5 rounded-full border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
             />
           </div>

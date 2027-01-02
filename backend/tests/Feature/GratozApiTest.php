@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\EmailVerificationMail;
 use App\Models\Category;
 use App\Models\Offer;
 use App\Models\Partner;
@@ -12,6 +13,7 @@ use Database\Seeders\GratozSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -41,6 +43,8 @@ class GratozApiTest extends TestCase
 
     public function test_email_registration_creates_member_without_ktp_and_otp_phone_login_is_disabled(): void
     {
+        Mail::fake();
+
         $this->postJson('/api/v1/auth/otp/request', [
             'identifier' => '081900001111',
         ])->assertNotFound();
@@ -64,9 +68,52 @@ class GratozApiTest extends TestCase
         ]);
 
         $regRes->assertCreated()
+            ->assertJsonPath('requires_email_verification', true)
             ->assertJsonPath('user.role', 'member')
             ->assertJsonPath('user.name', 'Andi Pratama')
-            ->assertJsonStructure(['token', 'user']);
+            ->assertJsonPath('user.email_verified', false)
+            ->assertJsonPath('user.is_verified', false)
+            ->assertJsonMissingPath('token');
+
+        $sentUrl = null;
+        Mail::assertSent(EmailVerificationMail::class, function (EmailVerificationMail $mail) use (&$sentUrl) {
+            if ($mail->hasTo('andi.pratama@example.test')) {
+                $sentUrl = $mail->verificationUrl;
+
+                return true;
+            }
+
+            return false;
+        });
+        $this->assertIsString($sentUrl);
+        $this->assertStringContainsString('/verify-email?', (string) $sentUrl);
+
+        // Login blocked before email verification
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'andi.pratama@example.test',
+            'password' => 'StrongPass123!',
+        ])->assertStatus(403)
+            ->assertJsonPath('requires_email_verification', true);
+
+        parse_str((string) parse_url((string) $sentUrl, PHP_URL_QUERY), $query);
+        $uid = (string) ($query['uid'] ?? '');
+        $token = (string) ($query['token'] ?? '');
+        $this->assertNotSame('', $uid);
+        $this->assertNotSame('', $token);
+
+        // Wrong token fails cleanly
+        $this->postJson('/api/v1/auth/email/verify', [
+            'uid' => $uid,
+            'token' => 'wrong-token-value-1234567890',
+        ])->assertStatus(422)
+            ->assertJsonPath('status', 'failed');
+
+        // Valid verification link activates the account
+        $this->postJson('/api/v1/auth/email/verify', [
+            'uid' => $uid,
+            'token' => $token,
+        ])->assertOk()
+            ->assertJsonPath('status', 'verified');
 
         $loginRes = $this->postJson('/api/v1/auth/login', [
             'identifier' => 'andi.pratama@example.test',
@@ -75,6 +122,8 @@ class GratozApiTest extends TestCase
 
         $loginRes->assertOk()
             ->assertJsonPath('user.email', 'andi.pratama@example.test')
+            ->assertJsonPath('user.email_verified', true)
+            ->assertJsonPath('user.is_verified', true)
             ->assertJsonStructure(['token', 'user']);
     }
 

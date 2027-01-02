@@ -88,6 +88,8 @@ export interface User {
   city: string;
   avatar_url?: string | null;
   is_verified: boolean;
+  email_verified?: boolean;
+  email_verified_at?: string | null;
   has_password?: boolean;
   auth_provider?: string;
   google_linked?: boolean;

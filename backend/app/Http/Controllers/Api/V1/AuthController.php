@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Mail\EmailVerificationMail;
 use App\Models\AppNotification;
 use App\Models\Favorite;
 use App\Models\OtpCode;
@@ -22,6 +23,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -72,6 +75,14 @@ class AuthController extends Controller
                     'identifier' => ['Email atau password salah.'],
                 ]);
             }
+        }
+
+        if ($user->email_verified_at === null && ! $user->is_verified) {
+            return response()->json([
+                'message' => 'Email Anda belum diverifikasi. Silakan klik tautan verifikasi yang dikirimkan ke email Anda.',
+                'requires_email_verification' => true,
+                'email' => $user->email,
+            ], 403);
         }
 
         if (! $user->privacy_consent_at && ! $request->boolean('privacy_consent')) {
@@ -385,6 +396,10 @@ class AuthController extends Controller
                 if (empty($user->email) && ! User::where('id', '!=', $user->id)->where('email', $claims['email'])->exists()) {
                     $updates['email'] = $claims['email'];
                 }
+                if (! $user->email_verified_at) {
+                    $updates['email_verified_at'] = now();
+                    $updates['is_verified'] = true;
+                }
             }
 
             if (empty($user->firebase_uid)) {
@@ -647,14 +662,18 @@ class AuthController extends Controller
         $user = DB::transaction(function () use ($user, $claims, $validated, $request, $consentAccepted, $providerKey, $providerLabel, $providerUidCol, $providerEmailCol, $resolvedAvatarUrl, &$isNewUser): User {
             if (! $user) {
                 $isNewUser = true;
-                $assignEmail = ($claims['email_verified'] ?? false) === true ? $claims['email'] : null;
-                if ($assignEmail !== null && User::where('email', $assignEmail)->exists()) {
-                    $assignEmail = null;
-                }
+                $claimsEmail = ! empty($claims['email']) ? mb_strtolower(trim((string) $claims['email'])) : null;
+                $emailExists = $claimsEmail !== null && User::where('email', $claimsEmail)->exists();
+                $canAutoVerifySocialEmail = $claimsEmail !== null && (
+                    ($claims['email_verified'] ?? false) === true
+                    || (in_array($providerKey, ['facebook', 'github'], true) && ! $emailExists)
+                );
+                $assignEmail = ($canAutoVerifySocialEmail && ! $emailExists) ? $claimsEmail : null;
 
                 $created = User::create([
                     'name' => $claims['name'],
                     'email' => $assignEmail,
+                    'email_verified_at' => $assignEmail !== null ? now() : null,
                     'phone' => null,
                     'password' => null,
                     'role' => 'member',
@@ -664,7 +683,7 @@ class AuthController extends Controller
                     'account_status' => 'active',
                     'firebase_uid' => $claims['uid'],
                     $providerUidCol => $claims['uid'],
-                    $providerEmailCol => ($claims['email_verified'] ?? false) === true ? $claims['email'] : null,
+                    $providerEmailCol => $canAutoVerifySocialEmail ? $claimsEmail : null,
                     'auth_provider' => $providerKey,
                     'privacy_consent_at' => now(),
                     'terms_accepted_at' => now(),
@@ -706,6 +725,12 @@ class AuthController extends Controller
             }
             if (($claims['email_verified'] ?? false) === true && ! empty($claims['email']) && $user->{$providerEmailCol} !== $claims['email']) {
                 $updates[$providerEmailCol] = $claims['email'];
+            }
+            if (! empty($user->email) && ! $user->email_verified_at && in_array($providerKey, ['google', 'facebook', 'github', 'microsoft'], true)) {
+                if (($claims['email_verified'] ?? false) === true || mb_strtolower((string) $user->email) === mb_strtolower((string) ($claims['email'] ?? ''))) {
+                    $updates['email_verified_at'] = now();
+                    $updates['is_verified'] = true;
+                }
             }
             $hasStaleFbSilhouetteUrl = is_string($user->avatar_url) && str_starts_with($user->avatar_url, 'https://graph.facebook.com/');
             if ($resolvedAvatarUrl !== null && (empty($user->avatar_url) || $hasStaleFbSilhouetteUrl || str_contains((string) $user->avatar_url, 'fbsbx.com'))) {
@@ -1031,7 +1056,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function register(Request $request, TurnstileService $turnstile, TokenSessionService $sessions): JsonResponse
+    public function register(Request $request, TurnstileService $turnstile): JsonResponse
     {
         $this->ensureGuestSession($request);
         $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
@@ -1063,11 +1088,13 @@ class AuthController extends Controller
         $user = User::create([
             'name' => $validated['name'],
             'email' => $normalizedEmail,
-            'phone' => $validated['phone'] ?? null,
+            'email_verified_at' => null,
+            'phone' => null,
             'password' => Hash::make($validated['password']),
             'role' => $isPartner ? 'partner_owner' : 'member',
             'city' => $validated['city'] ?? 'Bekasi',
-            'is_verified' => true,
+            'is_verified' => false,
+            'auth_provider' => 'local',
             'privacy_consent_at' => now(),
             'terms_accepted_at' => now(),
             'privacy_consent_version' => self::LEGAL_POLICY_VERSION,
@@ -1109,21 +1136,176 @@ class AuthController extends Controller
         AppNotification::create([
             'user_id' => $user->id,
             'type' => 'system',
-            'title' => $isPartner ? 'Akun GRATOZ Business aktif!' : 'Selamat datang di GRATOZ!',
-            'body' => $isPartner
-                ? 'Anda kini dapat membuat penawaran gratis dan memverifikasi voucher member.'
-                : 'Akun member aktif tanpa perlu unggah KTP. Nikmati manfaat FOOD & FUN lintas gerai.',
+            'title' => $isPartner ? 'Verifikasi Email Akun GRATOZ Business' : 'Verifikasi Email Akun GRATOZ',
+            'body' => 'Klik tautan verifikasi yang telah kami kirimkan ke email Anda untuk mengaktifkan akun.',
             'data' => [],
         ]);
 
-        $tokenName = $request->input('client_platform') === 'android' ? 'gratoz-mobile' : 'gratoz-spa';
-        $session = $sessions->issueSession($user, $request, $tokenName);
+        $this->issueEmailVerificationToken($user, $request);
 
         return response()->json([
-            'message' => 'Pendaftaran berhasil.',
-            ...$session,
+            'message' => 'Pendaftaran berhasil! Tautan verifikasi email telah dikirim ke ' . $user->email . '. Silakan cek email Anda dan klik tautan verifikasi sebelum masuk.',
+            'requires_email_verification' => true,
+            'email' => $user->email,
             'user' => $this->formatUser($user),
         ], 201);
+    }
+
+    public function verifyEmailLink(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'uid' => ['required', 'string', 'max:64'],
+            'token' => ['required', 'string', 'min:16', 'max:128'],
+        ], [
+            'uid.required' => 'Tautan verifikasi tidak lengkap.',
+            'token.required' => 'Tautan verifikasi tidak lengkap.',
+        ]);
+
+        $user = User::where('uid', trim($validated['uid']))->first();
+        if (! $user || ($user->account_status ?? 'active') === 'suspended' || empty($user->email)) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Verifikasi gagal. Tautan verifikasi tidak valid atau akun tidak ditemukan.',
+            ], 422);
+        }
+
+        if ($user->email_verified_at !== null) {
+            if (! $user->is_verified) {
+                $user->forceFill(['is_verified' => true])->saveQuietly();
+            }
+
+            return response()->json([
+                'status' => 'already_verified',
+                'message' => 'Email Anda sudah terverifikasi sebelumnya. Silakan masuk ke akun GRATOZ.',
+                'email' => $user->email,
+            ]);
+        }
+
+        $otp = OtpCode::where('identifier', mb_strtolower(trim($user->email)))
+            ->where('channel', 'email_verify')
+            ->whereNull('consumed_at')
+            ->orderByDesc('id')
+            ->first();
+
+        $tokenHash = hash('sha256', trim($validated['token']));
+
+        if (! $otp || $otp->expires_at->isPast() || ! hash_equals((string) $otp->code, $tokenHash)) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Verifikasi email gagal atau tautan sudah kedaluwarsa. Silakan kirim ulang tautan verifikasi.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($otp, $user): void {
+            $otp->forceFill(['consumed_at' => now()])->save();
+            $user->forceFill([
+                'email_verified_at' => now(),
+                'is_verified' => true,
+            ])->save();
+
+            AuditLogger::log(
+                $user->id,
+                'user',
+                $user->id,
+                'email_verified',
+                null,
+                'verified',
+                'Email diverifikasi melalui tautan email'
+            );
+        });
+
+        return response()->json([
+            'status' => 'verified',
+            'message' => 'Verifikasi email berhasil! Anda akan diarahkan ke halaman login dalam 5 detik.',
+            'email' => $user->email,
+        ]);
+    }
+
+    public function resendEmailVerification(Request $request, TurnstileService $turnstile): JsonResponse
+    {
+        if ($request->filled('cf_turnstile_token')) {
+            $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
+        }
+
+        $authUser = $request->user();
+        if ($authUser) {
+            if ($authUser->email_verified_at === null && ! empty($authUser->email)) {
+                $this->issueEmailVerificationToken($authUser, $request);
+            }
+
+            return response()->json([
+                'message' => 'Tautan verifikasi email telah dikirim ulang ke ' . $authUser->email . '.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'email' => ['required', 'email:rfc', 'max:150'],
+        ], [
+            'email.required' => 'Masukkan alamat email Anda.',
+            'email.email' => 'Gunakan alamat email yang valid.',
+        ]);
+
+        $normalizedEmail = mb_strtolower(trim($validated['email']));
+        $user = User::where('email', $normalizedEmail)->first();
+
+        if ($user && ($user->account_status ?? 'active') !== 'suspended' && $user->email_verified_at === null) {
+            $this->issueEmailVerificationToken($user, $request);
+        }
+
+        return response()->json([
+            'message' => 'Jika email tersebut terdaftar dan belum terverifikasi, tautan verifikasi baru telah dikirim ke kotak masuk Anda.',
+        ]);
+    }
+
+    private function resolveFrontendBaseUrl(Request $request): string
+    {
+        $origin = trim((string) ($request->header('Origin') ?: ''));
+        if ($origin !== '') {
+            $parts = parse_url($origin);
+            $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+            $host = strtolower((string) ($parts['host'] ?? ''));
+            $allowedProdHosts = ['gratoz.com', 'www.gratoz.com', 'dev.gratoz.com'];
+            $isDevLocal = app()->environment('local', 'testing') && (in_array($host, ['localhost', '127.0.0.1'], true) || str_ends_with($host, '.test'));
+            if (in_array($scheme, ['http', 'https'], true) && (in_array($host, $allowedProdHosts, true) || $isDevLocal)) {
+                $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+
+                return "{$scheme}://{$host}{$port}";
+            }
+        }
+
+        return rtrim((string) config('app.frontend_url', 'https://gratoz.com'), '/');
+    }
+
+    private function issueEmailVerificationToken(User $user, Request $request): void
+    {
+        if (empty($user->email)) {
+            return;
+        }
+
+        $normalizedEmail = mb_strtolower(trim((string) $user->email));
+        OtpCode::where('identifier', $normalizedEmail)
+            ->where('channel', 'email_verify')
+            ->whereNull('consumed_at')
+            ->delete();
+
+        $rawToken = Str::random(64);
+        OtpCode::create([
+            'identifier' => $normalizedEmail,
+            'channel' => 'email_verify',
+            'code' => hash('sha256', $rawToken),
+            'expires_at' => now()->addHours(24),
+        ]);
+
+        $verifyUrl = $this->resolveFrontendBaseUrl($request)
+            . '/verify-email?uid=' . urlencode((string) $user->uid)
+            . '&token=' . urlencode($rawToken);
+
+        try {
+            Mail::to($normalizedEmail)->send(new EmailVerificationMail($user, $verifyUrl));
+            AuditLogger::log($user->id, 'user', $user->id, 'email_verification_sent', null, 'sent', 'Tautan verifikasi email dikirim');
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim email verifikasi ke ' . $normalizedEmail . ': ' . $e->getMessage());
+        }
     }
 
     public function me(Request $request, TokenSessionService $sessions): JsonResponse
@@ -1556,6 +1738,8 @@ class AuthController extends Controller
             'city' => $user->city,
             'avatar_url' => $user->avatar_url,
             'is_verified' => $user->is_verified,
+            'email_verified' => $user->email_verified_at !== null,
+            'email_verified_at' => $user->email_verified_at,
             'has_password' => ! empty($user->password),
             'auth_provider' => $user->auth_provider ?? 'local',
             'google_linked' => ! empty($user->google_uid),

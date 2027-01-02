@@ -62,6 +62,8 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-otp-request');
     Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-otp-verify');
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
+    Route::post('/auth/email/verify', [AuthController::class, 'verifyEmailLink'])->middleware('throttle:auth-otp-verify');
+    Route::post('/auth/email/resend-verification', [AuthController::class, 'resendEmailVerification'])->middleware('throttle:auth-otp-request');
 
     // Public Catalog (FOOD & FUN active; others Coming Soon)
     Route::middleware('throttle:120,1')->group(function () {

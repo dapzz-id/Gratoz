@@ -21,6 +21,7 @@ export type RootStackParamList = {
   Terms: undefined;
   PrivacyPolicy: undefined;
   Auth: { initialMode?: 'login' | 'register'; redirectTo?: string } | undefined;
+  VerifyEmail: { uid?: string; token?: string } | undefined;
   StaffLogin: undefined;
   BusinessPortal: undefined;
   AdminPortal: undefined;

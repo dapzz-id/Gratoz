@@ -690,7 +690,7 @@ export function BusinessPortalPage() {
       e.preventDefault();
       setBizLoggingIn(true);
       try {
-        await registerAccount({
+        const regRes = await registerAccount({
           name: bizRegName,
           email: bizRegEmail || null,
           phone: bizRegPhone || null,
@@ -701,8 +701,14 @@ export function BusinessPortalPage() {
           business_type: bizRegBusinessType,
           category_focus: bizRegCategory,
           branch_address: bizRegAddress,
+          privacy_consent: true,
         });
-        showToast('Akun GRATOZ Business berhasil didaftarkan!', 'success');
+        showToast(
+          regRes.requiresEmailVerification
+            ? `Pendaftaran berhasil! Cek kotak masuk ${regRes.email || bizRegEmail} untuk klik tautan verifikasi sebelum login.`
+            : 'Akun GRATOZ Business berhasil didaftarkan!',
+          'success',
+        );
       } catch (err) {
         showToast(err instanceof Error ? err.message : 'Pendaftaran mitra gagal', 'error');
       } finally {
