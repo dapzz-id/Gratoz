@@ -1066,14 +1066,66 @@ export function AccountScreen() {
               {(mobileSheet === 'profile' || mobileSheet === 'location') && (
                 <View style={{ gap: 12 }}>
                   {mobileSheet === 'profile' && (
-                    <View>
-                      <Text style={styles.inputLabel}>Nama Tampilan</Text>
-                      <TextInput
-                        value={name}
-                        onChangeText={setName}
-                        style={styles.sheetInput}
-                      />
-                    </View>
+                    <>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 12,
+                          padding: 12,
+                          borderRadius: 16,
+                          backgroundColor: '#ECFDF5',
+                          borderWidth: 1,
+                          borderColor: '#D1FAE5',
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 48,
+                            height: 48,
+                            borderRadius: 24,
+                            backgroundColor: COLORS.green,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          {resolveImageSource(user.avatar_url) ? (
+                            <Image
+                              source={resolveImageSource(user.avatar_url)!}
+                              style={{ width: 48, height: 48 }}
+                            />
+                          ) : (
+                            <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800' }}>
+                              {user.name.charAt(0).toUpperCase()}
+                            </Text>
+                          )}
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '800', color: COLORS.slate900 }}>
+                            {user.name}
+                          </Text>
+                          <TouchableOpacity
+                            onPress={() => void handleAvatarUpload()}
+                            disabled={uploadingAvatar}
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}
+                          >
+                            <Camera size={13} color={COLORS.green} />
+                            <Text style={{ fontSize: 11.5, fontWeight: '800', color: COLORS.green }}>
+                              {uploadingAvatar ? 'Mengunggah...' : 'Ubah Foto Profil'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                      <View>
+                        <Text style={styles.inputLabel}>Nama Tampilan</Text>
+                        <TextInput
+                          value={name}
+                          onChangeText={setName}
+                          style={styles.sheetInput}
+                        />
+                      </View>
+                    </>
                   )}
                   <View>
                     <Text style={styles.inputLabel}>Kota / Wilayah Utama</Text>
@@ -1190,7 +1242,12 @@ export function AccountScreen() {
                   )}
                   <View style={styles.rowBetween}>
                     <Text style={styles.secKey}>Verifikasi Email</Text>
-                    <Text style={styles.secValGreen}>
+                    <Text
+                      style={[
+                        styles.secValGreen,
+                        !(user.email && (user.email_verified ?? user.is_verified)) && { color: '#B45309' },
+                      ]}
+                    >
                       {user.email
                         ? (user.email_verified ?? user.is_verified)
                           ? 'Terverifikasi'
@@ -1485,7 +1542,12 @@ export function AccountScreen() {
                   </View>
                   <View style={styles.rowBetween}>
                     <Text style={styles.secKey}>Email</Text>
-                    <Text style={styles.secValGreen}>
+                    <Text
+                      style={[
+                        styles.secValGreen,
+                        !(user.email && (user.email_verified ?? user.is_verified)) && { color: '#B45309' },
+                      ]}
+                    >
                       {user.email
                         ? (user.email_verified ?? user.is_verified)
                           ? 'Terverifikasi'

@@ -19,6 +19,7 @@ import {
   Heart,
   HelpCircle,
   Info,
+  KeyRound,
   Laptop,
   Layers,
   Loader2,
@@ -121,6 +122,10 @@ export function AccountPage() {
   const [sessions, setSessions] = useState<ActiveSessionItem[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
   const microsoftEnabled = useWebMicrosoftEnabled();
 
   const [stats, setStats] = useState({
@@ -546,6 +551,42 @@ export function AccountPage() {
     }
   };
 
+  const handleSavePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (user?.has_password && !currentPassword.trim()) {
+      showToast('Masukkan kata sandi saat ini.', 'warning');
+      return;
+    }
+    if (newPassword.length < 8) {
+      showToast('Kata sandi baru minimal 8 karakter.', 'warning');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showToast('Konfirmasi kata sandi baru tidak cocok.', 'warning');
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await apiRequest('/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...(user?.has_password ? { current_password: currentPassword } : {}),
+          password: newPassword,
+          password_confirmation: confirmPassword,
+        }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      await refreshUser();
+      showToast('Kata sandi berhasil diperbarui.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui kata sandi.', 'error');
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
   const renderLocationFields = () => (
     <>
       <div>
@@ -872,6 +913,49 @@ export function AccountPage() {
               </div>
             )}
           </div>
+
+          <form onSubmit={handleSavePassword} className="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+            <div className="flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 text-[#044B2F]" />
+              <p className="font-extrabold text-slate-900">
+                {user.has_password ? 'Ubah Kata Sandi' : 'Buat Kata Sandi Akun'}
+              </p>
+            </div>
+            {user.has_password && (
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Kata sandi saat ini"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
+              />
+            )}
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Kata sandi baru (min. 8 karakter)"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
+            />
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Ulangi kata sandi baru"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#0B7A4B]"
+            />
+            <button
+              type="submit"
+              disabled={savingPassword}
+              className="gratoz-press w-full py-2.5 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-xs font-extrabold cursor-pointer disabled:opacity-60"
+            >
+              {savingPassword
+                ? 'Menyimpan...'
+                : user.has_password
+                ? 'Simpan Kata Sandi Baru'
+                : 'Aktifkan Kata Sandi'}
+            </button>
+          </form>
         </div>
       );
     }
