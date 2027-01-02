@@ -110,6 +110,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'statement_timeout_ms' => max(1000, (int) env('DB_PGSQL_STATEMENT_TIMEOUT_MS', 30000)),
+            'lock_timeout_ms' => max(1000, (int) env('DB_PGSQL_LOCK_TIMEOUT_MS', 10000)),
+            'idle_in_transaction_session_timeout_ms' => max(1000, (int) env('DB_PGSQL_IDLE_TX_TIMEOUT_MS', 15000)),
             'options' => extension_loaded('pdo_pgsql') ? [
                 PDO::ATTR_PERSISTENT => $usePersistentPool,
                 PDO::ATTR_TIMEOUT => $connectTimeout,

@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,8 +26,27 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Safety guard for persistent pooled DB connections under PHP-FPM/web SAPI:
-        // never allow an uncommitted transaction or row lock to leak into the next HTTP request.
+        // 1) Enforce PostgreSQL statement/lock/idle-in-transaction timeouts per connection
+        //    so runaway queries or abandoned locks cannot exhaust the pool.
+        // 2) Never allow an uncommitted transaction to leak into the next HTTP request.
         if (PHP_SAPI !== 'cli' && ! $this->app->runningUnitTests()) {
+            Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $event): void {
+                if ($event->connection->getDriverName() !== 'pgsql') {
+                    return;
+                }
+                $stmtMs = max(1000, (int) config('database.connections.pgsql.statement_timeout_ms', 30000));
+                $lockMs = max(1000, (int) config('database.connections.pgsql.lock_timeout_ms', 10000));
+                $idleTxMs = max(1000, (int) config('database.connections.pgsql.idle_in_transaction_session_timeout_ms', 15000));
+                try {
+                    $pdo = $event->connection->getPdo();
+                    $pdo->exec("SET statement_timeout = {$stmtMs}");
+                    $pdo->exec("SET lock_timeout = {$lockMs}");
+                    $pdo->exec("SET idle_in_transaction_session_timeout = {$idleTxMs}");
+                } catch (\Throwable) {
+                    // Graceful skip if managed proxy/pooler restricts session SET
+                }
+            });
+
             $this->app->terminating(function (): void {
                 foreach (DB::getConnections() as $connection) {
                     try {
