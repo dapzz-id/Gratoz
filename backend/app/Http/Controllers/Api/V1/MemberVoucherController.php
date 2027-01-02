@@ -12,6 +12,7 @@ use App\Models\Voucher;
 use App\Services\AuditLogger;
 use App\Services\ClaimPolicyService;
 use App\Services\PlayIntegrityService;
+use App\Support\AntiFraud;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,9 @@ class MemberVoucherController extends Controller
             'party_size' => ['nullable', 'integer', 'min:1', 'max:10'],
             'confirmed_fee' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        $validated['claimed_device_hash'] = AntiFraud::hashDeviceId($request->header('X-Gratoz-Device-Id'));
+        $validated['claimed_ip'] = mb_substr((string) ($request->ip() ?? ''), 0, 45) ?: null;
 
         $voucher = $this->claimPolicyService->claim($request->user(), $offer, $validated);
 

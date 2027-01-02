@@ -1912,4 +1912,78 @@ class SecurityHardeningTest extends TestCase
             'play_integrity_nonce' => (string) $cStrict->json('nonce'),
         ])->assertStatus(422)->assertJsonValidationErrors(['play_integrity_token']);
     }
+
+    public function test_anti_fraud_blocks_disposable_emails_gmail_alias_farming_and_same_device_multi_account_claims(): void
+    {
+        // 1. Disposable / temporary throwaway emails are rejected on registration
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Promo Hunter',
+            'email' => 'hunter99@mailinator.com',
+            'password' => 'StrongPass99!',
+            'privacy_consent' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors(['email']);
+
+        // 2. Gmail dot/plus alias trick for existing user (budi@gmail.com) is blocked
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Budi Alias',
+            'email' => 'b.u.d.i+promo1@googlemail.com',
+            'password' => 'StrongPass99!',
+            'privacy_consent' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors(['email']);
+
+        // 3. Multi-account voucher claim farming from the exact same device ID is blocked
+        config()->set('services.voucher.claim_fee', 0);
+
+        $offer = Offer::where('status', 'active')
+            ->where('quota_remaining', '>=', 3)
+            ->where('reservation_mode', 'none')
+            ->where('claim_limit_per_member', 1)
+            ->firstOrFail();
+
+        $userA = User::create([
+            'name' => 'AntiFraud Member A',
+            'email' => 'antifraud.a@example.com',
+            'password' => 'StrongPass99!',
+            'role' => 'member',
+            'city' => 'Bekasi',
+            'account_status' => 'active',
+            'is_verified' => true,
+            'email_verified_at' => now(),
+        ]);
+        $userB = User::create([
+            'name' => 'AntiFraud Member B',
+            'email' => 'antifraud.b@example.com',
+            'password' => 'StrongPass99!',
+            'role' => 'member',
+            'city' => 'Bekasi',
+            'account_status' => 'active',
+            'is_verified' => true,
+            'email_verified_at' => now(),
+        ]);
+        $sharedDevice = 'shared-phone-device-id-abcdef123456';
+        $cleanDevice = 'other-clean-phone-id-9876543210fedcba';
+
+        Sanctum::actingAs($userA);
+        $claimA = $this->withHeaders(['X-Gratoz-Device-Id' => $sharedDevice])
+            ->postJson("/api/v1/offers/{$offer->id}/claim", [])
+            ->assertCreated();
+
+        // 128-bit CSPRNG QR token & internal fraud tracking fields hidden from response
+        $this->assertMatchesRegularExpression('/^QR-[0-9A-F]{32}$/', (string) $claimA->json('voucher.qr_token'));
+        $claimA->assertJsonMissingPath('voucher.claimed_device_hash')
+            ->assertJsonMissingPath('voucher.claimed_ip');
+
+        // Second account using the exact same device cannot farm the same offer
+        Sanctum::actingAs($userB);
+        $this->withHeaders(['X-Gratoz-Device-Id' => $sharedDevice])
+            ->postJson("/api/v1/offers/{$offer->id}/claim", [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['offer'])
+            ->assertJsonPath('errors.offer.0', 'Perangkat ini sudah mencapai batas klaim untuk penawaran ini.');
+
+        // Legitimate second account on a different device can still claim cleanly
+        $this->withHeaders(['X-Gratoz-Device-Id' => $cleanDevice])
+            ->postJson("/api/v1/offers/{$offer->id}/claim", [])
+            ->assertCreated();
+    }
 }

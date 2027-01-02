@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasUuidV7;
+use App\Support\AntiFraud;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,6 +20,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'canonical_email',
         'email_verified_at',
         'phone',
         'password',
@@ -52,6 +54,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'canonical_email',
         'privacy_consent_ip',
         'firebase_uid',
         'google_uid',
@@ -59,6 +62,13 @@ class User extends Authenticatable
         'microsoft_uid',
         'github_uid',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            $user->canonical_email = AntiFraud::canonicalEmail($user->email);
+        });
+    }
 
     protected function casts(): array
     {

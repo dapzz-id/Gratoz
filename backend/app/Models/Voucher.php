@@ -20,6 +20,8 @@ class Voucher extends Model
         'voucher_code',
         'qr_token',
         'qr_expires_at',
+        'claimed_device_hash',
+        'claimed_ip',
         'customer_segment',
         'status',
         'reservation_date',
@@ -34,6 +36,11 @@ class Voucher extends Model
         'is_flagged',
         'flag_reason',
         'cancellation_reason',
+    ];
+
+    protected $hidden = [
+        'claimed_device_hash',
+        'claimed_ip',
     ];
 
     protected function casts(): array

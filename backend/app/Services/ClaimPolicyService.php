@@ -207,6 +207,57 @@ class ClaimPolicyService
                 ]);
             }
 
+            $claimedDeviceHash = is_string($payload['claimed_device_hash'] ?? null) && $payload['claimed_device_hash'] !== ''
+                ? $payload['claimed_device_hash']
+                : null;
+            $claimedIp = is_string($payload['claimed_ip'] ?? null) && $payload['claimed_ip'] !== ''
+                ? mb_substr($payload['claimed_ip'], 0, 45)
+                : null;
+
+            // Bank-grade anti-multi-account farming: enforce per-device claim limits across accounts
+            if ($claimedDeviceHash !== null) {
+                $deviceOfferClaims = Voucher::where('offer_id', $lockedOffer->id)
+                    ->where('claimed_device_hash', $claimedDeviceHash)
+                    ->whereIn('status', ['pending', 'active', 'used'])
+                    ->count();
+
+                if ($deviceOfferClaims >= $lockedOffer->claim_limit_per_member) {
+                    AuditLogger::log(
+                        $lockedUser->id,
+                        'security',
+                        $lockedOffer->id,
+                        'device_claim_abuse_blocked',
+                        null,
+                        'offer_limit',
+                        "IP: {$claimedIp}"
+                    );
+                    throw ValidationException::withMessages([
+                        'offer' => ['Perangkat ini sudah mencapai batas klaim untuk penawaran ini.'],
+                    ]);
+                }
+
+                $devicePartnerClaims = Voucher::where('partner_id', $lockedOffer->partner_id)
+                    ->where('claimed_device_hash', $claimedDeviceHash)
+                    ->whereIn('status', ['pending', 'active', 'used'])
+                    ->where('claimed_at', '>=', now()->subDays(30))
+                    ->count();
+
+                if ($devicePartnerClaims >= $lockedOffer->claim_limit_per_partner_period) {
+                    AuditLogger::log(
+                        $lockedUser->id,
+                        'security',
+                        $lockedOffer->partner_id,
+                        'device_claim_abuse_blocked',
+                        null,
+                        'partner_period_limit',
+                        "IP: {$claimedIp}"
+                    );
+                    throw ValidationException::withMessages([
+                        'offer' => ["Perangkat ini sudah mencapai batas klaim periode 30 hari di mitra {$lockedOffer->partner->name}."],
+                    ]);
+                }
+            }
+
             $branchId = $payload['branch_id'] ?? null;
             if ($branchId) {
                 $branchValid = $lockedOffer->branches()->where('partner_branches.id', $branchId)->exists();
@@ -312,8 +363,10 @@ class ClaimPolicyService
                 'partner_id' => $lockedOffer->partner_id,
                 'branch_id' => $branchId,
                 'voucher_code' => $voucherCode,
-                'qr_token' => 'QR-' . Str::upper(Str::random(16)),
+                'qr_token' => 'QR-' . strtoupper(bin2hex(random_bytes(16))),
                 'qr_expires_at' => $expiresAt,
+                'claimed_device_hash' => $claimedDeviceHash,
+                'claimed_ip' => $claimedIp,
                 'customer_segment' => $segment,
                 'status' => $status,
                 'reservation_date' => $reservationDate,

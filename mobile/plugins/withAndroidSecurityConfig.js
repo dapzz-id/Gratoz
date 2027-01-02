@@ -94,6 +94,7 @@ ${PROGUARD_HARDENING_MARKER}
 const DEVICE_SECURITY_GUARD_KT = `package ncs.transkreasi.gratoz
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Debug
@@ -105,7 +106,13 @@ import java.io.InputStreamReader
 
 object DeviceSecurityGuard {
 
+  private const val EXPECTED_PACKAGE_NAME = "ncs.transkreasi.gratoz"
+
   enum class BlockReason(val title: String, val message: String) {
+    TAMPERED_APP_DETECTED(
+      "Keaslian Aplikasi Tidak Valid",
+      "Demi keamanan akun dan transaksi Anda, aplikasi GRATOZ mendeteksi modifikasi pada paket aplikasi.\\n\\nSilakan unduh GRATOZ versi resmi hanya dari Google Play Store."
+    ),
     ROOT_DETECTED(
       "Perangkat Terdeteksi Root",
       "Demi keamanan akun dan transaksi Anda, aplikasi GRATOZ tidak dapat dibuka pada perangkat yang sedang dalam mode root.\\n\\nSilakan nonaktifkan root terlebih dahulu untuk menggunakan GRATOZ."
@@ -113,6 +120,14 @@ object DeviceSecurityGuard {
     HOOKING_DETECTED(
       "Modifikasi Aplikasi Terdeteksi",
       "Demi keamanan akun dan transaksi Anda, aplikasi GRATOZ mendeteksi framework modifikasi/debugging aktif (Frida/Xposed/LSPosed) pada perangkat ini.\\n\\nAplikasi tidak dapat dilanjutkan."
+    ),
+    CLONED_APP_DETECTED(
+      "Aplikasi Kloning Tidak Diizinkan",
+      "Demi mencegah penyalahgunaan promo, GRATOZ tidak dapat dijalankan di dalam aplikasi kloning atau ruang virtual (Parallel Space, Dual Space, VMOS, dan sejenisnya).\\n\\nSilakan buka GRATOZ langsung dari perangkat utama Anda."
+    ),
+    EMULATOR_DETECTED(
+      "Emulator Tidak Diizinkan",
+      "Demi mencegah penyalahgunaan promo dan menjaga keamanan akun, GRATOZ hanya dapat dijalankan pada perangkat Android asli (bukan emulator).\\n\\nSilakan gunakan ponsel Android resmi Anda."
     ),
     DEVELOPER_OPTIONS_ENABLED(
       "Opsi Pengembang Aktif",
@@ -175,12 +190,100 @@ object DeviceSecurityGuard {
     "libsubstrate",
   )
 
+  private val CLONER_PATH_MARKERS = arrayOf(
+    "parallel",
+    "virtual",
+    "dualspace",
+    "lbe.",
+    "dkplugin",
+    "excelliance",
+    "multiapp",
+    "2face",
+    "clone",
+    "vmos",
+    "x8sandbox",
+    "f1vm",
+    "ludashi",
+    "com.polestar",
+    "com.bly.dkplat",
+  )
+
+  private val EMULATOR_FILES = arrayOf(
+    "/dev/qemu_pipe",
+    "/dev/socket/qemud",
+    "/dev/socket/genyd",
+    "/dev/socket/baseband_genyd",
+    "/system/bin/nox-prop",
+    "/system/bin/ttVM-prop",
+    "/system/bin/microvirt-prop",
+    "/system/lib/libc_malloc_debug_qemu.so",
+  )
+
+  private val VALID_APP_DATA_REGEX = Regex("^/data/(?:user/\\\\d+|data)/ncs\\\\.transkreasi\\\\.gratoz(?:/|$)")
+
   fun evaluate(context: Context): BlockReason? {
     if (BuildConfig.DEBUG) return null
+    if (isTamperedReleaseBuild(context)) return BlockReason.TAMPERED_APP_DETECTED
     if (isActivelyRooted(context)) return BlockReason.ROOT_DETECTED
     if (isHookingFrameworkActive(context)) return BlockReason.HOOKING_DETECTED
+    if (isRunningInsideClonerOrVirtualEnv(context)) return BlockReason.CLONED_APP_DETECTED
+    if (isEmulator()) return BlockReason.EMULATOR_DETECTED
     if (isDeveloperToolsEnabled(context)) return BlockReason.DEVELOPER_OPTIONS_ENABLED
     return null
+  }
+
+  private fun isTamperedReleaseBuild(context: Context): Boolean {
+    if (context.packageName != EXPECTED_PACKAGE_NAME) return true
+    return (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+  }
+
+  private fun isRunningInsideClonerOrVirtualEnv(context: Context): Boolean {
+    return try {
+      val path = context.filesDir.absolutePath
+      val lower = path.lowercase()
+      if (CLONER_PATH_MARKERS.any { lower.contains(it) }) return true
+      !VALID_APP_DATA_REGEX.containsMatchIn(path)
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  private fun isEmulator(): Boolean {
+    val fp = (Build.FINGERPRINT ?: "").lowercase()
+    val model = (Build.MODEL ?: "").lowercase()
+    val manufacturer = (Build.MANUFACTURER ?: "").lowercase()
+    val brand = (Build.BRAND ?: "").lowercase()
+    val device = (Build.DEVICE ?: "").lowercase()
+    val product = (Build.PRODUCT ?: "").lowercase()
+    val hardware = (Build.HARDWARE ?: "").lowercase()
+    if (
+      fp.startsWith("generic") ||
+      fp.startsWith("unknown") ||
+      fp.contains("vbox") ||
+      (fp.contains("test-keys") && (hardware.contains("goldfish") || hardware.contains("ranchu"))) ||
+      model.contains("google_sdk") ||
+      model.contains("emulator") ||
+      model.contains("android sdk built for") ||
+      model.contains("bluestacks") ||
+      model.contains("ldplayer") ||
+      manufacturer.contains("genymotion") ||
+      manufacturer.contains("bluestacks") ||
+      hardware.contains("goldfish") ||
+      hardware.contains("ranchu") ||
+      hardware.contains("vbox86") ||
+      hardware.contains("nox") ||
+      hardware.contains("ttvm_x86") ||
+      product.contains("sdk_gphone") ||
+      product.contains("google_sdk") ||
+      product.contains("vbox86p") ||
+      product.contains("emulator") ||
+      product.contains("simulator") ||
+      (brand.startsWith("generic") && device.startsWith("generic"))
+    ) return true
+    for (p in EMULATOR_FILES) {
+      try { if (File(p).exists()) return true } catch (_: Throwable) {}
+    }
+    return false
   }
 
   private fun isActivelyRooted(context: Context): Boolean {

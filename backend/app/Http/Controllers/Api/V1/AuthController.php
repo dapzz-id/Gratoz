@@ -17,6 +17,7 @@ use App\Services\FirebaseAuthService;
 use App\Services\PlayIntegrityService;
 use App\Services\TokenSessionService;
 use App\Services\TurnstileService;
+use App\Support\AntiFraud;
 use App\Support\SafeUpload;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -1087,10 +1088,10 @@ class AuthController extends Controller
         ]);
     }
 
-    public function register(Request $request, TurnstileService $turnstile): JsonResponse
+    public function register(Request $request, TurnstileService $turnstile, PlayIntegrityService $playIntegrity): JsonResponse
     {
         $this->ensureGuestSession($request);
-        $turnstile->verify($request->input('cf_turnstile_token'), $request->ip());
+        $this->verifyClientProtection($request, $turnstile, $playIntegrity);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -1114,6 +1115,20 @@ class AuthController extends Controller
         ]);
 
         $normalizedEmail = mb_strtolower(trim($validated['email']));
+        if (AntiFraud::isDisposableEmail($normalizedEmail)) {
+            throw ValidationException::withMessages([
+                'email' => ['Gunakan alamat email pribadi atau bisnis permanen. Email sekali pakai (disposable/temporary mail) tidak diizinkan.'],
+            ]);
+        }
+
+        $canonicalEmail = AntiFraud::canonicalEmail($normalizedEmail);
+        if ($canonicalEmail !== null && User::where('canonical_email', $canonicalEmail)->exists()) {
+            AuditLogger::log(null, 'security', null, 'sybil_alias_registration_blocked', null, $canonicalEmail, "IP: {$request->ip()}");
+            throw ValidationException::withMessages([
+                'email' => ['Data pendaftaran tidak dapat diproses. Silakan periksa kembali email atau gunakan akun yang sudah ada.'],
+            ]);
+        }
+
         $isPartner = ($validated['account_type'] ?? 'member') === 'partner';
 
         $user = User::create([
