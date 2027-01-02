@@ -3,7 +3,7 @@
     "name": "GRATOZ",
     "slug": "gratoz-mobile",
     "scheme": "gratoz",
-    "version": "1.0.10",
+    "version": "1.0.12",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "splash": {
@@ -23,15 +23,33 @@
             "gratoz.com": {
               "NSIncludesSubdomains": true,
               "NSPinnedCAIdentities": [
-                { "SPKI-SHA256-BASE64": "diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=" },
-                { "SPKI-SHA256-BASE64": "C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=" },
-                { "SPKI-SHA256-BASE64": "hxqRlPTu1bMS/0DITB1SSu0vd4u/8l8TjPgfaAp63Gc=" },
-                { "SPKI-SHA256-BASE64": "QXnt2YHvdHR3tJYmQIr0Paosp6t/nggsEGD4QJZ3Q0g=" },
-                { "SPKI-SHA256-BASE64": "mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=" },
-                { "SPKI-SHA256-BASE64": "i7WTqTvh0OioIruIfFR4kMPnBqrS2rdiVPl/s2uC/CY=" },
-                { "SPKI-SHA256-BASE64": "uUwZgwDOxcBXrQcntwu+kYFpkiVkOaezL0WYEZ3anJc=" },
-                { "SPKI-SHA256-BASE64": "oyD01TTXvpfBro3QSZc1vIlcMjrdLTiL/M9mLCPX+Zo=" },
-                { "SPKI-SHA256-BASE64": "0cRTd+vc1hjNFlHcLgLCHXUeWqn80bNDH/bs9qMTSPo=" }
+                {
+                  "SPKI-SHA256-BASE64": "diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI="
+                },
+                {
+                  "SPKI-SHA256-BASE64": "C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M="
+                },
+                {
+                  "SPKI-SHA256-BASE64": "hxqRlPTu1bMS/0DITB1SSu0vd4u/8l8TjPgfaAp63Gc="
+                },
+                {
+                  "SPKI-SHA256-BASE64": "QXnt2YHvdHR3tJYmQIr0Paosp6t/nggsEGD4QJZ3Q0g="
+                },
+                {
+                  "SPKI-SHA256-BASE64": "mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c="
+                },
+                {
+                  "SPKI-SHA256-BASE64": "i7WTqTvh0OioIruIfFR4kMPnBqrS2rdiVPl/s2uC/CY="
+                },
+                {
+                  "SPKI-SHA256-BASE64": "uUwZgwDOxcBXrQcntwu+kYFpkiVkOaezL0WYEZ3anJc="
+                },
+                {
+                  "SPKI-SHA256-BASE64": "oyD01TTXvpfBro3QSZc1vIlcMjrdLTiL/M9mLCPX+Zo="
+                },
+                {
+                  "SPKI-SHA256-BASE64": "0cRTd+vc1hjNFlHcLgLCHXUeWqn80bNDH/bs9qMTSPo="
+                }
               ]
             }
           }
@@ -40,7 +58,7 @@
     },
     "android": {
       "package": "ncs.transkreasi.gratoz",
-      "versionCode": 11,
+      "versionCode": 13,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
