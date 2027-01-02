@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Capacitor } from '@capacitor/core';
+import { Geolocation } from '@capacitor/geolocation';
 import {
   ArrowLeft,
   BarChart3,
@@ -17,7 +19,11 @@ import {
   Heart,
   HelpCircle,
   Info,
+  Laptop,
   Layers,
+  Loader2,
+  LocateFixed,
+  Lock,
   LogOut,
   Mail,
   MapPin,
@@ -26,6 +32,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  Smartphone,
   Star,
   Ticket,
   Trash2,
@@ -36,6 +43,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { FeedbackModal } from '../components/FeedbackModal';
+import { MapLocationPickerModal } from '../components/MapLocationPickerModal';
 import { useUserGuide } from '../components/UserGuideModal';
 import type { WalletSummaryResponse } from '../types/gratoz';
 import { useAuth } from '../context/AuthContext';
@@ -49,7 +57,18 @@ import {
   signInWithMicrosoftAndGetFirebaseToken,
   useWebMicrosoftEnabled,
 } from '../lib/firebase';
+import { reverseGeocodeDetailed } from '../utils/geo';
 import { prepareSafeImageUpload } from '../utils/mediaUpload';
+
+interface ActiveSessionItem {
+  session_id: string;
+  device_name: string;
+  client_platform: string;
+  ip_address: string | null;
+  last_used_at: string | null;
+  expires_at: string | null;
+  is_current: boolean;
+}
 
 type AccountPanelKey = 'profile' | 'security' | 'verification' | 'points' | 'location';
 
@@ -76,7 +95,7 @@ export function AccountPage() {
     logout,
     refreshUser,
     linkSocialAccount,
-    unlinkSocialAccount,
+    setPinnedLocation,
     unreadNotifications,
     isMobileView,
     mobilePreviewMode,
@@ -88,8 +107,20 @@ export function AccountPage() {
 
   const [name, setName] = useState(user?.name || '');
   const [city, setCity] = useState(user?.city || 'Bekasi');
+  const [address, setAddress] = useState(user?.address || '');
+  const [profileLat, setProfileLat] = useState<number | null>(
+    typeof user?.latitude === 'number' ? user.latitude : null
+  );
+  const [profileLng, setProfileLng] = useState<number | null>(
+    typeof user?.longitude === 'number' ? user.longitude : null
+  );
+  const [locatingProfileGps, setLocatingProfileGps] = useState(false);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | 'microsoft' | 'github' | null>(null);
+  const [sessions, setSessions] = useState<ActiveSessionItem[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
   const microsoftEnabled = useWebMicrosoftEnabled();
 
   const [stats, setStats] = useState({
@@ -119,6 +150,9 @@ export function AccountPage() {
     if (!user) return;
     setName(user.name);
     setCity(user.city || 'Bekasi');
+    setAddress(user.address || '');
+    setProfileLat(typeof user.latitude === 'number' ? user.latitude : null);
+    setProfileLng(typeof user.longitude === 'number' ? user.longitude : null);
 
     let active = true;
     Promise.all([
@@ -190,16 +224,96 @@ export function AccountPage() {
     }
   };
 
+  const loadSessions = async () => {
+    setLoadingSessions(true);
+    try {
+      const res = await apiRequest<{ sessions: ActiveSessionItem[] }>('/auth/sessions');
+      setSessions(Array.isArray(res.sessions) ? res.sessions : []);
+    } catch {
+      setSessions([]);
+    } finally {
+      setLoadingSessions(false);
+    }
+  };
+
+  useEffect(() => {
+    if (desktopModal === 'security' || mobileSheet === 'security') {
+      void loadSessions();
+    }
+  }, [desktopModal, mobileSheet]);
+
+  const handleUseCurrentLocation = async () => {
+    setLocatingProfileGps(true);
+    try {
+      let lat: number;
+      let lng: number;
+      if (Capacitor.isNativePlatform()) {
+        let perms = await Geolocation.checkPermissions();
+        if (perms.location !== 'granted' && perms.coarseLocation !== 'granted') {
+          perms = await Geolocation.requestPermissions();
+        }
+        if (perms.location !== 'granted' && perms.coarseLocation !== 'granted') {
+          showToast('Izin lokasi belum diaktifkan di perangkat.', 'warning');
+          return;
+        }
+        const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
+        lat = pos.coords.latitude;
+        lng = pos.coords.longitude;
+      } else {
+        if (!navigator.geolocation) {
+          showToast('Browser tidak mendukung akses lokasi GPS.', 'error');
+          return;
+        }
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+          });
+        });
+        lat = pos.coords.latitude;
+        lng = pos.coords.longitude;
+      }
+      const fixedLat = Number(lat.toFixed(6));
+      const fixedLng = Number(lng.toFixed(6));
+      setProfileLat(fixedLat);
+      setProfileLng(fixedLng);
+      const info = await reverseGeocodeDetailed(fixedLat, fixedLng);
+      const resolvedLabel = info
+        ? [info.shortLabel, info.subtitle].filter(Boolean).join(', ')
+        : `Titik GPS (${fixedLat.toFixed(4)}, ${fixedLng.toFixed(4)})`;
+      setAddress(resolvedLabel);
+      if (info?.shortLabel && !city.trim()) {
+        setCity(info.shortLabel);
+      }
+      showToast('Lokasi terkini diterapkan. Klik Simpan untuk menyimpan ke profil.', 'success');
+    } catch {
+      showToast('Gagal mengambil lokasi GPS terkini. Pastikan izin lokasi aktif atau pilih titik di peta.', 'warning');
+    } finally {
+      setLocatingProfileGps(false);
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
+      const cleanCity = city.trim() || 'Bekasi';
+      const cleanAddress = address.trim() || null;
       await apiRequest('/auth/me', {
         method: 'PATCH',
-        body: JSON.stringify({ name, city }),
+        body: JSON.stringify({
+          name: name.trim(),
+          city: cleanCity,
+          address: cleanAddress,
+          latitude: profileLat,
+          longitude: profileLng,
+        }),
       });
       await refreshUser();
-      showToast('Profil berhasil diperbarui.', 'success');
+      if (profileLat !== null && profileLng !== null) {
+        setPinnedLocation(profileLat, profileLng, cleanAddress || cleanCity);
+      }
+      showToast('Profil dan alamat berhasil diperbarui.', 'success');
       if (isMobileView) {
         setMobileSheet(null);
       } else {
@@ -403,34 +517,97 @@ export function AccountPage() {
     }
   };
 
-  const handleUnbindSocial = async (provider: 'google' | 'facebook' | 'microsoft' | 'github') => {
-    const label =
-      provider === 'facebook'
-        ? 'Facebook'
-        : provider === 'microsoft'
-        ? 'Microsoft'
-        : provider === 'github'
-        ? 'GitHub'
-        : 'Google';
-    const agreed = await confirm({
-      title: `Putuskan Tautan ${label}?`,
-      description: `Anda tidak akan bisa masuk menggunakan akun ${label} ini sampai menautkannya kembali.`,
-      confirmLabel: 'Ya, Putuskan',
-      cancelLabel: 'Batal',
-      tone: 'danger',
-    });
-    if (!agreed) return;
-
-    setBindingProvider(provider);
+  const handleRevokeSession = async (sessionId: string) => {
+    setRevokingSessionId(sessionId);
     try {
-      await unlinkSocialAccount(provider);
-      showToast(`Tautan akun ${label} berhasil diputuskan.`, 'info');
+      await apiRequest(`/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+      setSessions((prev) => prev.filter((s) => s.session_id !== sessionId));
+      showToast('Sesi perangkat tersebut berhasil diputuskan.', 'success');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : `Gagal memutuskan tautan ${label}.`, 'error');
+      showToast(err instanceof Error ? err.message : 'Gagal memutuskan sesi.', 'error');
     } finally {
-      setBindingProvider(null);
+      setRevokingSessionId(null);
     }
   };
+
+  const handleLogoutOtherSessions = async () => {
+    setRevokingSessionId('all');
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/logout-all', {
+        method: 'POST',
+        body: JSON.stringify({ keep_current: true }),
+      });
+      showToast(res.message || 'Semua sesi perangkat lain berhasil dikeluarkan.', 'success');
+      await loadSessions();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengeluarkan sesi lain.', 'error');
+    } finally {
+      setRevokingSessionId(null);
+    }
+  };
+
+  const renderLocationFields = () => (
+    <>
+      <div>
+        <label className="block text-xs font-bold text-slate-700 mb-1">Kota Utama</label>
+        <div className="relative">
+          <MapPin className="w-4 h-4 text-[#0B7A4B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            required
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="Mis. Bekasi, Jakarta, Bandung"
+            className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0B7A4B]"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-bold text-slate-700 mb-1">
+          Alamat / Titik Lokasi Tersimpan
+        </label>
+        <textarea
+          rows={2}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Nama jalan, area, atau patokan alamat Anda"
+          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-[#0B7A4B]"
+        />
+        <div className="grid grid-cols-2 gap-2 mt-2">
+          <button
+            type="button"
+            disabled={locatingProfileGps}
+            onClick={() => void handleUseCurrentLocation()}
+            className="gratoz-press py-2 px-2.5 rounded-xl border border-[#0B7A4B]/35 bg-emerald-50 hover:bg-emerald-100 text-[#044B2F] text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            {locatingProfileGps ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <LocateFixed className="w-3.5 h-3.5" />
+            )}
+            <span>Lokasi Terkini</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMapPickerOpen(true)}
+            className="gratoz-press py-2 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#0B7A4B]" />
+            <span>Pilih Titik Map</span>
+          </button>
+        </div>
+        {profileLat !== null && profileLng !== null && (
+          <p className="text-[11px] text-[#0B7A4B] font-bold mt-1.5">
+            Titik peta tersimpan: {profileLat.toFixed(5)}, {profileLng.toFixed(5)}
+          </p>
+        )}
+        <p className="text-[10.5px] text-slate-500 mt-1 leading-snug">
+          Alamat &amp; titik peta ini yang dipakai aplikasi untuk mencari penawaran terdekat (tidak melacak lokasi live terus-menerus).
+        </p>
+      </div>
+    </>
+  );
 
   const renderPanelContent = (panel: AccountPanelKey) => {
     if (panel === 'profile') {
@@ -469,27 +646,14 @@ export function AccountPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Kota Utama</label>
-            <div className="relative">
-              <MapPin className="w-4 h-4 text-[#0B7A4B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Mis. Bekasi, Jakarta, Bandung"
-                className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0B7A4B]"
-              />
-            </div>
-          </div>
+          {renderLocationFields()}
 
           <button
             type="submit"
             disabled={saving}
             className="gratoz-press w-full py-2.5 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-xs font-extrabold shadow-sm cursor-pointer"
           >
-            {saving ? 'Menyimpan...' : 'Simpan Profil'}
+            {saving ? 'Menyimpan...' : 'Simpan Profil & Lokasi'}
           </button>
         </form>
       );
@@ -499,22 +663,9 @@ export function AccountPage() {
       return (
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <p className="text-xs text-slate-600 leading-relaxed">
-            Atur kota utama Anda agar rekomendasi penawaran FOOD &amp; FUN di Beranda menyesuaikan wilayah terdekat Anda.
+            Atur alamat utama dan titik peta Anda agar rekomendasi penawaran FOOD &amp; FUN menyesuaikan area pilihan tanpa menyalakan pelacakan GPS terus-menerus.
           </p>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Kota / Wilayah Utama</label>
-            <div className="relative">
-              <MapPin className="w-4 h-4 text-[#0B7A4B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Ketik kota pilihan Anda (mis. Bekasi, Jakarta, Bandung)"
-                className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#0B7A4B]"
-              />
-            </div>
-          </div>
+          {renderLocationFields()}
           <button
             type="submit"
             disabled={saving}
@@ -576,8 +727,8 @@ export function AccountPage() {
               <p className="font-extrabold text-slate-900">Tautkan Akun Sosial</p>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {microsoftEnabled
-                  ? 'Hubungkan Google, Facebook, GitHub, dan/atau Microsoft untuk masuk lebih cepat ke akun yang sama.'
-                  : 'Hubungkan Google, Facebook, dan/atau GitHub untuk masuk lebih cepat ke akun yang sama.'}
+                  ? 'Hubungkan Google, Facebook, GitHub, dan/atau Microsoft untuk masuk lebih cepat. Akun yang sudah tertaut bersifat permanen.'
+                  : 'Hubungkan Google, Facebook, dan/atau GitHub untuk masuk lebih cepat. Akun yang sudah tertaut bersifat permanen.'}
               </p>
             </div>
             {[
@@ -631,34 +782,96 @@ export function AccountPage() {
                     </div>
                     <p className="text-[10.5px] text-slate-500 truncate mt-0.5">{item.detail}</p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={bindingProvider !== null}
-                    onClick={() =>
-                      item.linked ? void handleUnbindSocial(item.key) : void handleBindSocial(item.key)
-                    }
-                    className={`gratoz-press shrink-0 px-3 py-1.5 rounded-full text-[11px] font-extrabold cursor-pointer disabled:opacity-60 ${
-                      item.linked
-                        ? 'border border-rose-200 bg-white text-rose-600 hover:bg-rose-50'
-                        : 'bg-[#0B7A4B] text-white hover:bg-[#065F3B]'
-                    }`}
-                  >
-                    {busy ? 'Memproses...' : item.linked ? 'Putuskan' : 'Tautkan'}
-                  </button>
+                  {item.linked ? (
+                    <span className="shrink-0 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-[#044B2F] text-[10.5px] font-extrabold inline-flex items-center gap-1">
+                      <Lock className="w-3 h-3" />
+                      <span>Terkunci</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={bindingProvider !== null}
+                      onClick={() => void handleBindSocial(item.key)}
+                      className="gratoz-press shrink-0 px-3 py-1.5 rounded-full text-[11px] font-extrabold cursor-pointer disabled:opacity-60 bg-[#0B7A4B] text-white hover:bg-[#065F3B]"
+                    >
+                      {busy ? 'Memproses...' : 'Tautkan'}
+                    </button>
+                  )}
                 </div>
               );
             })}
           </div>
 
-          <p className="text-slate-600 leading-relaxed">
-            GRATOZ mendukung masuk aman menggunakan Email, Google, Facebook, atau GitHub serta QR sekali pakai saat penukaran voucher.
-          </p>
-          <Link
-            to="/login"
-            className="gratoz-press block w-full text-center py-2.5 rounded-full border border-[#0B7A4B] text-[#044B2F] hover:bg-emerald-50 font-extrabold"
-          >
-            Kelola Sesi &amp; Login Akun
-          </Link>
+          <div className="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="font-extrabold text-slate-900">Kelola Sesi Perangkat Aktif</p>
+                <p className="text-[10.5px] text-slate-500 mt-0.5">
+                  Pantau perangkat yang sedang login menggunakan akun GRATOZ Anda.
+                </p>
+              </div>
+              {sessions.length > 1 && (
+                <button
+                  type="button"
+                  disabled={revokingSessionId !== null}
+                  onClick={() => void handleLogoutOtherSessions()}
+                  className="shrink-0 px-2.5 py-1 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 text-[10px] font-extrabold cursor-pointer"
+                >
+                  {revokingSessionId === 'all' ? 'Memproses...' : 'Putus Sesi Lain'}
+                </button>
+              )}
+            </div>
+            {loadingSessions ? (
+              <div className="py-3 flex items-center justify-center text-slate-500 gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-[#0B7A4B]" />
+                <span>Memuat sesi perangkat...</span>
+              </div>
+            ) : sessions.length === 0 ? (
+              <p className="text-[11px] text-slate-500 py-1">Tidak ada data sesi aktif tambahan.</p>
+            ) : (
+              <div className="space-y-2">
+                {sessions.map((s) => (
+                  <div
+                    key={s.session_id}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-100 text-[#044B2F] flex items-center justify-center shrink-0">
+                        {s.client_platform === 'android' || s.client_platform === 'ios' ? (
+                          <Smartphone className="w-4 h-4" />
+                        ) : (
+                          <Laptop className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-slate-900 truncate">{s.device_name}</span>
+                          {s.is_current && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-[#044B2F] text-[9.5px] font-extrabold">
+                              Perangkat Ini
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          {s.client_platform.toUpperCase()} {s.ip_address ? `• ${s.ip_address}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    {!s.is_current && (
+                      <button
+                        type="button"
+                        disabled={revokingSessionId !== null}
+                        onClick={() => void handleRevokeSession(s.session_id)}
+                        className="shrink-0 px-2.5 py-1 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 text-[10.5px] font-extrabold cursor-pointer"
+                      >
+                        {revokingSessionId === s.session_id ? '...' : 'Putus'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       );
     }
@@ -1772,6 +1985,25 @@ export function AccountPage() {
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
         pageContext="/account"
+      />
+
+      <MapLocationPickerModal
+        open={mapPickerOpen}
+        onClose={() => setMapPickerOpen(false)}
+        initialQuery={address || city}
+        initialCoords={
+          profileLat !== null && profileLng !== null
+            ? { lat: profileLat, lng: profileLng }
+            : null
+        }
+        initialLabel={address || city}
+        onConfirm={(lat, lng, label) => {
+          setProfileLat(lat);
+          setProfileLng(lng);
+          setAddress(label);
+          setMapPickerOpen(false);
+          showToast(`Titik peta "${label}" dipilih. Klik Simpan untuk menyimpan ke profil.`, 'info');
+        }}
       />
 
       {/* Delete Account Confirmation Modal */}

@@ -16,6 +16,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Defs,
@@ -38,7 +39,10 @@ import {
   HelpCircle,
   Info,
   KeyRound,
+  Laptop,
   Layers,
+  LocateFixed,
+  Lock,
   LogOut,
   Mail,
   MapPin,
@@ -47,6 +51,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  Smartphone,
   Star,
   Trash2,
   Ticket,
@@ -59,6 +64,7 @@ import { useTabBarSpace } from '../components/CustomTabBar';
 import { FacebookIconSvg, GithubIconSvg, GoogleIconSvg, GratozSmileWordmark, MicrosoftIconSvg } from '../components/CategoryIcon';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { GithubLoginModal } from '../components/GithubLoginModal';
+import { MapLocationPickerModal } from '../components/MapLocationPickerModal';
 import { MicrosoftLoginModal } from '../components/MicrosoftLoginModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -75,6 +81,7 @@ import {
   signInWithGoogleAndGetFirebaseToken,
 } from '../lib/firebase';
 import { validateSafeMobileMedia } from '../utils/mediaUpload';
+import { reverseGeocodeDetailed } from '../utils/geo';
 import type { RootStackParamList } from '../navigation/types';
 import type { WalletSummaryResponse } from '../types/gratoz';
 import { COLORS, SHADOWS } from '../theme';
@@ -82,6 +89,16 @@ import { resolveImageSource } from '../utils/format';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type AccountPanelKey = 'profile' | 'security' | 'verification' | 'points' | 'location';
+
+interface ActiveSessionItem {
+  session_id: string;
+  device_name: string;
+  client_platform: string;
+  ip_address: string | null;
+  last_used_at: string | null;
+  expires_at: string | null;
+  is_current: boolean;
+}
 
 const PANEL_TITLES: Record<AccountPanelKey, string> = {
   profile: 'Profil Saya',
@@ -117,11 +134,14 @@ export function AccountScreen() {
     logout,
     refreshUser,
     linkSocialAccount,
-    unlinkSocialAccount,
+    setCustomLocation,
     unreadNotifications,
   } = useAuth();
   const { showToast } = useToast();
   const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | 'microsoft' | 'github' | null>(null);
+  const [sessions, setSessions] = useState<ActiveSessionItem[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
   const [microsoftPopupVisible, setMicrosoftPopupVisible] = useState(false);
   const [githubPopupVisible, setGithubPopupVisible] = useState(false);
   const [microsoftCfg, setMicrosoftCfg] = useState<MicrosoftPublicConfig>({
@@ -151,6 +171,15 @@ export function AccountScreen() {
 
   const [name, setName] = useState(user?.name || '');
   const [city, setCity] = useState(user?.city || 'Bekasi');
+  const [address, setAddress] = useState(user?.address || '');
+  const [profileLat, setProfileLat] = useState<number | null>(
+    typeof user?.latitude === 'number' ? user.latitude : null
+  );
+  const [profileLng, setProfileLng] = useState<number | null>(
+    typeof user?.longitude === 'number' ? user.longitude : null
+  );
+  const [locatingProfileGps, setLocatingProfileGps] = useState(false);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -181,6 +210,9 @@ export function AccountScreen() {
     if (!user) return;
     setName(user.name);
     setCity(user.city || 'Bekasi');
+    setAddress(user.address || '');
+    setProfileLat(typeof user.latitude === 'number' ? user.latitude : null);
+    setProfileLng(typeof user.longitude === 'number' ? user.longitude : null);
     try {
       const [vRes, fRes, wRes] = await Promise.all([
         apiRequest<{ counts?: { active: number; used?: number; history?: number } }>(
@@ -223,6 +255,55 @@ export function AccountScreen() {
     loadStats();
   }, [loadStats]);
 
+  const loadSessions = useCallback(async () => {
+    setLoadingSessions(true);
+    try {
+      const res = await apiRequest<{ sessions: ActiveSessionItem[] }>('/auth/sessions');
+      setSessions(Array.isArray(res.sessions) ? res.sessions : []);
+    } catch {
+      setSessions([]);
+    } finally {
+      setLoadingSessions(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (mobileSheet === 'security') {
+      void loadSessions();
+    }
+  }, [mobileSheet, loadSessions]);
+
+  const handleUseCurrentLocation = async () => {
+    setLocatingProfileGps(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        showToast('Izin lokasi belum diaktifkan di perangkat.', 'error');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const fixedLat = Number(pos.coords.latitude.toFixed(6));
+      const fixedLng = Number(pos.coords.longitude.toFixed(6));
+      setProfileLat(fixedLat);
+      setProfileLng(fixedLng);
+      const info = await reverseGeocodeDetailed(fixedLat, fixedLng);
+      const label = info
+        ? [info.shortLabel, info.subtitle].filter(Boolean).join(', ')
+        : `Titik GPS (${fixedLat.toFixed(4)}, ${fixedLng.toFixed(4)})`;
+      setAddress(label);
+      if (info?.shortLabel && !city.trim()) {
+        setCity(info.shortLabel);
+      }
+      showToast('Lokasi terkini diterapkan. Ketuk Simpan untuk menyimpan.', 'success');
+    } catch {
+      showToast('Gagal mengambil lokasi GPS terkini. Coba pilih titik di peta.', 'error');
+    } finally {
+      setLocatingProfileGps(false);
+    }
+  };
+
   const handleSaveProfile = async () => {
     if (!name.trim() || !city.trim()) {
       showToast('Nama dan kota wajib diisi.', 'error');
@@ -230,12 +311,23 @@ export function AccountScreen() {
     }
     setSaving(true);
     try {
+      const cleanCity = city.trim();
+      const cleanAddress = address.trim() || null;
       await apiRequest('/auth/me', {
         method: 'PATCH',
-        body: JSON.stringify({ name: name.trim(), city: city.trim() }),
+        body: JSON.stringify({
+          name: name.trim(),
+          city: cleanCity,
+          address: cleanAddress,
+          latitude: profileLat,
+          longitude: profileLng,
+        }),
       });
       await refreshUser();
-      showToast('Profil berhasil diperbarui.', 'success');
+      if (profileLat !== null && profileLng !== null) {
+        setCustomLocation(profileLat, profileLng, cleanAddress || cleanCity);
+      }
+      showToast('Profil & lokasi berhasil diperbarui.', 'success');
       setMobileSheet(null);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal memperbarui profil', 'error');
@@ -441,40 +533,33 @@ export function AccountScreen() {
   const handleBindGithub = () => handleBindSocial('github');
   const handleBindMicrosoft = () => handleBindSocial('microsoft');
 
-  const handleUnbindSocial = (provider: 'google' | 'facebook' | 'microsoft' | 'github') => {
-    const label =
-      provider === 'facebook'
-        ? 'Facebook'
-        : provider === 'microsoft'
-        ? 'Microsoft'
-        : provider === 'github'
-        ? 'GitHub'
-        : 'Google';
-    Alert.alert(
-      `Putuskan Tautan ${label}?`,
-      `Anda tidak bisa masuk dengan akun ${label} ini sebelum menautkannya kembali.`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Putuskan',
-          style: 'destructive',
-          onPress: async () => {
-            setBindingProvider(provider);
-            try {
-              await unlinkSocialAccount(provider);
-              showToast(`Tautan akun ${label} berhasil diputuskan.`, 'info');
-            } catch (err) {
-              showToast(
-                err instanceof Error ? err.message : `Gagal memutuskan tautan ${label}.`,
-                'error'
-              );
-            } finally {
-              setBindingProvider(null);
-            }
-          },
-        },
-      ]
-    );
+  const handleRevokeSession = async (sessionId: string) => {
+    setRevokingSessionId(sessionId);
+    try {
+      await apiRequest(`/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+      setSessions((prev) => prev.filter((s) => s.session_id !== sessionId));
+      showToast('Sesi perangkat tersebut berhasil diputuskan.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memutuskan sesi.', 'error');
+    } finally {
+      setRevokingSessionId(null);
+    }
+  };
+
+  const handleLogoutOtherSessions = async () => {
+    setRevokingSessionId('all');
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/logout-all', {
+        method: 'POST',
+        body: JSON.stringify({ keep_current: true }),
+      });
+      showToast(res.message || 'Semua sesi perangkat lain berhasil dikeluarkan.', 'success');
+      await loadSessions();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengeluarkan sesi lain.', 'error');
+    } finally {
+      setRevokingSessionId(null);
+    }
   };
 
   const handleLogout = () => {
@@ -977,43 +1062,110 @@ export function AccountScreen() {
               </TouchableOpacity>
             </View>
 
-            {(mobileSheet === 'profile' || mobileSheet === 'location') && (
-              <View style={{ gap: 12 }}>
-                {mobileSheet === 'profile' && (
+            <ScrollView style={{ maxHeight: 540 }} showsVerticalScrollIndicator={false}>
+              {(mobileSheet === 'profile' || mobileSheet === 'location') && (
+                <View style={{ gap: 12 }}>
+                  {mobileSheet === 'profile' && (
+                    <View>
+                      <Text style={styles.inputLabel}>Nama Tampilan</Text>
+                      <TextInput
+                        value={name}
+                        onChangeText={setName}
+                        style={styles.sheetInput}
+                      />
+                    </View>
+                  )}
                   <View>
-                    <Text style={styles.inputLabel}>Nama Tampilan</Text>
+                    <Text style={styles.inputLabel}>Kota / Wilayah Utama</Text>
                     <TextInput
-                      value={name}
-                      onChangeText={setName}
+                      value={city}
+                      onChangeText={setCity}
+                      placeholder="Mis. Bekasi, Jakarta, Bandung"
+                      placeholderTextColor={COLORS.slate400}
                       style={styles.sheetInput}
                     />
                   </View>
-                )}
-                <View>
-                  <Text style={styles.inputLabel}>Kota / Wilayah Utama</Text>
-                  <TextInput
-                    value={city}
-                    onChangeText={setCity}
-                    placeholder="Mis. Bekasi, Jakarta, Bandung"
-                    placeholderTextColor={COLORS.slate400}
-                    style={styles.sheetInput}
-                  />
-                </View>
-                <TouchableOpacity
-                  onPress={handleSaveProfile}
-                  disabled={saving}
-                  style={styles.sheetPrimaryBtn}
-                >
-                  {saving ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.sheetPrimaryBtnText}>
-                      {mobileSheet === 'profile' ? 'Simpan Profil' : 'Simpan Lokasi Utama'}
+                  <View>
+                    <Text style={styles.inputLabel}>Alamat / Titik Lokasi Tersimpan</Text>
+                    <TextInput
+                      value={address}
+                      onChangeText={setAddress}
+                      placeholder="Nama jalan, area, atau patokan alamat Anda"
+                      placeholderTextColor={COLORS.slate400}
+                      multiline
+                      style={[styles.sheetInput, { minHeight: 56, textAlignVertical: 'top' }]}
+                    />
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                      <TouchableOpacity
+                        onPress={() => void handleUseCurrentLocation()}
+                        disabled={locatingProfileGps}
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          paddingVertical: 9,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: '#A7F3D0',
+                          backgroundColor: '#ECFDF5',
+                        }}
+                      >
+                        {locatingProfileGps ? (
+                          <ActivityIndicator size="small" color={COLORS.forest} />
+                        ) : (
+                          <LocateFixed size={14} color={COLORS.forest} />
+                        )}
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: COLORS.forest }}>
+                          Lokasi Terkini
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => setMapPickerOpen(true)}
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          paddingVertical: 9,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: COLORS.slate200,
+                          backgroundColor: '#FFFFFF',
+                        }}
+                      >
+                        <MapPin size={14} color={COLORS.green} />
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: COLORS.slate800 }}>
+                          Pilih Titik Map
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    {profileLat !== null && profileLng !== null && (
+                      <Text style={{ fontSize: 11, color: COLORS.green, fontWeight: '700', marginTop: 6 }}>
+                        Titik peta tersimpan: {profileLat.toFixed(5)}, {profileLng.toFixed(5)}
+                      </Text>
+                    )}
+                    <Text style={{ fontSize: 10.5, color: COLORS.slate500, marginTop: 4, lineHeight: 15 }}>
+                      Alamat &amp; titik peta ini dipakai sebagai lokasi utama Anda (tidak melacak lokasi live terus-menerus).
                     </Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )}
+                  </View>
+                  <TouchableOpacity
+                    onPress={handleSaveProfile}
+                    disabled={saving}
+                    style={styles.sheetPrimaryBtn}
+                  >
+                    {saving ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.sheetPrimaryBtnText}>
+                        {mobileSheet === 'profile' ? 'Simpan Profil & Lokasi' : 'Simpan Lokasi Utama'}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
 
             {mobileSheet === 'security' && (
               <View style={{ gap: 12 }}>
@@ -1052,8 +1204,8 @@ export function AccountScreen() {
                   <Text style={[styles.inputLabel, { marginBottom: 2 }]}>Tautkan Akun Sosial</Text>
                   <Text style={{ fontSize: 11, color: COLORS.slate500, marginBottom: 6 }}>
                     {microsoftCfg.enabled
-                      ? 'Hubungkan Google, Facebook, GitHub, & Microsoft agar bisa masuk ke akun yang sama lebih cepat.'
-                      : 'Hubungkan Google, Facebook, & GitHub agar bisa masuk ke akun yang sama lebih cepat.'}
+                      ? 'Hubungkan Google, Facebook, GitHub, & Microsoft untuk masuk lebih cepat. Akun yang sudah tertaut bersifat permanen.'
+                      : 'Hubungkan Google, Facebook, & GitHub untuk masuk lebih cepat. Akun yang sudah tertaut bersifat permanen.'}
                   </Text>
                   {[
                     {
@@ -1123,39 +1275,62 @@ export function AccountScreen() {
                             </Text>
                           </View>
                         </View>
-                        <TouchableOpacity
-                          disabled={bindingProvider !== null}
-                          onPress={() =>
-                            item.linked
-                              ? handleUnbindSocial(item.key)
-                              : item.key === 'google'
-                              ? void handleBindGoogle()
-                              : item.key === 'github'
-                              ? void handleBindGithub()
-                              : item.key === 'microsoft'
-                              ? void handleBindMicrosoft()
-                              : void handleBindFacebook()
-                          }
-                          style={{
-                            paddingHorizontal: 12,
-                            paddingVertical: 6,
-                            borderRadius: 999,
-                            backgroundColor: item.linked ? '#FFF1F2' : COLORS.forest,
-                            borderWidth: item.linked ? 1 : 0,
-                            borderColor: '#FECDD3',
-                            opacity: bindingProvider !== null ? 0.6 : 1,
-                          }}
-                        >
-                          <Text
+                        {item.linked ? (
+                          <View
                             style={{
-                              fontSize: 11,
-                              fontWeight: '800',
-                              color: item.linked ? '#E11D48' : '#FFFFFF',
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 4,
+                              paddingHorizontal: 10,
+                              paddingVertical: 6,
+                              borderRadius: 999,
+                              backgroundColor: '#ECFDF5',
+                              borderWidth: 1,
+                              borderColor: '#A7F3D0',
                             }}
                           >
-                            {busy ? '...' : item.linked ? 'Putuskan' : 'Tautkan'}
-                          </Text>
-                        </TouchableOpacity>
+                            <Lock size={11} color={COLORS.forest} />
+                            <Text
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: '800',
+                                color: COLORS.forest,
+                              }}
+                            >
+                              Terkunci
+                            </Text>
+                          </View>
+                        ) : (
+                          <TouchableOpacity
+                            disabled={bindingProvider !== null}
+                            onPress={() =>
+                              item.key === 'google'
+                                ? void handleBindGoogle()
+                                : item.key === 'github'
+                                ? void handleBindGithub()
+                                : item.key === 'microsoft'
+                                ? void handleBindMicrosoft()
+                                : void handleBindFacebook()
+                            }
+                            style={{
+                              paddingHorizontal: 12,
+                              paddingVertical: 6,
+                              borderRadius: 999,
+                              backgroundColor: COLORS.forest,
+                              opacity: bindingProvider !== null ? 0.6 : 1,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: '800',
+                                color: '#FFFFFF',
+                              }}
+                            >
+                              {busy ? '...' : 'Tautkan'}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
                       </View>
                     );
                   })}
@@ -1207,6 +1382,85 @@ export function AccountScreen() {
                       </Text>
                     )}
                   </TouchableOpacity>
+                </View>
+
+                <View style={styles.secBox}>
+                  <View style={[styles.rowBetween, { marginBottom: 4 }]}>
+                    <Text style={[styles.inputLabel, { marginBottom: 0 }]}>Sesi Perangkat Aktif</Text>
+                    {sessions.length > 1 && (
+                      <TouchableOpacity
+                        onPress={() => void handleLogoutOtherSessions()}
+                        disabled={revokingSessionId !== null}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          borderColor: '#FECDD3',
+                          backgroundColor: '#FFF1F2',
+                        }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: '#E11D48' }}>
+                          {revokingSessionId === 'all' ? '...' : 'Putus Sesi Lain'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  {loadingSessions ? (
+                    <ActivityIndicator size="small" color={COLORS.forest} />
+                  ) : sessions.length === 0 ? (
+                    <Text style={{ fontSize: 11, color: COLORS.slate500 }}>
+                      Tidak ada sesi aktif tambahan.
+                    </Text>
+                  ) : (
+                    sessions.map((s) => (
+                      <View
+                        key={s.session_id}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          paddingVertical: 6,
+                          borderTopWidth: 1,
+                          borderTopColor: COLORS.slate100,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                          {s.client_platform === 'android' || s.client_platform === 'ios' ? (
+                            <Smartphone size={15} color={COLORS.forest} />
+                          ) : (
+                            <Laptop size={15} color={COLORS.forest} />
+                          )}
+                          <View style={{ flex: 1 }}>
+                            <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '800', color: COLORS.slate900 }}>
+                              {s.device_name} {s.is_current ? '(Perangkat Ini)' : ''}
+                            </Text>
+                            <Text style={{ fontSize: 10, color: COLORS.slate500 }}>
+                              {s.client_platform.toUpperCase()} {s.ip_address ? `• ${s.ip_address}` : ''}
+                            </Text>
+                          </View>
+                        </View>
+                        {!s.is_current && (
+                          <TouchableOpacity
+                            onPress={() => void handleRevokeSession(s.session_id)}
+                            disabled={revokingSessionId !== null}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 4,
+                              borderRadius: 999,
+                              borderWidth: 1,
+                              borderColor: '#FECDD3',
+                            }}
+                          >
+                            <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#E11D48' }}>
+                              {revokingSessionId === s.session_id ? '...' : 'Putus'}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    ))
+                  )}
                 </View>
 
                 <Text style={styles.secNote}>
@@ -1323,9 +1577,28 @@ export function AccountScreen() {
                 </Text>
               </View>
             )}
+            </ScrollView>
           </View>
         </View>
       </Modal>
+
+      <MapLocationPickerModal
+        visible={mapPickerOpen}
+        onClose={() => setMapPickerOpen(false)}
+        initialCoords={
+          profileLat !== null && profileLng !== null
+            ? { lat: profileLat, lng: profileLng }
+            : null
+        }
+        initialLabel={address || city}
+        onConfirm={(lat, lng, label) => {
+          setProfileLat(lat);
+          setProfileLng(lng);
+          setAddress(label);
+          setMapPickerOpen(false);
+          showToast(`Titik peta "${label}" dipilih. Ketuk Simpan untuk menyimpan.`, 'info');
+        }}
+      />
 
       <Modal
         visible={deleteOpen}

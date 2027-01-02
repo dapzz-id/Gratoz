@@ -226,9 +226,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
+    if (loading) return;
+    if (
+      user &&
+      typeof user.latitude === 'number' &&
+      Number.isFinite(user.latitude) &&
+      typeof user.longitude === 'number' &&
+      Number.isFinite(user.longitude)
+    ) {
+      stopLocationWatch();
+      const next: GeoCoords = {
+        lat: Number(user.latitude.toFixed(6)),
+        lng: Number(user.longitude.toFixed(6)),
+      };
+      lastCoordsRef.current = next;
+      lastGeocodeCoordsRef.current = next;
+      if (user.city) setFallbackCity(user.city);
+      setUserCoords(next);
+      setRealtimeArea((user.address || user.city || 'Lokasi Tersimpan').trim());
+      setLocationMode('custom');
+      setGpsStatus('ready');
+      return () => stopLocationWatch();
+    }
+
     startLocationWatch(false);
     return () => stopLocationWatch();
-  }, [startLocationWatch, stopLocationWatch]);
+  }, [loading, user?.id, user?.latitude, user?.longitude, user?.address, user?.city, startLocationWatch, stopLocationWatch]);
 
   const setCity = useCallback(
     (nextCity: string) => {

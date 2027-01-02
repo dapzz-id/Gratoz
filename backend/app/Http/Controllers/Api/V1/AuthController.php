@@ -434,84 +434,9 @@ class AuthController extends Controller
 
     public function unlinkSocialAccount(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $validated = $request->validate([
-            'provider' => ['required', 'in:google,facebook,microsoft,github'],
-        ]);
-
-        $providerKey = $validated['provider'];
-        $meta = $this->socialProviderMeta($providerKey);
-        $providerLabel = $meta['label'];
-        $uidCol = $meta['uid_col'];
-        $emailCol = $meta['email_col'];
-
-        if (empty($user->{$uidCol})) {
-            throw ValidationException::withMessages([
-                'provider' => ["Akun {$providerLabel} tidak sedang tertaut pada akun ini."],
-            ]);
-        }
-
-        $otherSocialProviders = array_filter(
-            [
-                'google' => 'google_uid',
-                'facebook' => 'facebook_uid',
-                'microsoft' => 'microsoft_uid',
-                'github' => 'github_uid',
-            ],
-            fn (string $col) => $col !== $uidCol
-        );
-        $remainingProviderKey = null;
-        $remainingUid = null;
-        foreach ($otherSocialProviders as $k => $col) {
-            if (! empty($user->{$col})) {
-                $remainingProviderKey = $k;
-                $remainingUid = $user->{$col};
-                break;
-            }
-        }
-
-        $hasOtherLoginMethod = ! empty($user->password) || $remainingUid !== null;
-
-        if (! $hasOtherLoginMethod) {
-            throw ValidationException::withMessages([
-                'provider' => [
-                    "Tidak dapat memutuskan tautan {$providerLabel} karena ini satu-satunya metode masuk Anda. Aktifkan kata sandi atau tautkan akun sosial lain terlebih dahulu.",
-                ],
-            ]);
-        }
-
-        DB::transaction(function () use ($user, $uidCol, $emailCol, $remainingUid, $remainingProviderKey, $providerKey, $providerLabel) {
-            $removedUid = $user->{$uidCol};
-            $updates = [
-                $uidCol => null,
-                $emailCol => null,
-            ];
-
-            if ($user->firebase_uid === $removedUid) {
-                $updates['firebase_uid'] = $remainingUid;
-            }
-
-            if ($user->auth_provider === $providerKey) {
-                $updates['auth_provider'] = $remainingProviderKey ?? 'local';
-            }
-
-            $user->forceFill($updates)->save();
-
-            AuditLogger::log(
-                $user->id,
-                'user',
-                $user->id,
-                "{$providerKey}_account_unlinked",
-                $providerKey,
-                null,
-                "Memutuskan tautan akun {$providerLabel} dari profil GRATOZ"
-            );
-        });
-
         return response()->json([
-            'message' => "Tautan akun {$providerLabel} berhasil diputuskan.",
-            'user' => $this->formatUser($user->fresh()),
-        ]);
+            'message' => 'Akun sosial yang sudah ditautkan bersifat permanen dan tidak dapat dilepas demi keamanan akun.',
+        ], 403);
     }
 
     private function handleFirebaseSocialAuth(
@@ -1327,12 +1252,18 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
             'city' => ['sometimes', 'string', 'max:80'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'unique:users,phone,' . $user->id],
             'current_password' => ['nullable', 'string'],
             'password' => ['sometimes', 'string', 'min:8', 'max:128', 'confirmed'],
         ]);
 
-        $profileUpdates = array_intersect_key($validated, array_flip(['name', 'city', 'phone']));
+        $profileUpdates = array_intersect_key(
+            $validated,
+            array_flip(['name', 'city', 'address', 'latitude', 'longitude', 'phone'])
+        );
 
         if (isset($validated['password'])) {
             if (! empty($user->password)) {
@@ -1451,6 +1382,9 @@ class AuthController extends Controller
                 'role' => $user->role,
                 'member_number' => $user->member_number,
                 'city' => $user->city,
+                'address' => $user->address,
+                'latitude' => $user->latitude !== null ? (float) $user->latitude : null,
+                'longitude' => $user->longitude !== null ? (float) $user->longitude : null,
                 'wallet_balance' => (int) $user->wallet_balance,
                 'is_verified' => (bool) $user->is_verified,
                 'account_status' => $user->account_status ?? 'active',
@@ -1736,6 +1670,9 @@ class AuthController extends Controller
             'role' => $user->role,
             'member_number' => $user->member_number,
             'city' => $user->city,
+            'address' => $user->address,
+            'latitude' => $user->latitude !== null ? (float) $user->latitude : null,
+            'longitude' => $user->longitude !== null ? (float) $user->longitude : null,
             'avatar_url' => $user->avatar_url,
             'is_verified' => $user->is_verified,
             'email_verified' => $user->email_verified_at !== null,

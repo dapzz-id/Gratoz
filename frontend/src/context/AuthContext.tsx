@@ -444,13 +444,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
+    // Prefer user's saved profile address/map coordinates over continuous live GPS
+    if (
+      user &&
+      typeof user.latitude === 'number' &&
+      Number.isFinite(user.latitude) &&
+      typeof user.longitude === 'number' &&
+      Number.isFinite(user.longitude)
+    ) {
+      stopLocationWatch();
+      const nextCoords: GeoCoords = {
+        lat: Number(user.latitude.toFixed(6)),
+        lng: Number(user.longitude.toFixed(6)),
+      };
+      const cleanLabel = (user.address || user.city || 'Lokasi Tersimpan').trim();
+      explicitLocationChoiceRef.current = true;
+      activeModeRef.current = 'realtime';
+      activePinnedRef.current = true;
+      lastCoordsRef.current = nextCoords;
+      lastGeocodeCoordsRef.current = nextCoords;
+      realtimeAreaRef.current = cleanLabel;
+      fallbackCityRef.current = user.city || fallbackCityRef.current;
+      setFallbackCity(user.city || fallbackCityRef.current);
+      setUserCoords(nextCoords);
+      setRealtimeArea(cleanLabel);
+      setIsPinnedLocation(true);
+      setLocationMode('realtime');
+      setGpsStatus('ready');
+      writeStoredLocationPref({
+        mode: 'realtime',
+        city: user.city || fallbackCityRef.current,
+        isPinned: true,
+        coords: nextCoords,
+        area: cleanLabel,
+        explicit: true,
+      });
+      return () => stopLocationWatch();
+    }
+
     // Respect explicit manual city or pinned map location across reloads & logins
     if (initialLoc?.explicit && (initialLoc.mode === 'manual' || initialLoc.isPinned)) {
       return () => stopLocationWatch();
     }
     startLocationWatch(false);
     return () => stopLocationWatch();
-  }, [initialLoc, startLocationWatch, stopLocationWatch]);
+  }, [initialLoc, startLocationWatch, stopLocationWatch, user?.id, user?.latitude, user?.longitude, user?.address, user?.city]);
 
   const setCity = useCallback(
     (nextCity: string) => {

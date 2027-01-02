@@ -86,6 +86,9 @@ export interface User {
   role: UserRole;
   member_number?: string | null;
   city: string;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   avatar_url?: string | null;
   is_verified: boolean;
   email_verified?: boolean;

@@ -25,6 +25,9 @@ class User extends Authenticatable
         'role',
         'member_number',
         'city',
+        'address',
+        'latitude',
+        'longitude',
         'avatar_url',
         'is_verified',
         'account_status',
@@ -65,6 +68,8 @@ class User extends Authenticatable
             'terms_accepted_at' => 'datetime',
             'is_verified' => 'boolean',
             'wallet_balance' => 'integer',
+            'latitude' => 'float',
+            'longitude' => 'float',
             'password' => 'hashed',
         ];
     }

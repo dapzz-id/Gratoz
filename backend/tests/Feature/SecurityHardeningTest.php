@@ -1484,12 +1484,12 @@ class SecurityHardeningTest extends TestCase
             'privacy_consent' => true,
         ])->assertOk()->assertJsonPath('user.id', $budi->id);
 
-        // 4. Unlinking works when other login methods exist, and lockout guard blocks unlinking last login method
+        // 4. Bound social accounts are permanent and unlinking is permanently blocked (403)
         Sanctum::actingAs($budi->fresh());
         $this->postJson('/api/v1/auth/social/unlink', ['provider' => 'facebook'])
-            ->assertOk()
-            ->assertJsonPath('user.facebook_linked', false)
-            ->assertJsonPath('user.google_linked', true);
+            ->assertStatus(403);
+        $this->assertNotNull($budi->fresh()->facebook_uid);
+        $this->assertNotNull($budi->fresh()->google_uid);
 
         $soloSocial = User::create([
             'name' => 'Solo FB',
@@ -1506,8 +1506,8 @@ class SecurityHardeningTest extends TestCase
         ]);
         Sanctum::actingAs($soloSocial);
         $this->postJson('/api/v1/auth/social/unlink', ['provider' => 'facebook'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['provider']);
+            ->assertStatus(403);
+        $this->assertNotNull($soloSocial->fresh()->facebook_uid);
     }
 
     public function test_firebase_microsoft_auth_link_unlink_and_security_config(): void
@@ -1607,8 +1607,19 @@ class SecurityHardeningTest extends TestCase
         Sanctum::actingAs($budi->fresh());
         $this->withServerVariables(['REMOTE_ADDR' => '10.88.77.66'])
             ->postJson('/api/v1/auth/social/unlink', ['provider' => 'microsoft'])
-            ->assertOk()
-            ->assertJsonPath('user.microsoft_linked', false);
+            ->assertStatus(403);
+        $this->assertNotNull($budi->fresh()->microsoft_uid);
+
+        // Saving profile address & coordinates persists to user
+        $this->patchJson('/api/v1/auth/me', [
+            'city' => 'Bekasi',
+            'address' => 'Jl. Ahmad Yani No. 12, Bekasi Selatan',
+            'latitude' => -6.23827,
+            'longitude' => 106.9924,
+        ])->assertOk()
+            ->assertJsonPath('user.address', 'Jl. Ahmad Yani No. 12, Bekasi Selatan');
+        $this->assertEqualsWithDelta(-6.23827, (float) $budi->fresh()->latitude, 0.0001);
+        $this->assertEqualsWithDelta(106.9924, (float) $budi->fresh()->longitude, 0.0001);
     }
 
     public function test_firebase_github_auth_exchange_link_unlink_and_security_config(): void
@@ -1728,7 +1739,7 @@ class SecurityHardeningTest extends TestCase
         Sanctum::actingAs($budi->fresh());
         $this->withServerVariables(['REMOTE_ADDR' => '10.77.66.55'])
             ->postJson('/api/v1/auth/social/unlink', ['provider' => 'github'])
-            ->assertOk()
-            ->assertJsonPath('user.github_linked', false);
+            ->assertStatus(403);
+        $this->assertNotNull($budi->fresh()->github_uid);
     }
 }
