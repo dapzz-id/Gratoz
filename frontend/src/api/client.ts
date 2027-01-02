@@ -49,8 +49,8 @@ export function getOrCreateDeviceId(): string {
 const SKIP_REFRESH_PREFIXES = [
   '/auth/login',
   '/auth/register',
-  '/auth/otp/',
   '/auth/firebase-google',
+  '/auth/firebase-facebook',
   '/auth/refresh',
   '/auth/password/',
 ];

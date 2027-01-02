@@ -39,27 +39,42 @@ class GratozApiTest extends TestCase
         $this->assertSame(['care', 'daily', 'learn-events', 'services', 'travel'], $comingSoonSlugs);
     }
 
-    public function test_light_otp_login_creates_member_without_ktp(): void
+    public function test_email_registration_creates_member_without_ktp_and_otp_phone_login_is_disabled(): void
     {
-        $otpRes = $this->postJson('/api/v1/auth/otp/request', [
+        $this->postJson('/api/v1/auth/otp/request', [
             'identifier' => '081900001111',
+        ])->assertNotFound();
+
+        $this->postJson('/api/v1/auth/otp/verify', [
+            'identifier' => '081900001111',
+            'code' => '123456',
+        ])->assertNotFound();
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '081900001111',
+            'password' => 'StrongPass123!',
+        ])->assertStatus(422)->assertJsonValidationErrors(['identifier']);
+
+        $regRes = $this->postJson('/api/v1/auth/register', [
             'name' => 'Andi Pratama',
+            'email' => 'andi.pratama@example.test',
+            'password' => 'StrongPass123!',
             'city' => 'Bekasi',
-        ]);
-
-        $otpRes->assertOk()->assertJsonStructure(['demo_otp', 'identifier']);
-        $code = $otpRes->json('demo_otp');
-
-        $verifyRes = $this->postJson('/api/v1/auth/otp/verify', [
-            'identifier' => '081900001111',
-            'code' => $code,
-            'name' => 'Andi Pratama',
             'privacy_consent' => true,
         ]);
 
-        $verifyRes->assertOk()
+        $regRes->assertCreated()
             ->assertJsonPath('user.role', 'member')
             ->assertJsonPath('user.name', 'Andi Pratama')
+            ->assertJsonStructure(['token', 'user']);
+
+        $loginRes = $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'andi.pratama@example.test',
+            'password' => 'StrongPass123!',
+        ]);
+
+        $loginRes->assertOk()
+            ->assertJsonPath('user.email', 'andi.pratama@example.test')
             ->assertJsonStructure(['token', 'user']);
     }
 

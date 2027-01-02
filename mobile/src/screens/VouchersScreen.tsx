@@ -115,7 +115,7 @@ export function VouchersScreen() {
               onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
               style={styles.primaryBtn}
             >
-              <Text style={styles.primaryBtnText}>Masuk / Daftar OTP</Text>
+              <Text style={styles.primaryBtnText}>Masuk / Daftar</Text>
             </TouchableOpacity>
           </View>
         </View>

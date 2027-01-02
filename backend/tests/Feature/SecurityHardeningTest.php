@@ -40,41 +40,51 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('no-store', (string) $res->headers->get('Cache-Control'));
     }
 
-    public function test_otp_is_hashed_locks_out_after_failed_attempts_and_blocks_admin_takeover(): void
+    public function test_otp_login_is_disabled_and_password_reset_code_is_hashed_with_lockout(): void
     {
-        $otpRes = $this->postJson('/api/v1/auth/otp/request', [
+        $this->postJson('/api/v1/auth/otp/request', [
             'identifier' => '081988887777',
-        ]);
-        $otpRes->assertOk();
-        $plainOtp = $otpRes->json('demo_otp');
+        ])->assertNotFound();
 
-        $stored = OtpCode::where('identifier', '081988887777')->latest('id')->firstOrFail();
-        $this->assertNotSame($plainOtp, $stored->code);
+        $this->postJson('/api/v1/auth/otp/verify', [
+            'identifier' => '081988887777',
+            'code' => '123456',
+        ])->assertNotFound();
+
+        $this->postJson('/api/v1/auth/password/forgot', [
+            'identifier' => '081988887777',
+        ])->assertStatus(422)->assertJsonValidationErrors(['identifier']);
+
+        $forgotRes = $this->postJson('/api/v1/auth/password/forgot', [
+            'identifier' => 'budi@gmail.com',
+        ]);
+        $forgotRes->assertOk();
+        $plainCode = $forgotRes->json('demo_otp');
+
+        $stored = OtpCode::where('identifier', 'budi@gmail.com')
+            ->where('channel', 'password_reset:email')
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertNotSame($plainCode, $stored->code);
         $this->assertSame(64, strlen($stored->code));
 
         // 5 invalid guesses trigger lockout on the 6th attempt
         for ($i = 0; $i < 5; $i++) {
-            $wrong = $plainOtp === '000000' ? '111111' : '000000';
-            $this->postJson('/api/v1/auth/otp/verify', [
-                'identifier' => '081988887777',
+            $wrong = $plainCode === '000000' ? '111111' : '000000';
+            $this->postJson('/api/v1/auth/password/reset', [
+                'identifier' => 'budi@gmail.com',
                 'code' => $wrong,
+                'password' => 'ResetStrong99!',
+                'password_confirmation' => 'ResetStrong99!',
             ])->assertStatus(422);
         }
 
-        $this->postJson('/api/v1/auth/otp/verify', [
-            'identifier' => '081988887777',
-            'code' => $plainOtp,
+        $this->postJson('/api/v1/auth/password/reset', [
+            'identifier' => 'budi@gmail.com',
+            'code' => $plainCode,
+            'password' => 'ResetStrong99!',
+            'password_confirmation' => 'ResetStrong99!',
         ])->assertStatus(429);
-
-        // Privileged admin account cannot log in via OTP
-        $adminOtp = $this->postJson('/api/v1/auth/otp/request', [
-            'identifier' => 'admin@gratoz.id',
-        ])->assertOk()->json('demo_otp');
-
-        $this->postJson('/api/v1/auth/otp/verify', [
-            'identifier' => 'admin@gratoz.id',
-            'code' => $adminOtp,
-        ])->assertStatus(422)->assertJsonValidationErrors(['identifier']);
     }
 
     public function test_cross_tenant_branch_idor_and_unsafe_urls_are_blocked(): void
@@ -365,13 +375,13 @@ class SecurityHardeningTest extends TestCase
                 ->push(['success' => true, 'hostname' => 'gratoz.com'], 200),
         ]);
 
-        $this->postJson('/api/v1/auth/otp/request', [
-            'identifier' => '081955554444',
+        $this->postJson('/api/v1/auth/password/forgot', [
+            'identifier' => 'budi@gmail.com',
             'cf_turnstile_token' => 'fake-token-123',
         ])->assertStatus(422)->assertJsonValidationErrors(['cf_turnstile_token']);
 
-        $this->postJson('/api/v1/auth/otp/request', [
-            'identifier' => '081955554444',
+        $this->postJson('/api/v1/auth/password/forgot', [
+            'identifier' => 'budi@gmail.com',
             'cf_turnstile_token' => 'valid-token-456',
         ])->assertOk()->assertJsonStructure(['demo_otp', 'identifier']);
     }
@@ -481,7 +491,7 @@ class SecurityHardeningTest extends TestCase
             'identifier' => 'tidak.terdaftar@example.test',
         ]);
         $unknownRes->assertOk()
-            ->assertJsonPath('message', 'Jika email atau nomor HP tersebut terdaftar, kode verifikasi reset kata sandi telah dikirim.')
+            ->assertJsonPath('message', 'Jika email tersebut terdaftar, kode verifikasi reset kata sandi telah dikirim.')
             ->assertJsonMissingPath('demo_otp');
 
         // Registered user receives reset code without reading Terms/Privacy
@@ -842,7 +852,7 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('/terms</loc>', $apiSitemap->getContent());
     }
 
-    public function test_authenticated_users_cannot_access_login_register_or_otp_endpoints(): void
+    public function test_authenticated_users_cannot_access_login_register_or_social_auth_endpoints(): void
     {
         $member = User::where('email', 'budi@gmail.com')->firstOrFail();
         $token = $member->createToken('active-session')->plainTextToken;
@@ -860,19 +870,6 @@ class SecurityHardeningTest extends TestCase
                 'email' => 'dup.session@example.test',
                 'password' => 'StrongPass99!',
                 'privacy_consent' => true,
-            ])
-            ->assertForbidden();
-
-        $this->withHeader('Authorization', 'Bearer '.$token)
-            ->postJson('/api/v1/auth/otp/request', [
-                'identifier' => '081234567890',
-            ])
-            ->assertForbidden();
-
-        $this->withHeader('Authorization', 'Bearer '.$token)
-            ->postJson('/api/v1/auth/otp/verify', [
-                'identifier' => '081234567890',
-                'code' => '123456',
             ])
             ->assertForbidden();
 

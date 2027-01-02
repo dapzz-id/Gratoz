@@ -38,9 +38,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/security/play-integrity/challenge', [AuthController::class, 'playIntegrityChallenge'])
         ->middleware('throttle:120,1');
 
-    // Auth (OTP without KTP + password login + Firebase Google + anti-enumeration reset + partner registration)
-    Route::post('/auth/otp/request', [AuthController::class, 'requestOtp'])->middleware('throttle:auth-otp-request');
-    Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:auth-otp-verify');
+    // Auth (password login + Firebase Google/Facebook + anti-enumeration reset + partner registration)
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-google', [AuthController::class, 'firebaseGoogle'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-facebook', [AuthController::class, 'firebaseFacebook'])->middleware('throttle:auth-login');

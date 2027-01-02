@@ -1563,7 +1563,7 @@ export function AdminMembersView({
               <div className="p-4 space-y-2.5 text-xs text-slate-700 leading-relaxed">
                 <div className="rounded-2xl bg-[#EEFBF3] border border-[#DCF3E5] p-3">
                   <strong className="text-[#044B2F] block mb-0.5">Gratis Tanpa KTP</strong>
-                  Registrasi member cukup menggunakan nomor WhatsApp/email dan verifikasi OTP.
+                  Registrasi member cukup menggunakan email aktif atau akun Google/Facebook tanpa KTP.
                 </div>
                 <div className="rounded-2xl bg-[#FFF9EB] border border-[#FCE9BA] p-3">
                   <strong className="text-amber-900 block mb-0.5">Pembatasan Klaim (Restricted)</strong>

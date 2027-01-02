@@ -719,7 +719,7 @@ export function BusinessPortalPage() {
             required
             value={bizLoginId}
             onChange={(e) => setBizLoginId(e.target.value)}
-            placeholder="Email atau Nomor HP Mitra"
+            placeholder="Email Mitra"
             className="w-full pl-10 pr-4 py-2.5 rounded-full bg-white border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
           />
         </div>
@@ -1320,7 +1320,7 @@ export function BusinessPortalPage() {
                         required
                         value={bizLoginId}
                         onChange={(e) => setBizLoginId(e.target.value)}
-                        placeholder="Email atau Nomor HP Mitra"
+                        placeholder="Email Mitra"
                         className="w-full pl-12 pr-5 py-3.5 rounded-full bg-white border-[1.5px] border-[#0A6A42]/45 text-[14.5px] font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0B7A4B] focus:ring-2 focus:ring-emerald-100"
                       />
                     </div>

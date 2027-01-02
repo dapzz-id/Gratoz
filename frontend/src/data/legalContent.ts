@@ -34,18 +34,18 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
         id: 'ruang-lingkup',
         heading: '1. Penerimaan & Ruang Lingkup Layanan',
         paragraphs: [
-          'Dengan mendaftar, masuk menggunakan kata sandi atau kode OTP, atau menggunakan layanan web maupun aplikasi mobile GRATOZ, Anda menyatakan telah membaca, memahami, dan menyetujui Syarat & Ketentuan ini beserta Kebijakan Privasi GRATOZ.',
+          'Dengan mendaftar, masuk menggunakan email dan kata sandi atau akun Google/Facebook, atau menggunakan layanan web maupun aplikasi mobile GRATOZ, Anda menyatakan telah membaca, memahami, dan menyetujui Syarat & Ketentuan ini beserta Kebijakan Privasi GRATOZ.',
           'GRATOZ menyediakan platform penawaran manfaat konsumen lintas gerai makanan & minuman (GRATOZ FOOD) dan hiburan/rekreasi (GRATOZ FUN), layanan saldo dompet digital (top-up melalui mitra payment gateway FluxPay), serta portal GRATOZ Business untuk mitra usaha.',
         ],
       },
       {
         id: 'akun-keamanan',
-        heading: '2. Pendaftaran Akun, OTP Tanpa KTP & Keamanan',
+        heading: '2. Pendaftaran Akun Tanpa KTP & Keamanan',
         paragraphs: [
-          'GRATOZ menerapkan prinsip minimalisasi data (Privacy by Design) sehingga pendaftaran member tidak mewajibkan unggah KTP/NIK. Anda cukup memberikan nama tampilan, kontak aktif (nomor HP atau email), serta kota utama.',
+          'GRATOZ menerapkan prinsip minimalisasi data (Privacy by Design) sehingga pendaftaran member tidak mewajibkan unggah KTP/NIK. Anda cukup memberikan nama tampilan, email aktif (atau akun Google/Facebook), serta kota utama.',
         ],
         bullets: [
-          'Anda bertanggung jawab menjaga kerahasiaan kata sandi, kode OTP sekali pakai, serta token sesi pada perangkat Anda.',
+          'Anda bertanggung jawab menjaga kerahasiaan kata sandi serta token sesi pada perangkat Anda.',
           'Akun operasional internal, mitra usaha (owner), dan kasir cabang wajib menggunakan autentikasi kata sandi yang kuat dan dilarang membagikan kredensial kepada pihak tidak berwenang.',
           'Setiap penyalahgunaan akun, pembuatan akun ganda/fiktif untuk memanipulasi kuota voucher, atau percobaan peretasan berhak mengakibatkan pembatasan atau penangguhan akun secara sepihak.',
         ],
@@ -107,18 +107,18 @@ export const TERMS_CONTENT: Record<LegalLang, LegalDocumentContent> = {
         id: 'scope',
         heading: '1. Acceptance & Scope of Services',
         paragraphs: [
-          'By registering, signing in via password or one-time passcode (OTP), or using the GRATOZ web or mobile applications, you confirm that you have read, understood, and agreed to these Terms & Conditions and the GRATOZ Privacy Policy.',
+          'By registering, signing in via email and password or Google/Facebook, or using the GRATOZ web or mobile applications, you confirm that you have read, understood, and agreed to these Terms & Conditions and the GRATOZ Privacy Policy.',
           'GRATOZ operates a consumer benefits discovery and voucher redemption platform across food & beverage partners (GRATOZ FOOD) and leisure/entertainment venues (GRATOZ FUN), wallet top-up services processed via FluxPay, and the GRATOZ Business portal for partner merchants.',
         ],
       },
       {
         id: 'account-security',
-        heading: '2. Account Registration, No-ID-Card OTP & Security',
+        heading: '2. Account Registration Without ID Card & Security',
         paragraphs: [
-          'GRATOZ follows data minimization (Privacy by Design) and never requires national ID card (KTP/NIK) uploads for standard member registration. We only collect your display name, active contact (phone number or email), and primary city.',
+          'GRATOZ follows data minimization (Privacy by Design) and never requires national ID card (KTP/NIK) uploads for standard member registration. We only collect your display name, active email address (or Google/Facebook account), and primary city.',
         ],
         bullets: [
-          'You are responsible for safeguarding your password, one-time OTP codes, and authenticated device sessions.',
+          'You are responsible for safeguarding your password and authenticated device sessions.',
           'Partner owners, branch cashiers, and internal operations personnel must authenticate using strong passwords and must never share credentials.',
           'Abuse of promotions, automated account farming, quota manipulation, or unauthorized security probing may result in immediate account restriction or suspension.',
         ],
@@ -202,7 +202,7 @@ export const PRIVACY_CONTENT: Record<LegalLang, LegalDocumentContent> = {
           'Data Transaksi & Aktivitas: Riwayat klaim voucher, reservasi slot, favorit, ulasan mitra, tiket bantuan, dan riwayat top-up/mutasi saldo dompet.',
           'Lokasi / GPS (Izin Perangkat Opsional): Digunakan hanya atas izin Anda untuk menampilkan penawaran terdekat dan menghitung rute peta mitra (melalui layanan peta OpenStreetMap/OSRM/Nominatim).',
           'Kamera & Galeri (Izin Perangkat Opsional): Kamera hanya digunakan pada portal mitra/kasir untuk memindai QR voucher member. Galeri hanya diakses ketika Anda memilih foto avatar atau foto gerai secara manual.',
-          'Data Teknis & Audit Keamanan: Alamat IP pada log persetujuan/keamanan, cap waktu permintaan OTP (disimpan dalam bentuk hash HMAC-SHA256), serta jejak audit aktivitas sensitif.',
+          'Data Teknis & Audit Keamanan: Alamat IP pada log persetujuan/keamanan, cap waktu permintaan reset kata sandi (disimpan dalam bentuk hash HMAC-SHA256), serta jejak audit aktivitas sensitif.',
         ],
       },
       {
@@ -213,7 +213,7 @@ export const PRIVACY_CONTENT: Record<LegalLang, LegalDocumentContent> = {
         ],
         bullets: [
           'Seluruh komunikasi lintas domain (web, mobile, dan API) dienkripsi penuh menggunakan HTTPS/TLS dengan kebijakan HSTS, Strict CORS origin allowlist, dan header keamanan HTTP (CSP, X-Frame-Options DENY, nosniff).',
-          'Kata sandi di-hash dengan algoritma standar modern dan kode OTP disimpan menggunakan HMAC-SHA256 yang langsung kedaluwarsa dalam 10 menit serta dilindungi rate limiter dan lockout anti-brute-force.',
+          'Kata sandi di-hash dengan algoritma standar modern dan kode verifikasi reset kata sandi disimpan menggunakan HMAC-SHA256 yang langsung kedaluwarsa dalam 10 menit serta dilindungi rate limiter dan lockout anti-brute-force.',
           'Pemisahan otorisasi berbasis peran (RBAC) dan validasi kepemilikan data di sisi server untuk mencegah akses lintas akun atau lintas mitra (IDOR).',
           'Validasi signature kriptografis dan verifikasi idempotensi pada webhook pembayaran FluxPay.',
         ],
@@ -286,7 +286,7 @@ export const PRIVACY_CONTENT: Record<LegalLang, LegalDocumentContent> = {
           'Transaction & Usage Data: Voucher claims, slot bookings, saved favorites, partner reviews, support tickets, and wallet top-up/ledger history.',
           'Location / GPS (Optional Permission): Accessed only when granted by you to sort nearby deals and display directions on interactive maps (powered by OpenStreetMap/OSRM/Nominatim).',
           'Camera & Photo Library (Optional Permission): Camera is used solely within the Business cashier portal to scan member QR vouchers. Photo library is accessed only when you manually select an image to upload.',
-          'Security & Audit Logs: Consent IP timestamp, HMAC-SHA256 hashed one-time OTP records (auto-expiring in 10 minutes), and security audit trails.',
+          'Security & Audit Logs: Consent IP timestamp, HMAC-SHA256 hashed password-reset verification records (auto-expiring in 10 minutes), and security audit trails.',
         ],
       },
       {
@@ -297,7 +297,7 @@ export const PRIVACY_CONTENT: Record<LegalLang, LegalDocumentContent> = {
         ],
         bullets: [
           'All communication between Web, Mobile, and API domains is encrypted in transit via HTTPS/TLS with HSTS, strict allowlisted CORS origins, and hardened security headers (CSP, X-Frame-Options DENY, nosniff).',
-          'Passwords are securely hashed and OTP codes are protected with HMAC-SHA256 hashing, per-identifier lockouts, and strict rate limiting.',
+          'Passwords are securely hashed and password-reset verification codes are protected with HMAC-SHA256 hashing, per-identifier lockouts, and strict rate limiting.',
           'Server-side Role-Based Access Control (RBAC) and strict ownership checks prevent cross-tenant or cross-account access (IDOR).',
           'FluxPay payment callbacks are protected by cryptographic HMAC signature verification, timestamp validation, and idempotency locking.',
         ],

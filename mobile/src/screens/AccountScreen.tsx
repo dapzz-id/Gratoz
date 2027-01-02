@@ -476,7 +476,7 @@ export function AccountScreen() {
               onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
               style={styles.guestLoginBtn}
             >
-              <Text style={styles.guestLoginBtnText}>Masuk / Daftar OTP</Text>
+              <Text style={styles.guestLoginBtnText}>Masuk / Daftar</Text>
             </TouchableOpacity>
           </View>
 
@@ -1106,7 +1106,7 @@ export function AccountScreen() {
                 </View>
 
                 <Text style={styles.secNote}>
-                  GRATOZ mendukung masuk aman menggunakan kode OTP sekali pakai (berlaku 10 menit) serta QR sekali pakai saat penukaran voucher.
+                  GRATOZ mendukung masuk aman menggunakan Email, Google, atau Facebook serta QR sekali pakai saat penukaran voucher.
                 </Text>
               </View>
             )}

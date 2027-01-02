@@ -23,15 +23,12 @@ import {
   Building2,
   Check,
   ChevronRight,
-  Clock,
   Eye,
   EyeOff,
   Lock,
+  Mail,
   Percent,
-  Phone,
-  RotateCw,
   ShieldCheck,
-  Smartphone,
   User as UserIcon,
   UserPlus,
   Utensils,
@@ -41,7 +38,6 @@ import {
   FacebookIconSvg,
   GoogleIconSvg,
   GratozSmileWordmark,
-  OtpPhoneIllustration,
 } from '../components/CategoryIcon';
 import {
   TurnstileWidget,
@@ -67,29 +63,20 @@ export function AuthScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Rt>();
   const insets = useSafeAreaInsets();
-  const { user, loading: authLoading, loginWithPassword, loginWithGoogle, loginWithFacebook, requestOtp, verifyOtp, registerAccount } = useAuth();
+  const { user, loading: authLoading, loginWithPassword, loginWithGoogle, loginWithFacebook, registerAccount } = useAuth();
   const { showToast } = useToast();
   const didRedirectRef = useRef(false);
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>(
     route.params?.initialMode === 'register' ? 'register' : 'login'
   );
-  const [loginMethod, setLoginMethod] = useState<'password' | 'otp' | 'reset'>('password');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'reset'>('password');
 
   // Password login state
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
-
-  // OTP state
-  const [otpIdentifier, setOtpIdentifier] = useState('');
-  const [otpName, setOtpName] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [demoOtp, setDemoOtp] = useState<string | null>(null);
-  const [otpCountdown, setOtpCountdown] = useState(0);
-  const otpInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   // Anti-enumeration Reset Password state (no Terms/Privacy wall)
   const [resetIdentifier, setResetIdentifier] = useState('');
@@ -110,9 +97,8 @@ export function AuthScreen() {
   const [regCategoryFocus, setRegCategoryFocus] = useState<'food' | 'fun' | 'both'>('food');
   const [regAddress, setRegAddress] = useState('');
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
-  const [otpPrivacyConsent, setOtpPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
-  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'otp' | 'login' | 'otp-verify' | 'google' | 'facebook' | null>(null);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'login' | 'google' | 'facebook' | null>(null);
   const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{
     idToken: string;
     consentChallenge?: string;
@@ -127,20 +113,6 @@ export function AuthScreen() {
   const turnstileConfig = useMobileTurnstileConfig();
 
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!otpSent || otpCountdown <= 0) return;
-    const t = setInterval(() => {
-      setOtpCountdown((prev) => Math.max(0, prev - 1));
-    }, 1000);
-    return () => clearInterval(t);
-  }, [otpSent, otpCountdown]);
-
-  const formatOtpTimer = (sec: number) => {
-    const m = Math.floor(sec / 60).toString().padStart(2, '0');
-    const s = (sec % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
-  };
 
   const navigateAfterLogin = (role: string) => {
     didRedirectRef.current = true;
@@ -169,7 +141,7 @@ export function AuthScreen() {
 
   const handlePasswordLogin = async (forceConsent?: boolean) => {
     if (!identifier.trim() || !password) {
-      showToast('Isi nomor HP/email dan kata sandi.', 'error');
+      showToast('Isi email dan kata sandi.', 'error');
       return;
     }
     if (turnstileConfig.enabled && !turnstileToken) {
@@ -199,83 +171,9 @@ export function AuthScreen() {
     }
   };
 
-  const handleRequestOtp = async () => {
-    if (!otpIdentifier.trim()) {
-      showToast('Masukkan nomor HP atau email.', 'error');
-      return;
-    }
-    if (!otpPrivacyConsent) {
-      setConsentModalTarget('otp');
-      showToast('Baca hingga bawah & setujui Syarat & Ketentuan serta Kebijakan Privasi terlebih dahulu.', 'error');
-      return;
-    }
-    if (turnstileConfig.enabled && !turnstileToken) {
-      showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'error');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await requestOtp(otpIdentifier.trim(), otpName.trim() || undefined, undefined, turnstileToken);
-      setOtpSent(true);
-      setOtpCode('');
-      setDemoOtp(res.demo_otp || null);
-      setOtpCountdown(res.expires_in_seconds ?? 300);
-      showToast(res.message, 'success');
-    } catch (err) {
-      setTurnstileResetKey((k) => k + 1);
-      showToast(err instanceof Error ? err.message : 'Gagal mengirim OTP', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleResendOtp = async () => {
-    if (!otpIdentifier.trim()) return;
-    setSubmitting(true);
-    try {
-      const res = await requestOtp(otpIdentifier.trim(), otpName.trim() || undefined, undefined, turnstileToken);
-      setOtpCode('');
-      setDemoOtp(res.demo_otp || null);
-      setOtpCountdown(res.expires_in_seconds ?? 300);
-      showToast('Kode OTP baru telah dikirim.', 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal mengirim ulang OTP', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleVerifyOtp = async (forceConsent?: boolean) => {
-    if (otpCode.length < 6) {
-      showToast('Masukkan 6 digit kode OTP.', 'error');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const logged = await verifyOtp(
-        otpIdentifier.trim(),
-        otpCode,
-        otpName.trim() || undefined,
-        undefined,
-        forceConsent ?? otpPrivacyConsent
-      );
-      showToast('Selamat datang di GRATOZ!', 'success');
-      navigateAfterLogin(logged.role);
-    } catch (err) {
-      if (err instanceof ApiError && err.requiresConsent) {
-        setConsentModalTarget('otp-verify');
-        showToast(err.message, 'error');
-        return;
-      }
-      showToast(err instanceof Error ? err.message : 'Verifikasi OTP gagal', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleForgotPassword = async () => {
     if (!resetIdentifier.trim()) {
-      showToast('Masukkan email atau nomor HP Anda.', 'error');
+      showToast('Masukkan email akun Anda.', 'error');
       return;
     }
     if (turnstileConfig.enabled && !turnstileToken) {
@@ -343,8 +241,8 @@ export function AuthScreen() {
   };
 
   const handleRegister = async () => {
-    if (!regName.trim() || (!regEmail.trim() && !regPhone.trim()) || regPassword.length < 8) {
-      showToast('Lengkapi nama, kontak, dan kata sandi min. 8 karakter.', 'error');
+    if (!regName.trim() || !regEmail.trim() || regPassword.length < 8) {
+      showToast('Lengkapi nama, email aktif, dan kata sandi min. 8 karakter.', 'error');
       return;
     }
     if (!regPrivacyConsent) {
@@ -364,7 +262,7 @@ export function AuthScreen() {
     try {
       const created = await registerAccount({
         name: regName.trim(),
-        email: regEmail.trim() || null,
+        email: regEmail.trim(),
         phone: regPhone.trim() || null,
         password: regPassword,
         city: regCity.trim() || 'Bekasi',
@@ -471,170 +369,7 @@ export function AuthScreen() {
   const handleFacebookLogin = () => handleSocialLogin('facebook');
 
   // =========================================================================
-  // 1. DEDICATED FULL-SCREEN 6-BOX OTP VERIFICATION UI (Exact match to AuthPage.tsx)
-  // =========================================================================
-  if (authTab === 'login' && loginMethod === 'otp' && otpSent) {
-    const isEmailOtp = otpIdentifier.includes('@');
-
-    return (
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.root, { backgroundColor: '#FAFCFB' }]}
-      >
-        <Svg
-          viewBox="0 0 412 180"
-          preserveAspectRatio="none"
-          style={styles.otpTopWave}
-        >
-          <Path d="M0 0H412V112C330 78 260 156 175 110C95 68 42 108 0 92V0Z" fill="#EAF7F0" />
-          <Path d="M0 32C65 18 115 68 180 58C265 45 335 12 412 44V0H0V32Z" fill="#0E9F6E" fillOpacity={0.22} />
-          <Path d="M0 14C78 2 140 42 225 22C295 6 355 0 412 16V0H0V14Z" fill="#0B7A4B" />
-        </Svg>
-
-        <ScrollView
-          contentContainerStyle={[
-            styles.otpScroll,
-            { paddingTop: Math.max(insets.top + 8, 16) },
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.otpHeader}>
-            <TouchableOpacity
-              onPress={() => setOtpSent(false)}
-              style={styles.otpBackBtn}
-            >
-              <ArrowLeft size={20} color={COLORS.forest} strokeWidth={2.2} />
-            </TouchableOpacity>
-            <GratozSmileWordmark size="md" hideTagline />
-            <View style={{ width: 36 }} />
-          </View>
-
-          <View style={styles.otpHeroRow}>
-            <View style={{ flex: 1, gap: 8 }}>
-              <Text style={styles.otpHeroHeading}>
-                {'Verifikasi\n'}
-                {isEmailOtp ? 'Email Anda' : 'Nomor HP'}
-              </Text>
-              <Text style={styles.otpHeroSub}>
-                Masukkan kode OTP yang telah dikirim ke {isEmailOtp ? 'email' : 'nomor'} Anda
-              </Text>
-              <View style={styles.otpIdPill}>
-                <Phone size={13} color={COLORS.forest} />
-                <Text numberOfLines={1} style={styles.otpIdPillText}>
-                  {otpIdentifier}
-                </Text>
-              </View>
-            </View>
-
-            <OtpPhoneIllustration width={144} height={122} />
-          </View>
-
-          <View style={styles.otpCard}>
-            <Text style={styles.otpCardLabel}>Kode OTP</Text>
-
-            {demoOtp && (
-              <View style={styles.demoOtpPill}>
-                <ShieldCheck size={14} color={COLORS.greenDark} />
-                <Text style={styles.demoOtpText}>
-                  OTP Demo: <Text style={{ fontWeight: '900' }}>{demoOtp}</Text>
-                </Text>
-              </View>
-            )}
-
-            {/* 6 Individual OTP Digit Boxes */}
-            <TouchableOpacity
-              activeOpacity={1}
-              onPress={() => otpInputRef.current?.focus()}
-              style={styles.otpBoxesWrap}
-            >
-              <TextInput
-                ref={otpInputRef}
-                value={otpCode}
-                onChangeText={(t) => setOtpCode(t.replace(/\D/g, '').slice(0, 6))}
-                keyboardType="number-pad"
-                maxLength={6}
-                autoFocus
-                style={styles.hiddenOtpInput}
-              />
-              {Array.from({ length: 6 }, (_, i) => {
-                const digit = otpCode[i] || '';
-                const isActive =
-                  otpCode.length === i || (i === 5 && otpCode.length === 6);
-                return (
-                  <View
-                    key={i}
-                    style={[
-                      styles.otpCell,
-                      digit
-                        ? styles.otpCellFilled
-                        : isActive
-                        ? styles.otpCellActive
-                        : styles.otpCellIdle,
-                    ]}
-                  >
-                    <Text style={styles.otpCellText}>{digit}</Text>
-                  </View>
-                );
-              })}
-            </TouchableOpacity>
-
-            <View style={styles.otpTimerRow}>
-              <Clock size={15} color={COLORS.green} />
-              <Text style={styles.otpTimerCaption}>Kode berlaku selama</Text>
-              <Text style={styles.otpTimerBold}>{formatOtpTimer(otpCountdown)}</Text>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => handleVerifyOtp()}
-              disabled={submitting || otpCode.length < 6}
-              style={[
-                styles.goldSubmitBtn,
-                (submitting || otpCode.length < 6) && { opacity: 0.55 },
-              ]}
-            >
-              {submitting ? (
-                <ActivityIndicator color={COLORS.slate950} />
-              ) : (
-                <Text style={styles.goldSubmitText}>Verifikasi</Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={handleResendOtp}
-              disabled={submitting}
-              style={styles.resendBtn}
-            >
-              <RotateCw size={15} color={COLORS.forest} />
-              <Text style={styles.resendBtnText}>Kirim Ulang Kode OTP</Text>
-            </TouchableOpacity>
-
-            <View style={styles.otpSecurityStrip}>
-              <ShieldCheck size={28} color={COLORS.forest} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.otpSecTitle}>Keamanan Akun</Text>
-                <Text style={styles.otpSecSub}>
-                  Kode OTP digunakan untuk memverifikasi {isEmailOtp ? 'email' : 'nomor HP'} Anda dan menjaga keamanan akun GRATOZ.
-                </Text>
-              </View>
-            </View>
-          </View>
-        </ScrollView>
-
-        <Svg
-          viewBox="0 0 412 56"
-          preserveAspectRatio="none"
-          style={styles.otpBottomWave}
-        >
-          <Path d="M0 24C120 2 260 44 412 12V56H0V24Z" fill="#10B981" fillOpacity={0.24} />
-          <Path d="M165 56C255 42 335 28 412 14V56H165Z" fill="#F5B700" />
-          <Path d="M0 32C115 16 245 48 412 30V56H0V32Z" fill="#0B7A4B" />
-        </Svg>
-      </KeyboardAvoidingView>
-    );
-  }
-
-  // =========================================================================
-  // 2. MAIN MOBILE AUTH VIEW (Exact match to AuthPage.tsx lines 993-1083)
+  // MAIN MOBILE AUTH VIEW
   // =========================================================================
   return (
     <KeyboardAvoidingView
@@ -771,14 +506,15 @@ export function AuthScreen() {
             {authTab === 'login' && loginMethod === 'password' && (
               <View style={{ gap: 12 }}>
                 <View>
-                  <Text style={styles.fieldLabel}>Nomor HP / Email</Text>
+                  <Text style={styles.fieldLabel}>Email</Text>
                   <View style={styles.pillInputRow}>
-                    <Phone size={16} color={COLORS.forest} />
+                    <Mail size={16} color={COLORS.forest} />
                     <TextInput
                       value={identifier}
                       onChangeText={setIdentifier}
-                      placeholder="Contoh: 0812 3456 7890"
+                      placeholder="nama@email.com"
                       placeholderTextColor={COLORS.slate400}
+                      keyboardType="email-address"
                       autoCapitalize="none"
                       style={styles.pillInput}
                     />
@@ -879,119 +615,6 @@ export function AuthScreen() {
                     <Text style={styles.socialBtnText}>Facebook</Text>
                   </TouchableOpacity>
                 </View>
-
-                <TouchableOpacity
-                  onPress={() => {
-                    setOtpIdentifier(identifier);
-                    setOtpSent(false);
-                    setLoginMethod('otp');
-                  }}
-                  style={styles.otpSwitchLink}
-                >
-                  <Smartphone size={14} color={COLORS.green} />
-                  <Text style={styles.otpSwitchText}>
-                    Masuk cepat pakai OTP (tanpa kata sandi)
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* OTP REQUEST FORM */}
-            {authTab === 'login' && loginMethod === 'otp' && !otpSent && (
-              <View style={{ gap: 12 }}>
-                <View style={styles.otpInfoBanner}>
-                  <ShieldCheck size={16} color={COLORS.green} />
-                  <Text style={styles.otpInfoText}>
-                    Masuk cepat cukup dengan verifikasi kode OTP tanpa perlu unggah KTP.
-                  </Text>
-                </View>
-
-                <View>
-                  <Text style={styles.fieldLabel}>Nomor HP atau Email</Text>
-                  <View style={styles.pillInputRow}>
-                    <Phone size={16} color={COLORS.forest} />
-                    <TextInput
-                      value={otpIdentifier}
-                      onChangeText={setOtpIdentifier}
-                      placeholder="Contoh: 0812 3456 7890"
-                      placeholderTextColor={COLORS.slate400}
-                      autoCapitalize="none"
-                      style={styles.pillInput}
-                    />
-                  </View>
-                </View>
-
-                <View>
-                  <Text style={styles.fieldLabel}>
-                    Nama Tampilan (jika member baru)
-                  </Text>
-                  <View style={styles.pillInputRow}>
-                    <TextInput
-                      value={otpName}
-                      onChangeText={setOtpName}
-                      placeholder="Nama panggilan Anda"
-                      placeholderTextColor={COLORS.slate400}
-                      style={styles.pillInput}
-                    />
-                  </View>
-                </View>
-
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => setConsentModalTarget('otp')}
-                  style={[
-                    styles.consentBox,
-                    !otpPrivacyConsent && { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.checkbox,
-                      otpPrivacyConsent && styles.checkboxChecked,
-                      { marginTop: 2 },
-                    ]}
-                  >
-                    {otpPrivacyConsent && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
-                  </View>
-                  <Text style={styles.consentText}>
-                    {otpPrivacyConsent ? (
-                      'Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) telah dibaca & disetujui.'
-                    ) : (
-                      <>
-                        <Text style={styles.consentLink}>
-                          Ketuk untuk baca &amp; setujui Syarat &amp; Ketentuan + Kebijakan Privasi (UU PDP)
-                        </Text>{' '}
-                        (wajib gulir hingga selesai).
-                      </>
-                    )}
-                  </Text>
-                </TouchableOpacity>
-
-                <TurnstileWidget
-                  onToken={setTurnstileToken}
-                  resetKey={turnstileResetKey}
-                />
-
-                <TouchableOpacity
-                  onPress={handleRequestOtp}
-                  disabled={submitting}
-                  style={styles.goldSubmitBtn}
-                >
-                  {submitting ? (
-                    <ActivityIndicator color={COLORS.slate950} />
-                  ) : (
-                    <Text style={styles.goldSubmitText}>Kirim Kode OTP</Text>
-                  )}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => setLoginMethod('password')}
-                  style={{ alignItems: 'center', paddingVertical: 4 }}
-                >
-                  <Text style={styles.backToPwdText}>
-                    ← Kembali ke Masuk dengan Kata Sandi
-                  </Text>
-                </TouchableOpacity>
               </View>
             )}
 
@@ -1001,21 +624,22 @@ export function AuthScreen() {
                 <View style={styles.otpInfoBanner}>
                   <ShieldCheck size={16} color={COLORS.green} />
                   <Text style={styles.otpInfoText}>
-                    Masukkan email atau nomor HP Anda. Kami menampilkan konfirmasi yang sama tanpa membocorkan apakah akun terdaftar atau tidak.
+                    Masukkan email akun Anda. Kami menampilkan konfirmasi yang sama tanpa membocorkan apakah akun terdaftar atau tidak.
                   </Text>
                 </View>
 
                 {!resetSent ? (
                   <>
                     <View>
-                      <Text style={styles.fieldLabel}>Email atau Nomor HP Akun</Text>
+                      <Text style={styles.fieldLabel}>Email Akun</Text>
                       <View style={styles.pillInputRow}>
-                        <Phone size={16} color={COLORS.forest} />
+                        <Mail size={16} color={COLORS.forest} />
                         <TextInput
                           value={resetIdentifier}
                           onChangeText={setResetIdentifier}
-                          placeholder="Contoh: email@domain.com / 0812..."
+                          placeholder="Contoh: nama@email.com"
                           placeholderTextColor={COLORS.slate400}
+                          keyboardType="email-address"
                           autoCapitalize="none"
                           style={styles.pillInput}
                         />
@@ -1171,15 +795,16 @@ export function AuthScreen() {
                   <TextInput
                     value={regEmail}
                     onChangeText={setRegEmail}
-                    placeholder="Email (opsional)"
+                    placeholder="Email aktif"
                     placeholderTextColor={COLORS.slate400}
+                    keyboardType="email-address"
                     autoCapitalize="none"
                     style={[styles.regSmallInput, { flex: 1 }]}
                   />
                   <TextInput
                     value={regPhone}
                     onChangeText={setRegPhone}
-                    placeholder="Nomor HP aktif"
+                    placeholder="Nomor HP (opsional)"
                     placeholderTextColor={COLORS.slate400}
                     keyboardType="phone-pad"
                     style={[styles.regSmallInput, { flex: 1 }]}
@@ -1350,9 +975,6 @@ export function AuthScreen() {
           if (target === 'register') {
             setRegPrivacyConsent(true);
             showToast('Persetujuan S&K dan Kebijakan Privasi (UU PDP) tercatat.', 'success');
-          } else if (target === 'otp') {
-            setOtpPrivacyConsent(true);
-            showToast('Persetujuan S&K dan Kebijakan Privasi (UU PDP) tercatat.', 'success');
           } else if (target === 'login') {
             setLoginPrivacyConsent(true);
             if (!turnstileConfig.enabled || turnstileToken) {
@@ -1360,9 +982,6 @@ export function AuthScreen() {
             } else {
               showToast('Persetujuan tercatat. Ketuk Masuk untuk melanjutkan.', 'success');
             }
-          } else if (target === 'otp-verify') {
-            setOtpPrivacyConsent(true);
-            void handleVerifyOtp(true);
           } else if (target === 'google' && pendingGoogleAuth) {
             void handleSocialLogin('google', true, pendingGoogleAuth);
           } else if (target === 'facebook' && pendingFacebookAuth) {
@@ -1544,15 +1163,6 @@ const styles = StyleSheet.create({
   },
   socialBtnText: { fontSize: 12, fontWeight: '800', color: COLORS.slate800 },
 
-  otpSwitchLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 4,
-  },
-  otpSwitchText: { fontSize: 11.5, fontWeight: '700', color: COLORS.green },
-
   otpInfoBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1655,146 +1265,6 @@ const styles = StyleSheet.create({
   },
   bottomPromoBtnText: { fontSize: 10.5, fontWeight: '800', color: COLORS.forest },
 
-  // Dedicated 6-Box OTP Verification Screen
-  otpTopWave: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 170,
-  },
-  otpBottomWave: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 52,
-  },
-  otpScroll: { paddingHorizontal: 14, paddingBottom: 70, gap: 10 },
-  otpHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  otpBackBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  otpHeroRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    gap: 8,
-  },
-  otpHeroHeading: {
-    fontSize: 23,
-    fontWeight: '900',
-    lineHeight: 26,
-    color: COLORS.forest,
-  },
-  otpHeroSub: { fontSize: 11, color: COLORS.slate600, lineHeight: 15 },
-  otpIdPill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 99,
-    backgroundColor: '#EBF7F0',
-    borderWidth: 1,
-    borderColor: COLORS.emerald200,
-    maxWidth: '100%',
-  },
-  otpIdPillText: { fontSize: 11, fontWeight: '800', color: COLORS.forest },
-  otpCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 26,
-    borderWidth: 1,
-    borderColor: 'rgba(226,232,240,0.9)',
-    padding: 18,
-    gap: 14,
-    ...SHADOWS.md,
-  },
-  otpCardLabel: { fontSize: 14, fontWeight: '800', color: COLORS.slate900 },
-  demoOtpPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: COLORS.greenLight,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  demoOtpText: { fontSize: 12, color: COLORS.greenDark, fontWeight: '600' },
-  otpBoxesWrap: {
-    flexDirection: 'row',
-    gap: 8,
-    position: 'relative',
-  },
-  hiddenOtpInput: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-    opacity: 0,
-    zIndex: 10,
-  },
-  otpCell: {
-    flex: 1,
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  otpCellFilled: {
-    borderColor: COLORS.green,
-    backgroundColor: '#F4FCF7',
-  },
-  otpCellActive: {
-    borderColor: COLORS.green,
-    backgroundColor: '#FFFFFF',
-  },
-  otpCellIdle: {
-    borderColor: COLORS.slate200,
-    backgroundColor: '#FFFFFF',
-  },
-  otpCellText: { fontSize: 22, fontWeight: '900', color: COLORS.forest },
-  otpTimerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  otpTimerCaption: { fontSize: 12, color: COLORS.slate600 },
-  otpTimerBold: { fontSize: 12.5, fontWeight: '900', color: COLORS.forest },
-  resendBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 11,
-    borderRadius: 99,
-    borderWidth: 1,
-    borderColor: 'rgba(11,122,75,0.45)',
-    backgroundColor: '#FFFFFF',
-  },
-  resendBtnText: { fontSize: 12, fontWeight: '800', color: COLORS.forest },
-  otpSecurityStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#EDF7F2',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  otpSecTitle: { fontSize: 12, fontWeight: '800', color: COLORS.slate900 },
-  otpSecSub: { fontSize: 10.5, color: COLORS.slate600, lineHeight: 14.5, marginTop: 2 },
   consentBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',

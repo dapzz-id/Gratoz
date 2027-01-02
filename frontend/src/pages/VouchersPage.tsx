@@ -144,7 +144,7 @@ export function VouchersPage() {
             Lanjut Jelajah
           </Link>
           <Link to="/login" className="gratoz-press w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-sm font-bold shadow-sm">
-            Masuk / Daftar OTP
+            Masuk / Daftar
           </Link>
         </div>
       </div>

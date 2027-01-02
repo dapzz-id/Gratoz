@@ -71,8 +71,6 @@ interface AuthContextValue {
     oauthAccessToken?: string | null;
   }) => Promise<User>;
   unlinkSocialAccount: (provider: 'google' | 'facebook') => Promise<User>;
-  requestOtp: (identifier: string, name?: string, city?: string, turnstileToken?: string | null) => Promise<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>;
-  verifyOtp: (identifier: string, code: string, name?: string, city?: string, privacyConsent?: boolean) => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
   logout: () => Promise<void>;
   mobilePreviewMode: boolean;
@@ -886,35 +884,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
-  const requestOtp = async (identifier: string, name?: string, targetCity?: string, turnstileToken?: string | null) => {
-    return apiRequest<{ demo_otp?: string; message: string; channel: string; expires_in_seconds?: number }>('/auth/otp/request', {
-      method: 'POST',
-      body: JSON.stringify({
-        identifier,
-        name,
-        city: targetCity || city,
-        ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
-      }),
-    });
-  };
-
-  const verifyOtp = async (identifier: string, code: string, name?: string, targetCity?: string, privacyConsent?: boolean): Promise<User> => {
-    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/otp/verify', {
-      method: 'POST',
-      body: JSON.stringify({
-        identifier,
-        code,
-        name,
-        city: targetCity || city,
-        client_platform: 'web',
-        privacy_consent: privacyConsent,
-      }),
-    });
-    persistSession(res.access_token || res.token, res.user, res.refresh_token ?? null, res);
-    await refreshUnreadNotifications();
-    return res.user;
-  };
-
   const registerAccount = async (payload: Record<string, unknown>): Promise<User> => {
     const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/register', {
       method: 'POST',
@@ -977,8 +946,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithFacebook,
         linkSocialAccount,
         unlinkSocialAccount,
-        requestOtp,
-        verifyOtp,
         registerAccount,
         logout,
         mobilePreviewMode,

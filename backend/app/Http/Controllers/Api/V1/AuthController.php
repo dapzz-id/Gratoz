@@ -31,191 +31,23 @@ class AuthController extends Controller
 {
     public const LEGAL_POLICY_VERSION = '2026-12-v2';
 
-    public function requestOtp(Request $request, TurnstileService $turnstile, PlayIntegrityService $playIntegrity): JsonResponse
-    {
-        $this->ensureGuestSession($request);
-        $this->verifyClientProtection($request, $turnstile, $playIntegrity);
-
-        $validated = $request->validate([
-            'identifier' => ['required', 'string', 'max:150'],
-            'name' => ['nullable', 'string', 'max:120'],
-            'city' => ['nullable', 'string', 'max:80'],
-        ]);
-
-        [$identifier, $channel] = $this->normalizeAndValidateIdentifier($validated['identifier']);
-
-        $code = (string) random_int(100000, 999999);
-        $hashedCode = $this->hashOtpCode($code);
-
-        OtpCode::where('identifier', $identifier)
-            ->where('channel', $channel)
-            ->whereNull('consumed_at')
-            ->delete();
-
-        OtpCode::create([
-            'identifier' => $identifier,
-            'channel' => $channel,
-            'code' => $hashedCode,
-            'expires_at' => now()->addMinutes(10),
-        ]);
-
-        // Reset failed OTP verification counter when issuing a fresh OTP
-        RateLimiter::clear($this->otpAttemptKey($identifier));
-
-        $payload = [
-            'message' => 'Kode OTP berhasil dikirim. Tidak memerlukan unggah KTP.',
-            'channel' => $channel,
-            'identifier' => $identifier,
-            'expires_in_seconds' => 600,
-        ];
-
-        // Expose OTP only during local debug or automated tests — never in production/staging
-        if (app()->environment('testing') || (app()->environment('local') && (bool) config('app.debug'))) {
-            $payload['demo_otp'] = $code;
-        }
-
-        return response()->json($payload);
-    }
-
-    public function verifyOtp(Request $request, TokenSessionService $sessions): JsonResponse
-    {
-        $this->ensureGuestSession($request);
-
-        $validated = $request->validate([
-            'identifier' => ['required', 'string', 'max:150'],
-            'code' => ['required', 'string', 'size:6'],
-            'name' => ['nullable', 'string', 'max:120'],
-            'city' => ['nullable', 'string', 'max:80'],
-            'privacy_consent' => ['nullable', 'boolean'],
-        ]);
-
-        $identifier = strtolower(trim($validated['identifier']));
-        $attemptKey = $this->otpAttemptKey($identifier);
-
-        if (RateLimiter::tooManyAttempts($attemptKey, 5)) {
-            OtpCode::where('identifier', $identifier)->whereNull('consumed_at')->delete();
-            $seconds = RateLimiter::availableIn($attemptKey);
-
-            return response()->json([
-                'message' => "Terlalu banyak percobaan OTP salah. Minta kode baru dalam {$seconds} detik.",
-            ], 429);
-        }
-
-        $otp = OtpCode::where('identifier', $identifier)
-            ->whereIn('channel', ['email', 'phone'])
-            ->whereNull('consumed_at')
-            ->where('expires_at', '>', now())
-            ->latest('id')
-            ->first();
-
-        $expectedHash = $this->hashOtpCode($validated['code']);
-        $matches = $otp && hash_equals((string) $otp->code, $expectedHash);
-
-        if (! $matches) {
-            RateLimiter::hit($attemptKey, 600);
-            throw ValidationException::withMessages([
-                'code' => ['Kode OTP tidak valid atau sudah kedaluwarsa.'],
-            ]);
-        }
-
-        RateLimiter::clear($attemptKey);
-        $otp->update(['consumed_at' => now()]);
-
-        $isEmail = str_contains($identifier, '@');
-        $user = User::where($isEmail ? 'email' : 'phone', $identifier)->first();
-
-        if ($user && in_array($user->role, ['admin', 'management', 'marketing', 'partner_owner', 'partner_staff'], true)) {
-            AuditLogger::log($user->id, 'user', $user->id, 'otp_blocked_privileged_role', null, $user->role, 'Login OTP diblokir untuk akun operasional/mitra');
-            throw ValidationException::withMessages([
-                'identifier' => ['Akun operasional/mitra wajib masuk menggunakan email dan kata sandi.'],
-            ]);
-        }
-
-        if (! $user) {
-            if (! $request->boolean('privacy_consent')) {
-                throw ValidationException::withMessages([
-                    'privacy_consent' => ['Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) untuk aktivasi akun baru.'],
-                ]);
-            }
-
-            $user = User::create([
-                'name' => ($validated['name'] ?? null) ?: 'Member GRATOZ',
-                'email' => $isEmail ? $identifier : null,
-                'phone' => $isEmail ? null : $identifier,
-                'role' => 'member',
-                'city' => ($validated['city'] ?? null) ?: 'Bekasi',
-                'is_verified' => true,
-                'privacy_consent_at' => now(),
-                'terms_accepted_at' => now(),
-                'privacy_consent_version' => self::LEGAL_POLICY_VERSION,
-                'terms_version' => self::LEGAL_POLICY_VERSION,
-                'privacy_consent_ip' => $request->ip(),
-            ]);
-
-            AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, 'Persetujuan UU PDP saat pendaftaran OTP');
-
-            AppNotification::create([
-                'user_id' => $user->id,
-                'type' => 'system',
-                'title' => 'Selamat datang di GRATOZ!',
-                'body' => 'Akun member Anda aktif secara instan tanpa KTP. Mulai jelajahi penawaran FOOD & FUN gratis.',
-                'data' => [],
-            ]);
-        }
-
-        if ($user->account_status === 'suspended') {
-            throw ValidationException::withMessages([
-                'identifier' => ['Akun Anda sedang ditangguhkan oleh Admin GRATOZ. Hubungi Pusat Bantuan.'],
-            ]);
-        }
-
-        if (! $user->privacy_consent_at && ! $request->boolean('privacy_consent')) {
-            return response()->json([
-                'message' => 'Anda wajib membaca & menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP) sebelum masuk.',
-                'requires_consent' => true,
-            ], 428);
-        }
-
-        if ($request->boolean('privacy_consent') && (! $user->privacy_consent_at || $user->privacy_consent_version !== self::LEGAL_POLICY_VERSION)) {
-            $user->forceFill([
-                'privacy_consent_at' => now(),
-                'terms_accepted_at' => now(),
-                'privacy_consent_version' => self::LEGAL_POLICY_VERSION,
-                'terms_version' => self::LEGAL_POLICY_VERSION,
-                'privacy_consent_ip' => $request->ip(),
-            ])->save();
-
-            AuditLogger::log($user->id, 'user', $user->id, 'pdp_consent_accepted', null, self::LEGAL_POLICY_VERSION, 'Persetujuan UU PDP saat masuk OTP');
-        }
-
-        $tokenName = $request->input('client_platform') === 'android' ? 'gratoz-mobile' : 'gratoz-spa';
-        $session = $sessions->issueSession($user, $request, $tokenName);
-
-        return response()->json([
-            'message' => 'Login OTP berhasil.',
-            ...$session,
-            'user' => $this->formatUser($user),
-        ]);
-    }
-
     public function login(Request $request, TurnstileService $turnstile, PlayIntegrityService $playIntegrity, TokenSessionService $sessions): JsonResponse
     {
         $this->ensureGuestSession($request);
         $this->verifyClientProtection($request, $turnstile, $playIntegrity);
 
         $validated = $request->validate([
-            'identifier' => ['required', 'string'],
+            'identifier' => ['required', 'email:rfc'],
             'password' => ['required', 'string'],
             'privacy_consent' => ['nullable', 'boolean'],
         ], [
-            'identifier.required' => 'Email atau Nomor HP wajib diisi.',
+            'identifier.required' => 'Email wajib diisi.',
+            'identifier.email' => 'Gunakan alamat email yang valid untuk masuk.',
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $identifier = trim($validated['identifier']);
-        $user = User::where('email', $identifier)
-            ->orWhere('phone', $identifier)
-            ->first();
+        $identifier = mb_strtolower(trim($validated['identifier']));
+        $user = User::where('email', $identifier)->first();
 
         if (! $user || ! $this->verifyPassword($user, $validated['password'])) {
             throw ValidationException::withMessages([
@@ -460,13 +292,12 @@ class AuthController extends Controller
         }
 
         $hasOtherLoginMethod = ! empty($user->password)
-            || ! empty($user->phone)
             || ! empty($user->{$otherUidCol});
 
         if (! $hasOtherLoginMethod) {
             throw ValidationException::withMessages([
                 'provider' => [
-                    "Tidak dapat memutuskan tautan {$providerLabel} karena ini satu-satunya metode masuk Anda. Aktifkan kata sandi atau tautkan nomor HP / akun sosial lain terlebih dahulu.",
+                    "Tidak dapat memutuskan tautan {$providerLabel} karena ini satu-satunya metode masuk Anda. Aktifkan kata sandi atau tautkan akun sosial lain terlebih dahulu.",
                 ],
             ]);
         }
@@ -909,8 +740,7 @@ class AuthController extends Controller
 
         [$identifier, $channel] = $this->normalizeAndValidateIdentifier($validated['identifier']);
 
-        $isEmail = $channel === 'email';
-        $user = User::where($isEmail ? 'email' : 'phone', $identifier)->first();
+        $user = User::where('email', $identifier)->first();
 
         // Constant-work code generation so response timing does not leak account existence
         $code = (string) random_int(100000, 999999);
@@ -934,9 +764,9 @@ class AuthController extends Controller
             AuditLogger::log($user->id, 'user', $user->id, 'password_reset_requested', null, $channel, 'Permintaan reset kata sandi');
         }
 
-        // Always respond identically whether identifier is registered or not (anti-enumeration)
+        // Always respond identically whether email is registered or not (anti-enumeration)
         $payload = [
-            'message' => 'Jika email atau nomor HP tersebut terdaftar, kode verifikasi reset kata sandi telah dikirim.',
+            'message' => 'Jika email tersebut terdaftar, kode verifikasi reset kata sandi telah dikirim.',
             'channel' => $channel,
             'identifier' => $identifier,
             'expires_in_seconds' => 600,
@@ -981,8 +811,7 @@ class AuthController extends Controller
             ->first();
 
         $expectedHash = $this->hashOtpCode($validated['code']);
-        $isEmail = $channel === 'email';
-        $user = User::where($isEmail ? 'email' : 'phone', $identifier)->first();
+        $user = User::where('email', $identifier)->first();
 
         $valid = $otp
             && hash_equals((string) $otp->code, $expectedHash)
@@ -1020,7 +849,7 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30', 'unique:users,phone'],
             'password' => ['required', 'string', 'min:8', 'max:128'],
             'city' => ['nullable', 'string', 'max:80'],
@@ -1031,23 +860,20 @@ class AuthController extends Controller
             'branch_address' => ['nullable', 'string', 'max:255'],
             'privacy_consent' => ['required', 'accepted'],
         ], [
+            'email.required' => 'Email wajib diisi untuk pendaftaran akun.',
+            'email.email' => 'Gunakan alamat email yang valid.',
             'email.unique' => 'Data pendaftaran tidak dapat diproses. Silakan periksa kembali email atau gunakan akun yang sudah ada.',
             'phone.unique' => 'Data pendaftaran tidak dapat diproses. Silakan periksa kembali nomor HP atau gunakan akun yang sudah ada.',
             'privacy_consent.required' => 'Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).',
             'privacy_consent.accepted' => 'Anda wajib mencentang persetujuan Syarat & Ketentuan serta Kebijakan Privasi (UU PDP).',
         ]);
 
-        if (empty($validated['email']) && empty($validated['phone'])) {
-            throw ValidationException::withMessages([
-                'email' => ['Masukkan minimal email atau nomor HP aktif.'],
-            ]);
-        }
-
+        $normalizedEmail = mb_strtolower(trim($validated['email']));
         $isPartner = ($validated['account_type'] ?? 'member') === 'partner';
 
         $user = User::create([
             'name' => $validated['name'],
-            'email' => $validated['email'] ?? null,
+            'email' => $normalizedEmail,
             'phone' => $validated['phone'] ?? null,
             'password' => Hash::make($validated['password']),
             'role' => $isPartner ? 'partner_owner' : 'member',
@@ -1309,21 +1135,14 @@ class AuthController extends Controller
     private function normalizeAndValidateIdentifier(string $raw): array
     {
         $identifier = strtolower(trim($raw));
-        $channel = str_contains($identifier, '@') ? 'email' : 'phone';
 
-        if ($channel === 'email' && ! filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+        if (! filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
             throw ValidationException::withMessages([
-                'identifier' => ['Format alamat email tidak valid.'],
+                'identifier' => ['Masukkan alamat email yang valid.'],
             ]);
         }
 
-        if ($channel === 'phone' && ! preg_match('/^\+?[0-9\-\s]{8,20}$/', $identifier)) {
-            throw ValidationException::withMessages([
-                'identifier' => ['Format nomor HP tidak valid (8–20 digit).'],
-            ]);
-        }
-
-        return [$identifier, $channel];
+        return [$identifier, 'email'];
     }
 
     private function passwordResetAttemptKey(string $identifier): string
@@ -1349,11 +1168,6 @@ class AuthController extends Controller
     private function hashOtpCode(string $code): string
     {
         return hash_hmac('sha256', $code, (string) config('app.key'));
-    }
-
-    private function otpAttemptKey(string $identifier): string
-    {
-        return 'gratoz-otp-attempts:' . hash('sha256', $identifier);
     }
 
     public function logout(Request $request, TokenSessionService $sessions): JsonResponse

@@ -279,7 +279,7 @@ export function AdminSystemSettingsView() {
       title: 'Pengaturan Keamanan & Integrasi',
       icon: Lock,
       items: [
-        { key: 'sec', label: 'Keamanan Akun', desc: 'Kebijakan password, OTP, dan sesi login.', icon: KeyRound, editorKey: 'security' },
+        { key: 'sec', label: 'Keamanan Akun', desc: 'Kebijakan kata sandi dan sesi login.', icon: KeyRound, editorKey: 'security' },
         { key: 'int', label: 'Integrasi Sistem', desc: 'Pengaturan API, WhatsApp, email, dan sistem eksternal.', icon: Plug, editorKey: 'integration' },
         { key: 'bak', label: 'Backup & Retensi Data', desc: 'Jadwal backup, penyimpanan, dan masa retensi data.', icon: Database, editorKey: 'backup' },
       ],
@@ -385,10 +385,12 @@ export function AdminSystemSettingsView() {
     }
     if (editor === 'security') {
       return (
-        <label className="flex items-center justify-between gap-2 font-semibold text-slate-800 cursor-pointer">
-          <span>Aktifkan login OTP tanpa KTP untuk member</span>
-          <input type="checkbox" checked={config.otpEnabled} onChange={(e) => setConfig((c) => ({ ...c, otpEnabled: e.target.checked }))} className="accent-[#0B7A4B] w-4 h-4" />
-        </label>
+        <div className="space-y-2 text-slate-700">
+          <p className="font-semibold text-slate-800">Metode Masuk Aktif</p>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Autentikasi member dan mitra menggunakan Email + Kata Sandi, Google, dan Facebook tanpa unggah KTP.
+          </p>
+        </div>
       );
     }
     if (editor === 'integration') {

@@ -97,8 +97,8 @@ const FAQ_LIST: Array<{ topic: HelpTopicKey; q: string; a: string }> = [
   },
   {
     topic: 'account',
-    q: 'Bagaimana cara masuk dengan kode OTP?',
-    a: 'Buka halaman Masuk, pilih tab Daftar Baru atau opsi login OTP, masukkan nomor HP aktif Anda, lalu masukkan 6 digit kode OTP yang berlaku selama 10 menit.',
+    q: 'Bagaimana cara masuk ke akun GRATOZ?',
+    a: 'Buka halaman Masuk, lalu login menggunakan Email dan kata sandi, atau masuk praktis sekali klik lewat akun Google maupun Facebook Anda.',
   },
   {
     topic: 'location',

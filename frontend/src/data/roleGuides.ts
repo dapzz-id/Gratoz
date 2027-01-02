@@ -103,7 +103,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       'Gunakan QR langsung dari aplikasi (bukan screenshot) karena QR bersifat dinamis dan diperbarui berkala.',
       'Naikkan kecerahan layar ponsel saat kasir memindai QR agar pembacaan berlangsung cepat.',
       'Sesi login Anda tetap tersimpan saat refresh atau berganti tab. Tekan "Keluar dari Akun" jika memakai perangkat bersama.',
-      'Jangan bagikan kode OTP, kata sandi, atau kode voucher aktif kepada pihak lain.',
+      'Jangan bagikan kata sandi, tautan reset, atau kode voucher aktif kepada pihak lain.',
     ],
     shortcuts: [
       { label: 'Buka Beranda', to: '/' },

@@ -358,7 +358,7 @@ export function AccountPage() {
               to="/login"
               className="gratoz-press w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-full bg-[#0B7A4B] hover:bg-[#065F3B] text-white text-sm font-bold shadow-sm"
             >
-              Masuk / Daftar OTP
+              Masuk / Daftar
             </Link>
           </div>
         </div>
@@ -621,13 +621,13 @@ export function AccountPage() {
           </div>
 
           <p className="text-slate-600 leading-relaxed">
-            GRATOZ mendukung masuk aman menggunakan kode OTP sekali pakai (berlaku 10 menit) serta QR sekali pakai saat penukaran voucher.
+            GRATOZ mendukung masuk aman menggunakan Email, Google, atau Facebook serta QR sekali pakai saat penukaran voucher.
           </p>
           <Link
             to="/login"
             className="gratoz-press block w-full text-center py-2.5 rounded-full border border-[#0B7A4B] text-[#044B2F] hover:bg-emerald-50 font-extrabold"
           >
-            Masuk Ulang / Verifikasi OTP
+            Kelola Sesi &amp; Login Akun
           </Link>
         </div>
       );
