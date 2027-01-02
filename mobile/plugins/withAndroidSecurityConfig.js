@@ -41,20 +41,45 @@ const RELEASE_NETWORK_SECURITY_CONFIG_XML = `<?xml version="1.0" encoding="utf-8
 </network-security-config>
 `;
 
+const PROGUARD_HARDENING_MARKER = '# GRATOZ R8 Hardening';
+const PROGUARD_HARDENING_BLOCK = `
+${PROGUARD_HARDENING_MARKER}
+-repackageclasses 'o'
+-allowaccessmodification
+-optimizationpasses 3
+
+-keep class ncs.transkreasi.gratoz.PlayIntegrityPackage { *; }
+-keep class ncs.transkreasi.gratoz.GratozCachePackage { *; }
+-keep class ncs.transkreasi.gratoz.PlayIntegrityModule {
+    public <init>(...);
+    @com.facebook.react.bridge.ReactMethod <methods>;
+    public java.lang.String getName();
+}
+-keep class ncs.transkreasi.gratoz.GratozCacheModule {
+    public <init>(...);
+    @com.facebook.react.bridge.ReactMethod <methods>;
+    public java.lang.String getName();
+}
+
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+    public static int w(...);
+}
+`;
+
 /**
- * Ensures release Android hardening (SYSTEM_ALERT_WINDOW removal + zero-cleartext SPKI pinning)
- * persists across `expo prebuild --clean`.
+ * Ensures release Android hardening (SYSTEM_ALERT_WINDOW removal, zero-cleartext SPKI pinning,
+ * and R8 obfuscation rules) persists across \`expo prebuild --clean\`.
  */
 module.exports = function withAndroidSecurityConfig(config) {
   return withDangerousMod(config, [
     'android',
     async (modConfig) => {
-      const appSrcRelease = path.join(
-        modConfig.modRequest.platformProjectRoot,
-        'app',
-        'src',
-        'release'
-      );
+      const appDir = path.join(modConfig.modRequest.platformProjectRoot, 'app');
+      const appSrcRelease = path.join(appDir, 'src', 'release');
       const xmlDir = path.join(appSrcRelease, 'res', 'xml');
 
       fs.mkdirSync(xmlDir, { recursive: true });
@@ -63,6 +88,14 @@ module.exports = function withAndroidSecurityConfig(config) {
         path.join(xmlDir, 'network_security_config.xml'),
         RELEASE_NETWORK_SECURITY_CONFIG_XML
       );
+
+      const proguardPath = path.join(appDir, 'proguard-rules.pro');
+      if (fs.existsSync(proguardPath)) {
+        const existing = fs.readFileSync(proguardPath, 'utf8');
+        if (!existing.includes(PROGUARD_HARDENING_MARKER)) {
+          fs.writeFileSync(proguardPath, existing.trimEnd() + '\n' + PROGUARD_HARDENING_BLOCK);
+        }
+      }
 
       return modConfig;
     },
