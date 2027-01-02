@@ -6,7 +6,6 @@ import {
   AppState,
   Easing,
   Image,
-  Linking,
   Modal,
   RefreshControl,
   ScrollView,
@@ -21,6 +20,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeOpenExternalUrl } from '../utils/safeUrl';
 import Svg, {
   Defs,
   LinearGradient as SvgLinearGradient,
@@ -249,7 +249,7 @@ function getBannerTheme(theme: HomeBanner['theme_color']): {
 function navigateBannerUrl(url: string | null | undefined, navigation: Nav) {
   const trimmed = (url || '').trim();
   if (/^https?:\/\//i.test(trimmed)) {
-    Linking.openURL(trimmed).catch(() => {});
+    safeOpenExternalUrl(trimmed);
     return;
   }
   const offerMatch = trimmed.match(/^\/offers\/([^/?#]+)/i);

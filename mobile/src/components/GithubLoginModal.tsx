@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
+import { isAllowedHttpsWebViewUrl } from '../utils/safeUrl';
 import { X } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { GithubIconSvg } from './CategoryIcon';
@@ -185,6 +186,11 @@ export function GithubLoginModal({
               <>
                 <OAuthWebView
                   source={{ uri: authSession.authUrl }}
+                  originWhitelist={['https://*']}
+                  allowFileAccess={false}
+                  allowUniversalAccessFromFileURLs={false}
+                  mixedContentMode="never"
+                  incognito
                   onLoadStart={() => setPageLoading(true)}
                   onLoadEnd={() => setPageLoading(false)}
                   onShouldStartLoadWithRequest={(req: { url: string }) => {
@@ -192,7 +198,11 @@ export function GithubLoginModal({
                       void handleCallbackUrl(req.url);
                       return false;
                     }
-                    return true;
+                    return isAllowedHttpsWebViewUrl(req.url, [
+                      'github.com',
+                      '*.github.com',
+                      '*.githubusercontent.com',
+                    ]);
                   }}
                   onNavigationStateChange={(navState: WebViewNavigation) => {
                     if (navState.url && navState.url.startsWith(redirectUri)) {

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Linking,
   Modal,
   RefreshControl,
   ScrollView,
@@ -18,6 +17,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeOpenExternalUrl, safeOpenTelUrl } from '../utils/safeUrl';
 import QRCode from 'react-native-qrcode-svg';
 import {
   ArrowLeft,
@@ -463,7 +463,7 @@ export function PublicPartnerScreen() {
                                   b.latitude && b.longitude
                                     ? `${b.latitude},${b.longitude}`
                                     : encodeURIComponent(`${b.name} ${b.address}`);
-                                Linking.openURL(
+                                safeOpenExternalUrl(
                                   `https://www.google.com/maps/search/?api=1&query=${q}`
                                 );
                               }}
@@ -475,7 +475,7 @@ export function PublicPartnerScreen() {
                             {!!(b.phone || partner.phone) && (
                               <TouchableOpacity
                                 onPress={() =>
-                                  Linking.openURL(`tel:${b.phone || partner.phone}`)
+                                  safeOpenTelUrl(b.phone || partner.phone)
                                 }
                                 style={styles.mapBtn}
                               >

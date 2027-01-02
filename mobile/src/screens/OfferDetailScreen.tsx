@@ -4,7 +4,6 @@ import {
   Alert,
   AppState,
   Image,
-  Linking,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeOpenExternalUrl } from '../utils/safeUrl';
 import {
   ArrowLeft,
   Calendar,
@@ -349,7 +349,7 @@ export function OfferDetailScreen() {
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
             `${activeBranch.name} ${activeBranch.address}`
           )}`;
-    Linking.openURL(url);
+    safeOpenExternalUrl(url);
   };
 
   return (

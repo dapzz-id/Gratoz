@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
+import { isAllowedHttpsWebViewUrl } from '../utils/safeUrl';
 import { X } from 'lucide-react-native';
 import { MicrosoftIconSvg } from './CategoryIcon';
 import {
@@ -255,6 +256,11 @@ export function MicrosoftLoginModal({
               <>
                 <OAuthWebView
                   source={{ uri: sessionNonce.authUrl }}
+                  originWhitelist={['https://*']}
+                  allowFileAccess={false}
+                  allowUniversalAccessFromFileURLs={false}
+                  mixedContentMode="never"
+                  incognito
                   onLoadStart={() => setPageLoading(true)}
                   onLoadEnd={() => setPageLoading(false)}
                   onShouldStartLoadWithRequest={(req: { url: string }) => {
@@ -262,7 +268,16 @@ export function MicrosoftLoginModal({
                       void handleRedirectUrl(req.url);
                       return false;
                     }
-                    return true;
+                    return isAllowedHttpsWebViewUrl(req.url, [
+                      'login.microsoftonline.com',
+                      'login.live.com',
+                      'account.live.com',
+                      'login.microsoft.com',
+                      '*.microsoftonline.com',
+                      '*.live.com',
+                      '*.msauth.net',
+                      '*.msftauth.net',
+                    ]);
                   }}
                   onNavigationStateChange={(navState: WebViewNavigation) => {
                     if (navState.url && navState.url.startsWith(MICROSOFT_REDIRECT_URI)) {

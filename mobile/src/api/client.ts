@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { User } from '../types/gratoz';
 import {
@@ -20,12 +21,67 @@ const SESSION_EXPIRES_AT_KEY = 'gratoz_session_expires_at';
 const ACCESS_EXPIRES_AT_KEY = 'gratoz_access_expires_at';
 
 function generateMobileDeviceId(): string {
-  const randomUuid = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID;
-  if (typeof randomUuid === 'function') {
-    return randomUuid();
+  const webCrypto = (globalThis as {
+    crypto?: {
+      randomUUID?: () => string;
+      getRandomValues?: (arr: Uint8Array) => Uint8Array;
+    };
+  }).crypto;
+  if (typeof webCrypto?.randomUUID === 'function') {
+    return webCrypto.randomUUID();
+  }
+  if (typeof webCrypto?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    webCrypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   }
   const part = () => Math.floor((1 + Math.random()) * 0x10000000).toString(16).slice(1);
   return `${part()}-${part()}-${part()}-${part()}-${Date.now().toString(16)}`;
+}
+
+const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+};
+
+async function readSecretWithLegacyMigration(key: string): Promise<string | null> {
+  try {
+    const secureVal = await SecureStore.getItemAsync(key, SECURE_STORE_OPTIONS);
+    if (secureVal) {
+      await AsyncStorage.removeItem(key).catch(() => {});
+      return secureVal;
+    }
+  } catch {
+    // Fall through to legacy migration lookup if SecureStore read failed
+  }
+
+  try {
+    const legacyVal = await AsyncStorage.getItem(key);
+    if (legacyVal) {
+      await SecureStore.setItemAsync(key, legacyVal, SECURE_STORE_OPTIONS).catch(() => {});
+      await AsyncStorage.removeItem(key).catch(() => {});
+      return legacyVal;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return null;
+}
+
+async function writeSecret(key: string, value: string | null): Promise<void> {
+  if (value) {
+    try {
+      await SecureStore.setItemAsync(key, value, SECURE_STORE_OPTIONS);
+    } catch {
+      // Do not fall back to plaintext AsyncStorage for secrets
+    }
+    await AsyncStorage.removeItem(key).catch(() => {});
+    return;
+  }
+
+  await Promise.all([
+    SecureStore.deleteItemAsync(key, SECURE_STORE_OPTIONS).catch(() => {}),
+    AsyncStorage.removeItem(key).catch(() => {}),
+  ]);
 }
 
 const SKIP_REFRESH_PREFIXES = [
@@ -130,8 +186,8 @@ export async function clearStoredAuthSession(): Promise<void> {
   cachedSessionExpiresAt = null;
   cachedAccessExpiresAt = null;
   await Promise.all([
-    AsyncStorage.removeItem(TOKEN_STORAGE_KEY).catch(() => {}),
-    AsyncStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY).catch(() => {}),
+    writeSecret(TOKEN_STORAGE_KEY, null),
+    writeSecret(REFRESH_TOKEN_STORAGE_KEY, null),
     AsyncStorage.removeItem(USER_STORAGE_KEY).catch(() => {}),
     AsyncStorage.removeItem(SESSION_EXPIRES_AT_KEY).catch(() => {}),
     AsyncStorage.removeItem(ACCESS_EXPIRES_AT_KEY).catch(() => {}),
@@ -141,10 +197,10 @@ export async function clearStoredAuthSession(): Promise<void> {
 export async function hydrateAuthToken(): Promise<string | null> {
   try {
     const [token, refresh, rawUser, storedDeviceId, rawSessionExp, rawAccessExp] = await Promise.all([
-      AsyncStorage.getItem(TOKEN_STORAGE_KEY),
-      AsyncStorage.getItem(REFRESH_TOKEN_STORAGE_KEY),
+      readSecretWithLegacyMigration(TOKEN_STORAGE_KEY),
+      readSecretWithLegacyMigration(REFRESH_TOKEN_STORAGE_KEY),
       AsyncStorage.getItem(USER_STORAGE_KEY),
-      AsyncStorage.getItem(DEVICE_ID_STORAGE_KEY),
+      readSecretWithLegacyMigration(DEVICE_ID_STORAGE_KEY),
       AsyncStorage.getItem(SESSION_EXPIRES_AT_KEY),
       AsyncStorage.getItem(ACCESS_EXPIRES_AT_KEY),
     ]);
@@ -156,7 +212,7 @@ export async function hydrateAuthToken(): Promise<string | null> {
       cachedDeviceId = storedDeviceId;
     } else {
       cachedDeviceId = generateMobileDeviceId();
-      await AsyncStorage.setItem(DEVICE_ID_STORAGE_KEY, cachedDeviceId).catch(() => {});
+      await writeSecret(DEVICE_ID_STORAGE_KEY, cachedDeviceId);
     }
     if (rawUser) {
       try {
@@ -200,28 +256,12 @@ export function getCachedUser(): User | null {
 export async function setAuthToken(token: string | null): Promise<void> {
   cachedToken = token;
   tokenHydrated = true;
-  try {
-    if (token) {
-      await AsyncStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      await AsyncStorage.removeItem(TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // ignore storage errors
-  }
+  await writeSecret(TOKEN_STORAGE_KEY, token);
 }
 
 export async function setRefreshToken(token: string | null): Promise<void> {
   cachedRefreshToken = token;
-  try {
-    if (token) {
-      await AsyncStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, token);
-    } else {
-      await AsyncStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // ignore storage errors
-  }
+  await writeSecret(REFRESH_TOKEN_STORAGE_KEY, token);
 }
 
 export async function setCachedUser(user: User | null): Promise<void> {

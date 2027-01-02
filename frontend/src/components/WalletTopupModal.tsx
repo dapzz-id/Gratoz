@@ -24,6 +24,7 @@ import { useAuth } from '../context/AuthContext';
 import { dispatchAuthPrompt } from '../context/AuthPromptContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
+import { sanitizeExternalHttpUrl } from '../utils/safeUrl';
 import { PaymentMethodLogo } from './PaymentMethodLogo';
 import type {
   FluxPayMethodType,
@@ -747,13 +748,20 @@ export function WalletTopupModal({
     ${r.paid_at ? `<div class="row"><span>Dibayar Pada</span><strong>${escapeHtml(formatDateTimeId(r.paid_at))}</strong></div>` : ''}
     <div class="foot">Diproses resmi melalui ${escapeHtml(r.gateway_name)}</div>
   </div>
-  <script>window.onload = () => { window.print(); };</script>
 </body>
 </html>`;
 
     win.document.open();
     win.document.write(html);
     win.document.close();
+    win.focus();
+    setTimeout(() => {
+      try {
+        win.print();
+      } catch {
+        // Ignore if popup was closed before print triggered
+      }
+    }, 150);
   };
 
   const balance = summary?.wallet_balance ?? user?.wallet_balance ?? 0;
@@ -1163,8 +1171,11 @@ export function WalletTopupModal({
                       <button
                         type="button"
                         onClick={() => {
-                          const url = activeTopup.checkout_url;
-                          if (!url) return;
+                          const url = sanitizeExternalHttpUrl(activeTopup.checkout_url);
+                          if (!url) {
+                            showToast('Tautan pembayaran tidak valid atau tidak aman.', 'error');
+                            return;
+                          }
                           const w = 460;
                           const h = 700;
                           const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));

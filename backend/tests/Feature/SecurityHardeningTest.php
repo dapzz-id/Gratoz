@@ -1742,4 +1742,35 @@ class SecurityHardeningTest extends TestCase
             ->assertStatus(403);
         $this->assertNotNull($budi->fresh()->github_uid);
     }
+
+    public function test_trusted_proxies_ignore_spoofed_forwarded_ip_from_untrusted_peers_and_health_is_throttled(): void
+    {
+        // Untrusted public peer attempting to spoof X-Forwarded-For must be rate-limited by REMOTE_ADDR
+        $spoofedIp = '203.0.113.88';
+        $attackerPeer = '198.51.100.77';
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => $attackerPeer])
+                ->withHeaders(['X-Forwarded-For' => $spoofedIp])
+                ->postJson('/api/v1/auth/register', [])
+                ->assertStatus(422);
+        }
+
+        // Changing spoofed header still triggers 429 for the same untrusted REMOTE_ADDR
+        $this->withServerVariables(['REMOTE_ADDR' => $attackerPeer])
+            ->withHeaders(['X-Forwarded-For' => '203.0.113.99'])
+            ->postJson('/api/v1/auth/register', [])
+            ->assertStatus(429);
+
+        // Trusted loopback proxy (Nginx) uses forwarded client IP cleanly
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->withHeaders(['X-Forwarded-For' => '203.0.113.105'])
+            ->postJson('/api/v1/auth/register', [])
+            ->assertStatus(422);
+
+        $health = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.5'])
+            ->getJson('/api/v1/health')
+            ->assertOk();
+        $this->assertNotNull($health->headers->get('X-RateLimit-Limit'));
+    }
 }

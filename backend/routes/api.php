@@ -20,7 +20,7 @@ Route::prefix('v1')->group(function () {
         'version' => '1.1',
         'status' => 'ok',
         'turnstile' => $turnstile->publicConfig(),
-    ]));
+    ]))->middleware('throttle:120,1');
 
     Route::get('/security/config', fn (TurnstileService $turnstile, PlayIntegrityService $playIntegrity) => response()->json([
         'turnstile' => $turnstile->publicConfig(),

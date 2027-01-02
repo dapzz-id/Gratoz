@@ -255,6 +255,12 @@
           "autoLogAppEventsEnabled": false,
           "advertiserIDCollectionEnabled": false
         }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": false
+        }
       ]
     ],
     "web": {

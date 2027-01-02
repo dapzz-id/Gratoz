@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { apiRequest, WEB_ORIGIN } from '../api/client';
+import { isAllowedHttpsWebViewUrl } from '../utils/safeUrl';
 
 const TurnstileWebView = WebView as unknown as React.ComponentType<any>;
 
@@ -130,6 +131,16 @@ export function TurnstileWidget({ onToken, resetKey = 0 }: TurnstileWidgetProps)
       <TurnstileWebView
         key={`ts-${resetKey}`}
         source={{ html, baseUrl }}
+        originWhitelist={['about:blank', 'https://*']}
+        allowFileAccess={false}
+        allowUniversalAccessFromFileURLs={false}
+        mixedContentMode="never"
+        onShouldStartLoadWithRequest={(req: { url: string }) => {
+          if (!req.url || req.url === 'about:blank' || req.url.startsWith(baseUrl)) {
+            return true;
+          }
+          return isAllowedHttpsWebViewUrl(req.url, ['challenges.cloudflare.com', '*.cloudflare.com']);
+        }}
         onMessage={handleMessage}
         javaScriptEnabled
         domStorageEnabled

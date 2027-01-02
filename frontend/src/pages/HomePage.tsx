@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { sanitizeExternalHttpUrl } from '../utils/safeUrl';
 import {
   BarChart3,
   Bell,
@@ -175,11 +176,11 @@ function BannerLinkWrapper({
   children: ReactNode;
 }) {
   const trimmed = (url || '').trim();
-  const isExternal = /^https?:\/\//i.test(trimmed);
+  const safeExternal = sanitizeExternalHttpUrl(trimmed);
   const isSafeRelative = trimmed.startsWith('/') && !trimmed.startsWith('//');
-  if (isExternal) {
+  if (safeExternal) {
     return (
-      <a href={trimmed} target="_blank" rel="noopener noreferrer" className={className} style={style}>
+      <a href={safeExternal} target="_blank" rel="noopener noreferrer" className={className} style={style}>
         {children}
       </a>
     );

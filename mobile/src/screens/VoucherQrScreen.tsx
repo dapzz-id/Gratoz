@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,6 +17,7 @@ import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { safeOpenExternalUrl } from '../utils/safeUrl';
 import {
   ArrowLeft,
   Calendar,
@@ -222,7 +222,7 @@ export function VoucherQrScreen() {
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
             `${branch.name} ${branch.address}`
           )}`;
-    Linking.openURL(url);
+    safeOpenExternalUrl(url);
   };
 
   return (

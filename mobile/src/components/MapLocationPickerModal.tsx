@@ -20,6 +20,7 @@ import {
   searchGeocodeLocation,
   type GeocodeResult,
 } from '../utils/geo';
+import { isValidCoordinatePair } from '../utils/safeUrl';
 
 interface MapLocationPickerModalProps {
   visible: boolean;
@@ -182,7 +183,10 @@ export function MapLocationPickerModal({
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
-      if (data.type === 'pin_moved' && typeof data.lat === 'number') {
+      if (
+        data.type === 'pin_moved' &&
+        isValidCoordinatePair(data.lat, data.lng)
+      ) {
         const lat = Number(data.lat.toFixed(6));
         const lng = Number(data.lng.toFixed(6));
         setCoords({ lat, lng });
@@ -258,6 +262,13 @@ export function MapLocationPickerModal({
           <LeafletWebView
             ref={webViewRef}
             source={{ html: buildPickerHtml(isViolet) }}
+            originWhitelist={['about:blank', 'https://*']}
+            allowFileAccess={false}
+            allowUniversalAccessFromFileURLs={false}
+            mixedContentMode="never"
+            onShouldStartLoadWithRequest={(req: { url: string }) =>
+              !req.url || req.url === 'about:blank' || req.url.startsWith('data:text/html')
+            }
             onLoadEnd={() => setWebReady(true)}
             onMessage={handleMessage}
             javaScriptEnabled

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -25,6 +24,7 @@ import {
 } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, SHADOWS } from '../theme';
+import { safeOpenExternalUrl, safeOpenTelUrl, isValidCoordinatePair } from '../utils/safeUrl';
 import type { PartnerBranch } from '../types/gratoz';
 import {
   fetchRouteOptions,
@@ -271,7 +271,10 @@ export function PartnerMapCard({
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
-      if (data.type === 'pick_origin' && typeof data.lat === 'number') {
+      if (
+        data.type === 'pick_origin' &&
+        isValidCoordinatePair(data.lat, data.lng)
+      ) {
         setUserPoint({
           lat: Number(data.lat.toFixed(6)),
           lng: Number(data.lng.toFixed(6)),
@@ -342,6 +345,13 @@ export function PartnerMapCard({
         <LeafletWebView
           ref={webViewRef}
           source={{ html: LEAFLET_HTML }}
+          originWhitelist={['about:blank', 'https://*']}
+          allowFileAccess={false}
+          allowUniversalAccessFromFileURLs={false}
+          mixedContentMode="never"
+          onShouldStartLoadWithRequest={(req: { url: string }) =>
+            !req.url || req.url === 'about:blank' || req.url.startsWith('data:text/html')
+          }
           onLoadEnd={() => setWebReady(true)}
           onMessage={handleMessage}
           javaScriptEnabled
@@ -466,7 +476,7 @@ export function PartnerMapCard({
       <View style={styles.footerBtns}>
         <TouchableOpacity
           onPress={() =>
-            Linking.openURL(
+            safeOpenExternalUrl(
               `https://www.google.com/maps/dir/?api=1&origin=${userPoint.lat},${userPoint.lng}&destination=${destLat},${destLng}`
             )
           }
@@ -477,7 +487,7 @@ export function PartnerMapCard({
         </TouchableOpacity>
         {!!branch.phone && (
           <TouchableOpacity
-            onPress={() => Linking.openURL(`tel:${branch.phone}`)}
+            onPress={() => safeOpenTelUrl(branch.phone)}
             style={styles.callBtn}
           >
             <Phone size={14} color={COLORS.forest} />

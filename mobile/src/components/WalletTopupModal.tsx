@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Modal,
   ScrollView,
   Share,
@@ -33,6 +32,7 @@ import { ApiError, apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { promptMobileAuth } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
+import { safeOpenExternalUrl } from '../utils/safeUrl';
 import { getPlayIntegrityPayload } from '../lib/playIntegrity';
 import { COLORS } from '../theme';
 import type {
@@ -1025,7 +1025,7 @@ export function WalletTopupModal({
                         !activeTopup.payment_payload?.va_number &&
                         !activeTopup.payment_payload?.payment_code)) ? (
                       <TouchableOpacity
-                        onPress={() => Linking.openURL(activeTopup.checkout_url!)}
+                        onPress={() => safeOpenExternalUrl(activeTopup.checkout_url)}
                         style={styles.checkoutBtn}
                       >
                         <Text style={styles.checkoutBtnText}>
