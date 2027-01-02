@@ -35,7 +35,6 @@ import { ApiError, apiRequest, fetchLiveOfferStocks } from '../api/client';
 import { MobileGlobalHeader } from '../components/MobileGlobalHeader';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
-import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { promptMobileAuth } from '../context/AuthPromptContext';
 import { useToast } from '../context/ToastContext';
@@ -72,7 +71,6 @@ export function OfferDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [claiming, setClaiming] = useState(false);
-  const [walletOpen, setWalletOpen] = useState(false);
   const [syncedBalance, setSyncedBalance] = useState<number | null>(null);
   const claimFee = eligibility?.claim_fee ?? 0;
   const balance = syncedBalance ?? Number(user?.wallet_balance ?? 0);
@@ -170,13 +168,14 @@ export function OfferDetailScreen() {
   useFocusEffect(
     useCallback(() => {
       void syncOfferStock();
+      void syncLiveBalance();
       const timer = setInterval(() => {
         if (AppState.currentState === 'active') {
           void syncOfferStock();
         }
       }, 15_000);
       return () => clearInterval(timer);
-    }, [syncOfferStock])
+    }, [syncOfferStock, syncLiveBalance])
   );
 
   const handleToggleFavorite = async () => {
@@ -250,7 +249,7 @@ export function OfferDetailScreen() {
         `Harga 1 tiket voucher: ${formatRupiah(claimFee)}\nSaldo saat ini: ${formatRupiah(liveBalance)}\nKekurangan: ${formatRupiah(claimFee - liveBalance)}\n\nIsi Saldo Gratoz Anda terlebih dahulu (min. Rp 2.000 via QRIS).`,
         [
           { text: 'Nanti Saja', style: 'cancel' },
-          { text: 'Top-up Saldo', onPress: () => setWalletOpen(true) },
+          { text: 'Top-up Saldo', onPress: () => navigation.navigate('Wallet', { initialTab: 'topup' }) },
         ],
       );
       return;
@@ -823,13 +822,6 @@ export function OfferDetailScreen() {
           )}
         </TouchableOpacity>
       </View>
-      <WalletTopupModal
-        visible={walletOpen}
-        onClose={() => {
-          setWalletOpen(false);
-          void syncLiveBalance();
-        }}
-      />
     </View>
   );
 }

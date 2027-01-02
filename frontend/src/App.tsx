@@ -28,6 +28,7 @@ import { PublicPartnerPage } from './pages/PublicPartnerPage';
 import { TermsPage } from './pages/TermsPage';
 import { VoucherQrPage } from './pages/VoucherQrPage';
 import { VouchersPage } from './pages/VouchersPage';
+import { WalletPage } from './pages/WalletPage';
 
 function MainShellLayout() {
   return (
@@ -68,6 +69,7 @@ export function App() {
               <Route path="/login" element={<GuestOnlyRoute><AuthPage /></GuestOnlyRoute>} />
               <Route path="/register" element={<GuestOnlyRoute><AuthPage /></GuestOnlyRoute>} />
               <Route path="/account" element={<AccountPage />} />
+              <Route path="/wallet" element={<WalletPage />} />
               <Route path="/business" element={<BusinessPortalPage />} />
               <Route path="/business/staff-login" element={<GuestOnlyRoute><StaffLoginPage /></GuestOnlyRoute>} />
               <Route path="/marketing" element={<MarketingPortalPage />} />

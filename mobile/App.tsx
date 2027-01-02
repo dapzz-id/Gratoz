@@ -37,6 +37,7 @@ import { StaffLoginScreen } from './src/screens/StaffLoginScreen';
 import { TermsScreen } from './src/screens/TermsScreen';
 import { VoucherQrScreen } from './src/screens/VoucherQrScreen';
 import { VouchersScreen } from './src/screens/VouchersScreen';
+import { WalletScreen } from './src/screens/WalletScreen';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -75,6 +76,7 @@ const linking: LinkingOptions<RootStackParamList> = {
       OfferDetail: 'offers/:slug',
       PublicPartner: 'mitra/:slug',
       VoucherQr: 'vouchers/:id',
+      Wallet: 'wallet',
       Favorites: 'favorites',
       Notifications: 'notifications',
       HelpCenter: 'help',
@@ -139,6 +141,7 @@ export default function App() {
               <Stack.Screen name="OfferDetail" component={OfferDetailScreen} />
               <Stack.Screen name="PublicPartner" component={PublicPartnerScreen} />
               <Stack.Screen name="VoucherQr" component={VoucherQrScreen} />
+              <Stack.Screen name="Wallet" component={WalletScreen} />
               <Stack.Screen name="Favorites" component={FavoritesScreen} />
               <Stack.Screen name="Notifications" component={NotificationsScreen} />
               <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />

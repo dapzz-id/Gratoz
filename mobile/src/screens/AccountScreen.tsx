@@ -60,7 +60,6 @@ import { FacebookIconSvg, GithubIconSvg, GoogleIconSvg, GratozSmileWordmark, Mic
 import { FeedbackModal } from '../components/FeedbackModal';
 import { GithubLoginModal } from '../components/GithubLoginModal';
 import { MicrosoftLoginModal } from '../components/MicrosoftLoginModal';
-import { WalletTopupModal, type WalletModalTab } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -165,7 +164,6 @@ export function AccountScreen() {
   const [exportingData, setExportingData] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<AccountPanelKey | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [walletTab, setWalletTab] = useState<WalletModalTab | null>(null);
   const [walletMeta, setWalletMeta] = useState({
     balance: Number(user?.wallet_balance ?? 0),
     pendingCount: 0,
@@ -811,7 +809,11 @@ export function AccountScreen() {
               title="Saldo Gratoz & Top-up"
               subtitle={`Rp ${Number(walletMeta.balance || user?.wallet_balance || 0).toLocaleString('id-ID')} • Min. Rp 2.000 via FluxPay`}
               badge={walletMeta.pendingCount > 0 ? `${walletMeta.pendingCount} Pending` : undefined}
-              onPress={() => setWalletTab(walletMeta.pendingCount > 0 ? 'pending' : 'topup')}
+              onPress={() =>
+                navigation.navigate('Wallet', {
+                  initialTab: walletMeta.pendingCount > 0 ? 'pending' : 'topup',
+                })
+              }
             />
             <MenuRow
               divider
@@ -822,7 +824,7 @@ export function AccountScreen() {
                   ? `${walletMeta.topupsCount} transaksi • Lanjut bayar & cetak struk`
                   : 'Cek tagihan pending & bagikan struk pembayaran'
               }
-              onPress={() => setWalletTab('history')}
+              onPress={() => navigation.navigate('Wallet', { initialTab: 'history' })}
             />
             <MenuRow
               divider
@@ -1396,14 +1398,6 @@ export function AccountScreen() {
         visible={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
         pageContext="mobile_account"
-      />
-      <WalletTopupModal
-        visible={walletTab !== null}
-        initialTab={walletTab ?? 'topup'}
-        onClose={() => {
-          setWalletTab(null);
-          void loadStats();
-        }}
       />
     </View>
   );

@@ -14,6 +14,7 @@ export type RootStackParamList = {
   OfferDetail: { slug: string };
   PublicPartner: { slug: string };
   VoucherQr: { id: number | string; justClaimed?: boolean };
+  Wallet: { initialTab?: 'topup' | 'pending' | 'history' } | undefined;
   Favorites: undefined;
   Notifications: undefined;
   HelpCenter: { topic?: string } | undefined;

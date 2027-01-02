@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -48,6 +49,7 @@ interface WalletTopupModalProps {
   visible: boolean;
   onClose: () => void;
   initialTab?: WalletModalTab;
+  variant?: 'modal' | 'page';
 }
 
 const PRESET_AMOUNTS = [2000, 5000, 10000, 25000, 50000, 100000];
@@ -240,7 +242,14 @@ function buildFallbackReceipt(
   };
 }
 
-export function WalletTopupModal({ visible, onClose, initialTab = 'topup' }: WalletTopupModalProps) {
+export function WalletTopupModal({
+  visible,
+  onClose,
+  initialTab = 'topup',
+  variant = 'modal',
+}: WalletTopupModalProps) {
+  const isPage = variant === 'page';
+  const insets = useSafeAreaInsets();
   const { user, refreshUser } = useAuth();
   const { showToast } = useToast();
 
@@ -631,48 +640,63 @@ export function WalletTopupModal({ visible, onClose, initialTab = 'topup' }: Wal
   const chargeRemainingSecs = activeTopup ? getSecondsUntil(activeTopup.expires_at, nowMs) : 0;
   const orderWindowRemainingSecs = activeTopup ? getSecondsUntil(activeTopup.order_expires_at, nowMs) : 0;
 
-  return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <View style={styles.headerIcon}>
-                <Wallet size={20} color="#fff" />
-              </View>
-              <View>
-                <View style={styles.headerTitleRow}>
-                  <Text style={styles.headerTitle}>Saldo Gratoz</Text>
-                  {summary?.fluxpay_env && (
-                    <View
-                      style={[
-                        styles.envPill,
-                        summary.fluxpay_env === 'production' ? styles.envProd : styles.envSandbox,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.envPillText,
-                          summary.fluxpay_env === 'production' ? styles.envProdText : styles.envSandboxText,
-                        ]}
-                      >
-                        {summary.fluxpay_env === 'production' ? 'PROD' : 'SANDBOX'}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <View style={styles.headerSubRow}>
-                  <ShieldCheck size={12} color="#D1FAE5" />
-                  <Text style={styles.headerSub}>FluxPay • OWASP & HMAC Secured</Text>
-                </View>
-              </View>
-            </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <X size={18} color="#fff" />
+  const content = (
+    <>
+      <View style={[styles.header, isPage && { paddingTop: Math.max(insets.top + 8, 16) }]}>
+        <View style={styles.headerLeft}>
+          {isPage && (
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.backBtn}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <ArrowLeft size={20} color="#fff" />
             </TouchableOpacity>
+          )}
+          <View style={styles.headerIcon}>
+            <Wallet size={20} color="#fff" />
           </View>
+          <View>
+            <View style={styles.headerTitleRow}>
+              <Text style={styles.headerTitle}>Saldo Gratoz</Text>
+              {summary?.fluxpay_env && (
+                <View
+                  style={[
+                    styles.envPill,
+                    summary.fluxpay_env === 'production' ? styles.envProd : styles.envSandbox,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.envPillText,
+                      summary.fluxpay_env === 'production' ? styles.envProdText : styles.envSandboxText,
+                    ]}
+                  >
+                    {summary.fluxpay_env === 'production' ? 'PROD' : 'SANDBOX'}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <View style={styles.headerSubRow}>
+              <ShieldCheck size={12} color="#D1FAE5" />
+              <Text style={styles.headerSub}>FluxPay • OWASP & HMAC Secured</Text>
+            </View>
+          </View>
+        </View>
+        {!isPage && (
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <X size={18} color="#fff" />
+          </TouchableOpacity>
+        )}
+      </View>
 
-          <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.body,
+          isPage && { paddingBottom: Math.max(insets.bottom + 24, 32) },
+        ]}
+        showsVerticalScrollIndicator={!isPage}
+      >
             <View style={styles.balanceCard}>
               <View>
                 <Text style={styles.balanceLabel}>Saldo Aktif Saat Ini</Text>
@@ -1302,8 +1326,18 @@ export function WalletTopupModal({ visible, onClose, initialTab = 'topup' }: Wal
                 )}
               </View>
             )}
-          </ScrollView>
-        </View>
+      </ScrollView>
+    </>
+  );
+
+  if (isPage) {
+    return <View style={styles.pageRoot}>{content}</View>;
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <View style={styles.sheet}>{content}</View>
       </View>
     </Modal>
   );
@@ -1335,6 +1369,15 @@ const styles = StyleSheet.create({
   tabTextActive: {
     color: COLORS.forest,
     fontWeight: '800',
+  },
+  pageRoot: { flex: 1, backgroundColor: '#F7FAF8' },
+  backBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'flex-end' },
   sheet: {

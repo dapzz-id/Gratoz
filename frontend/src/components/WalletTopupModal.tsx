@@ -39,6 +39,8 @@ interface WalletTopupModalProps {
   open: boolean;
   onClose: () => void;
   initialTab?: WalletModalTab;
+  variant?: 'modal' | 'page';
+  backLabel?: string;
 }
 
 const PRESET_AMOUNTS = [2000, 5000, 10000, 25000, 50000, 100000];
@@ -269,7 +271,14 @@ function buildFallbackReceipt(
   };
 }
 
-export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: WalletTopupModalProps) {
+export function WalletTopupModal({
+  open,
+  onClose,
+  initialTab = 'topup',
+  variant = 'modal',
+  backLabel = 'Kembali',
+}: WalletTopupModalProps) {
+  const isPage = variant === 'page';
   const { user, refreshUser } = useAuth();
   const { confirm } = useConfirm();
   const { showToast } = useToast();
@@ -453,7 +462,7 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
       }>(`/wallet/topups/${target.id}/retry`, {
         method: 'POST',
         body: JSON.stringify({
-          return_url: window.location.origin + '/account',
+          return_url: window.location.origin + '/wallet?tab=pending',
         }),
       });
       setActiveTopup(res.topup);
@@ -566,7 +575,7 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
           method_type: effectiveMethodType,
           method_code: effectiveMethodCode,
           customer_phone: effectiveMethodType === 'ewallet' ? customerPhone.trim() : undefined,
-          return_url: window.location.origin + '/account',
+          return_url: window.location.origin + '/wallet?tab=pending',
         }),
       });
       autoRenewGuardRef.current = null;
@@ -752,35 +761,41 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
   const chargeRemainingSecs = activeTopup ? getSecondsUntil(activeTopup.expires_at, nowMs) : 0;
   const orderWindowRemainingSecs = activeTopup ? getSecondsUntil(activeTopup.order_expires_at, nowMs) : 0;
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
-      <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-[#044B2F] to-[#087A4D] px-5 py-4 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
-              <Wallet className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-extrabold leading-tight">Saldo Gratoz</h2>
-                {summary?.fluxpay_env && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                      summary.fluxpay_env === 'production'
-                        ? 'bg-emerald-300 text-[#044B2F]'
-                        : 'bg-amber-300 text-amber-950'
-                    }`}
-                  >
-                    {summary.fluxpay_env === 'production' ? 'PROD' : 'SANDBOX'}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-emerald-100 flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5" /> Powered by FluxPay (HMAC & OWASP Secured)
-              </p>
-            </div>
+  const walletCard = (
+    <div
+      className={
+        isPage
+          ? 'bg-white w-full rounded-3xl shadow-[0_8px_28px_-14px_rgba(6,78,59,0.16)] border border-slate-200 overflow-hidden flex flex-col'
+          : 'bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col'
+      }
+    >
+      {/* Header */}
+      <div className="bg-gradient-to-r from-[#044B2F] to-[#087A4D] px-5 py-4 text-white flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+            <Wallet className="w-5 h-5" />
           </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-extrabold leading-tight">Saldo Gratoz</h2>
+              {summary?.fluxpay_env && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                    summary.fluxpay_env === 'production'
+                      ? 'bg-emerald-300 text-[#044B2F]'
+                      : 'bg-amber-300 text-amber-950'
+                  }`}
+                >
+                  {summary.fluxpay_env === 'production' ? 'PROD' : 'SANDBOX'}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-emerald-100 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5" /> Powered by FluxPay (HMAC & OWASP Secured)
+            </p>
+          </div>
+        </div>
+        {!isPage && (
           <button
             type="button"
             onClick={onClose}
@@ -788,9 +803,10 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
           >
             <X className="w-4 h-4" />
           </button>
-        </div>
+        )}
+      </div>
 
-        <div className="p-5 overflow-y-auto space-y-4">
+      <div className={isPage ? 'p-5 sm:p-6 space-y-5' : 'p-5 overflow-y-auto space-y-4'}>
           {/* Current Balance */}
           <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex items-center justify-between gap-2">
             <div>
@@ -1578,8 +1594,31 @@ export function WalletTopupModal({ open, onClose, initialTab = 'topup' }: Wallet
               </button>
             </form>
           )}
+      </div>
+    </div>
+  );
+
+  if (isPage) {
+    return (
+      <div className="flex-1 bg-[#F7FAF8] min-h-full">
+        <div className="max-w-3xl mx-auto w-full px-4 sm:px-6 py-4 sm:py-7">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#044B2F] hover:text-[#033A24] mb-4 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            {backLabel}
+          </button>
+          {walletCard}
         </div>
       </div>
+    );
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+      {walletCard}
     </div>,
     document.body,
   );

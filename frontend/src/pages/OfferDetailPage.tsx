@@ -22,14 +22,13 @@ import {
   Users,
   Utensils,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, apiRequest, fetchLiveOfferStocks } from '../api/client';
 import { FunTicketsGlyph } from '../components/CategoryIcon';
 import { CustomSelect } from '../components/CustomSelect';
 import { PartnerMapCard } from '../components/PartnerMapCard';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { HeroBannerSkeleton, ListRowSkeleton } from '../components/Skeleton';
-import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { dispatchAuthPrompt } from '../context/AuthPromptContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -41,6 +40,7 @@ import { applySeoMeta, getSiteUrl, resolveAbsoluteSeoUrl } from '../utils/seo';
 export function OfferDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, userCoords, isMobileView, refreshUser } = useAuth();
   const { confirm } = useConfirm();
   const { showToast } = useToast();
@@ -58,7 +58,6 @@ export function OfferDetailPage() {
   const [partySize, setPartySize] = useState<number>(1);
   const [loading, setLoading] = useState(true);
   const [claiming, setClaiming] = useState(false);
-  const [walletOpen, setWalletOpen] = useState(false);
   const [syncedBalance, setSyncedBalance] = useState<number | null>(null);
   const claimFee = eligibility?.claim_fee ?? 0;
   const balance = syncedBalance ?? Number(user?.wallet_balance ?? 0);
@@ -95,15 +94,6 @@ export function OfferDetailPage() {
       {offer?.reservation_mode && offer.reservation_mode !== 'none' ? 'sampai akhir hari reservasi' : 'maksimal 24 jam'}. Saldo
       kembali otomatis jika ditolak mitra, tidak kembali jika dibatalkan atau kedaluwarsa.
     </p>
-  );
-  const walletModalEl = (
-    <WalletTopupModal
-      open={walletOpen}
-      onClose={() => {
-        setWalletOpen(false);
-        void syncLiveBalance();
-      }}
-    />
   );
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const mapSectionRef = useRef<HTMLDivElement>(null);
@@ -295,7 +285,7 @@ export function OfferDetailPage() {
         icon: 'warning',
       });
       if (goTopup) {
-        setWalletOpen(true);
+        navigate(`/wallet?tab=topup&returnTo=${encodeURIComponent(location.pathname)}`);
       }
       return;
     }
@@ -817,7 +807,6 @@ export function OfferDetailPage() {
           {reviewsCardEl}
         </div>
       </PullToRefresh>
-      {walletModalEl}
       </>
     );
   }
@@ -1430,7 +1419,6 @@ export function OfferDetailPage() {
         {reviewsCardEl}
       </div>
     </PullToRefresh>
-    {walletModalEl}
     </>
   );
 }
