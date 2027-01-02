@@ -141,8 +141,9 @@ class PlayIntegrityService
         ));
         $hasIntegrity = in_array('MEETS_DEVICE_INTEGRITY', $deviceVerdicts, true)
             || in_array('MEETS_STRONG_INTEGRITY', $deviceVerdicts, true);
+        $allowUncertifiedDevice = (bool) config('services.play_integrity.allow_uncertified_device', true);
 
-        if (! $hasIntegrity) {
+        if (! $hasIntegrity && ! $allowUncertifiedDevice) {
             AuditLogger::log(null, 'security', null, 'play_integrity_device_rejected', null, implode(',', $deviceVerdicts), "IP: {$ip}");
             throw ValidationException::withMessages([
                 'play_integrity_token' => ['Perangkat gagal memenuhi standar integritas Google Play.'],

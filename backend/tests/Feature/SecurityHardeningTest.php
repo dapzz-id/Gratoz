@@ -1849,4 +1849,67 @@ class SecurityHardeningTest extends TestCase
             ->postJson('/api/v1/auth/refresh', ['client_platform' => 'web'])
             ->assertStatus(401);
     }
+
+    public function test_play_integrity_allows_unrooted_uncertified_device_by_default_while_blocking_tampered_apk(): void
+    {
+        $privKey = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        openssl_pkey_export($privKey, $privPem);
+
+        config()->set('services.play_integrity.enabled', true);
+        config()->set('services.play_integrity.allow_uncertified_device', true);
+        config()->set('services.play_integrity.package_name', 'ncs.transkreasi.gratoz');
+        config()->set('services.play_integrity.cloud_project_number', '695351621017');
+        config()->set('services.play_integrity.service_account_json', json_encode([
+            'client_email' => 'gratoz-play-integrity@gratoz.iam.gserviceaccount.com',
+            'private_key' => $privPem,
+            'token_uri' => 'https://oauth2.googleapis.com/token',
+        ]));
+
+        $cExRoot = $this->postJson('/api/v1/security/play-integrity/challenge', ['purpose' => 'auth'])->assertOk();
+        $cStrict = $this->postJson('/api/v1/security/play-integrity/challenge', ['purpose' => 'auth'])->assertOk();
+
+        $nowMs = (string) (int) (microtime(true) * 1000);
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'ya29.fake-oauth', 'expires_in' => 3600], 200),
+            'https://playintegrity.googleapis.com/v1/ncs.transkreasi.gratoz:decodeIntegrityToken' => Http::sequence()
+                ->push([
+                    'tokenPayloadExternal' => [
+                        'requestDetails' => ['requestPackageName' => 'ncs.transkreasi.gratoz', 'timestampMillis' => $nowMs, 'nonce' => (string) $cExRoot->json('nonce')],
+                        'appIntegrity' => ['appRecognitionVerdict' => 'PLAY_RECOGNIZED'],
+                        'deviceIntegrity' => ['deviceRecognitionVerdict' => ['MEETS_BASIC_INTEGRITY']],
+                        'environmentDetails' => ['playProtectVerdict' => 'UNEVALUATED'],
+                    ],
+                ], 200)
+                ->push([
+                    'tokenPayloadExternal' => [
+                        'requestDetails' => ['requestPackageName' => 'ncs.transkreasi.gratoz', 'timestampMillis' => $nowMs, 'nonce' => (string) $cStrict->json('nonce')],
+                        'appIntegrity' => ['appRecognitionVerdict' => 'PLAY_RECOGNIZED'],
+                        'deviceIntegrity' => ['deviceRecognitionVerdict' => []],
+                        'environmentDetails' => ['playProtectVerdict' => 'UNEVALUATED'],
+                    ],
+                ], 200),
+        ]);
+
+        // Unrooted ex-root / Play Protect uncertified device with genuine Play APK passes when allow_uncertified_device=true
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'android',
+            'play_integrity_token' => 'ex-root-clean-token',
+            'play_integrity_nonce' => (string) $cExRoot->json('nonce'),
+        ])->assertOk();
+
+        // When strict certification mode is explicitly enabled, empty deviceRecognitionVerdict is rejected
+        config()->set('services.play_integrity.allow_uncertified_device', false);
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'android',
+            'play_integrity_token' => 'strict-uncertified-token',
+            'play_integrity_nonce' => (string) $cStrict->json('nonce'),
+        ])->assertStatus(422)->assertJsonValidationErrors(['play_integrity_token']);
+    }
 }

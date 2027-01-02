@@ -89,6 +89,7 @@ return [
         'service_account_path' => env('PLAY_INTEGRITY_SERVICE_ACCOUNT_PATH'),
         'service_account_json' => env('PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON'),
         'allow_unrecognized_version' => filter_var(env('PLAY_INTEGRITY_ALLOW_UNRECOGNIZED_VERSION', false), FILTER_VALIDATE_BOOLEAN),
+        'allow_uncertified_device' => filter_var(env('PLAY_INTEGRITY_ALLOW_UNCERTIFIED_DEVICE', true), FILTER_VALIDATE_BOOLEAN),
         'require_licensed' => filter_var(env('PLAY_INTEGRITY_REQUIRE_LICENSED', false), FILTER_VALIDATE_BOOLEAN),
         'blocked_activity_levels' => array_values(array_filter(array_map(
             'trim',

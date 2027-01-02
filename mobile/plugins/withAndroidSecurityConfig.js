@@ -4,6 +4,27 @@ const { withDangerousMod } = require('@expo/config-plugins');
 
 const RELEASE_MANIFEST_XML = `<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove"/>
+  <queries>
+    <package android:name="com.topjohnwu.magisk"/>
+    <package android:name="io.github.vvb2060.magisk"/>
+    <package android:name="io.github.huskydg.magisk"/>
+    <package android:name="me.weishu.kernelsu"/>
+    <package android:name="com.rifsxd.ksunext"/>
+    <package android:name="me.bmax.apatch"/>
+    <package android:name="eu.chainfire.supersu"/>
+    <package android:name="com.noshufou.android.su"/>
+    <package android:name="com.noshufou.android.su.elite"/>
+    <package android:name="com.koushikdutta.superuser"/>
+    <package android:name="com.thirdparty.superuser"/>
+    <package android:name="com.kingroot.kinguser"/>
+    <package android:name="com.kingo.root"/>
+    <package android:name="com.yellowes.su"/>
+    <package android:name="de.robv.android.xposed.installer"/>
+    <package android:name="org.lsposed.manager"/>
+    <package android:name="io.github.lsposed.manager"/>
+    <package android:name="com.saurik.substrate"/>
+    <package android:name="com.chelpus.lackypatch"/>
+  </queries>
 </manifest>
 `;
 
@@ -70,9 +91,217 @@ ${PROGUARD_HARDENING_MARKER}
 }
 `;
 
+const DEVICE_SECURITY_GUARD_KT = `package ncs.transkreasi.gratoz
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Debug
+import android.provider.Settings
+import java.io.BufferedReader
+import java.io.File
+import java.io.FileReader
+import java.io.InputStreamReader
+
+object DeviceSecurityGuard {
+
+  enum class BlockReason(val title: String, val message: String) {
+    ROOT_DETECTED(
+      "Perangkat Terdeteksi Root",
+      "Demi keamanan akun dan transaksi Anda, aplikasi GRATOZ tidak dapat dibuka pada perangkat yang sedang dalam mode root.\\n\\nSilakan nonaktifkan root terlebih dahulu untuk menggunakan GRATOZ."
+    ),
+    HOOKING_DETECTED(
+      "Modifikasi Aplikasi Terdeteksi",
+      "Demi keamanan akun dan transaksi Anda, aplikasi GRATOZ mendeteksi framework modifikasi/debugging aktif (Frida/Xposed/LSPosed) pada perangkat ini.\\n\\nAplikasi tidak dapat dilanjutkan."
+    ),
+    DEVELOPER_OPTIONS_ENABLED(
+      "Opsi Pengembang Aktif",
+      "Demi keamanan akun dan transaksi Anda, aplikasi GRATOZ tidak mengizinkan aplikasi dibuka saat Opsi Pengembang (Developer Options) atau USB Debugging dalam keadaan aktif.\\n\\nSilakan matikan Opsi Pengembang di Pengaturan HP Anda, lalu buka kembali GRATOZ."
+    ),
+  }
+
+  private val ACTIVE_SU_AND_ROOT_PATHS = arrayOf(
+    "/system/bin/su",
+    "/system/xbin/su",
+    "/sbin/su",
+    "/su/bin/su",
+    "/vendor/bin/su",
+    "/product/bin/su",
+    "/system_ext/bin/su",
+    "/data/local/su",
+    "/data/local/bin/su",
+    "/data/local/xbin/su",
+    "/apex/com.android.runtime/bin/su",
+    "/debug_ramdisk/su",
+    "/sbin/.magisk",
+    "/data/adb/magisk",
+    "/data/adb/ksu",
+    "/data/adb/ap",
+    "/data/adb/modules",
+  )
+
+  private val ROOT_MANAGER_PACKAGES = arrayOf(
+    "com.topjohnwu.magisk",
+    "io.github.vvb2060.magisk",
+    "io.github.huskydg.magisk",
+    "me.weishu.kernelsu",
+    "com.rifsxd.ksunext",
+    "me.bmax.apatch",
+    "eu.chainfire.supersu",
+    "com.noshufou.android.su",
+    "com.noshufou.android.su.elite",
+    "com.koushikdutta.superuser",
+    "com.thirdparty.superuser",
+    "com.kingroot.kinguser",
+    "com.kingo.root",
+    "com.yellowes.su",
+  )
+
+  private val HOOKING_PACKAGES = arrayOf(
+    "de.robv.android.xposed.installer",
+    "org.lsposed.manager",
+    "io.github.lsposed.manager",
+    "com.saurik.substrate",
+    "com.chelpus.lackypatch",
+  )
+
+  private val HOOKING_MAP_MARKERS = arrayOf(
+    "frida-agent",
+    "frida-gadget",
+    "re.frida.server",
+    "libxposed",
+    "lsposed",
+    "edxposed",
+    "libsubstrate",
+  )
+
+  fun evaluate(context: Context): BlockReason? {
+    if (BuildConfig.DEBUG) return null
+    if (isActivelyRooted(context)) return BlockReason.ROOT_DETECTED
+    if (isHookingFrameworkActive(context)) return BlockReason.HOOKING_DETECTED
+    if (isDeveloperToolsEnabled(context)) return BlockReason.DEVELOPER_OPTIONS_ENABLED
+    return null
+  }
+
+  private fun isActivelyRooted(context: Context): Boolean {
+    if (hasActiveRootBinaryOrPath()) return true
+    if (hasWhichSuBinary()) return true
+    if (hasAnyPackageInstalled(context, ROOT_MANAGER_PACKAGES)) return true
+    if (hasActiveRootMounts()) return true
+    return false
+  }
+
+  private fun hasActiveRootBinaryOrPath(): Boolean {
+    for (p in ACTIVE_SU_AND_ROOT_PATHS) {
+      try {
+        if (File(p).exists()) return true
+      } catch (_: Throwable) {}
+    }
+    return false
+  }
+
+  private fun hasWhichSuBinary(): Boolean {
+    var process: Process? = null
+    return try {
+      process = Runtime.getRuntime().exec(arrayOf("/system/xbin/which", "su"))
+      val out = BufferedReader(InputStreamReader(process.inputStream)).use { it.readLine() }
+      !out.isNullOrBlank() && File(out.trim()).exists()
+    } catch (_: Throwable) {
+      false
+    } finally {
+      try { process?.destroy() } catch (_: Throwable) {}
+    }
+  }
+
+  private fun hasActiveRootMounts(): Boolean {
+    val mountMarkers = arrayOf("magisk", "kernelsu", "apatch", "/sbin/.magisk")
+    return try {
+      BufferedReader(FileReader("/proc/self/mounts")).use { reader ->
+        var line: String? = reader.readLine()
+        while (line != null) {
+          val lower = line.lowercase()
+          if (mountMarkers.any { lower.contains(it) }) return true
+          line = reader.readLine()
+        }
+      }
+      false
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  private fun isHookingFrameworkActive(context: Context): Boolean {
+    if (hasAnyPackageInstalled(context, HOOKING_PACKAGES)) return true
+    if (hasHookingInProcMaps()) return true
+    if (isFridaDefaultPortListening()) return true
+    return false
+  }
+
+  private fun hasHookingInProcMaps(): Boolean {
+    return try {
+      BufferedReader(FileReader("/proc/self/maps")).use { reader ->
+        var line: String? = reader.readLine()
+        while (line != null) {
+          val lower = line.lowercase()
+          if (HOOKING_MAP_MARKERS.any { lower.contains(it) }) return true
+          line = reader.readLine()
+        }
+      }
+      false
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  private fun isFridaDefaultPortListening(): Boolean {
+    for (p in arrayOf("/proc/net/tcp", "/proc/net/tcp6")) {
+      try {
+        BufferedReader(FileReader(p)).use { reader ->
+          var line: String? = reader.readLine()
+          while (line != null) {
+            val cols = line.trim().split(Regex("\\\\s+"))
+            if (cols.size >= 4 && cols[1].uppercase().endsWith(":69A2") && cols[3].uppercase() == "0A") {
+              return true
+            }
+            line = reader.readLine()
+          }
+        }
+      } catch (_: Throwable) {}
+    }
+    return false
+  }
+
+  private fun isDeveloperToolsEnabled(context: Context): Boolean {
+    if (Debug.isDebuggerConnected() || Debug.waitingForDebugger()) return true
+    val cr = context.contentResolver
+    val devEnabled = try { Settings.Global.getInt(cr, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0 } catch (_: Throwable) { false }
+    val adbEnabled = try { Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) != 0 } catch (_: Throwable) { false }
+    val wirelessAdb = try { Settings.Global.getInt(cr, "adb_wifi_enabled", 0) != 0 } catch (_: Throwable) { false }
+    return devEnabled || adbEnabled || wirelessAdb
+  }
+
+  private fun hasAnyPackageInstalled(context: Context, packages: Array<String>): Boolean {
+    val pm = context.packageManager
+    for (pkg in packages) {
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+          pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+        } else {
+          @Suppress("DEPRECATION")
+          pm.getPackageInfo(pkg, 0)
+        }
+        return true
+      } catch (_: PackageManager.NameNotFoundException) {
+      } catch (_: Throwable) {}
+    }
+    return false
+  }
+}
+`;
+
 /**
- * Ensures release Android hardening (SYSTEM_ALERT_WINDOW removal, zero-cleartext SPKI pinning,
- * and R8 obfuscation rules) persists across \`expo prebuild --clean\`.
+ * Ensures release Android hardening (SYSTEM_ALERT_WINDOW removal, root/hooking package queries,
+ * zero-cleartext SPKI pinning, R8 rules, and DeviceSecurityGuard.kt) persists across \`expo prebuild --clean\`.
  */
 module.exports = function withAndroidSecurityConfig(config) {
   return withDangerousMod(config, [
@@ -81,6 +310,7 @@ module.exports = function withAndroidSecurityConfig(config) {
       const appDir = path.join(modConfig.modRequest.platformProjectRoot, 'app');
       const appSrcRelease = path.join(appDir, 'src', 'release');
       const xmlDir = path.join(appSrcRelease, 'res', 'xml');
+      const javaPkgDir = path.join(appDir, 'src', 'main', 'java', 'ncs', 'transkreasi', 'gratoz');
 
       fs.mkdirSync(xmlDir, { recursive: true });
       fs.writeFileSync(path.join(appSrcRelease, 'AndroidManifest.xml'), RELEASE_MANIFEST_XML);
@@ -88,6 +318,9 @@ module.exports = function withAndroidSecurityConfig(config) {
         path.join(xmlDir, 'network_security_config.xml'),
         RELEASE_NETWORK_SECURITY_CONFIG_XML
       );
+
+      fs.mkdirSync(javaPkgDir, { recursive: true });
+      fs.writeFileSync(path.join(javaPkgDir, 'DeviceSecurityGuard.kt'), DEVICE_SECURITY_GUARD_KT);
 
       const proguardPath = path.join(appDir, 'proguard-rules.pro');
       if (fs.existsSync(proguardPath)) {
