@@ -82,14 +82,23 @@ interface AuthContextValue {
     privacyConsent?: boolean;
     consentChallenge?: string | null;
   }) => Promise<User>;
+  loginWithMicrosoft: (params: {
+    idToken?: string;
+    oauthAccessToken?: string | null;
+    handoffCode?: string;
+    handoffState?: string;
+    turnstileToken?: string | null;
+    privacyConsent?: boolean;
+    consentChallenge?: string | null;
+  }) => Promise<User>;
   linkSocialAccount: (params: {
-    provider: 'google' | 'facebook';
+    provider: 'google' | 'facebook' | 'microsoft';
     idToken?: string;
     oauthAccessToken?: string | null;
     handoffCode?: string;
     handoffState?: string;
   }) => Promise<User>;
-  unlinkSocialAccount: (provider: 'google' | 'facebook') => Promise<User>;
+  unlinkSocialAccount: (provider: 'google' | 'facebook' | 'microsoft') => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
   logout: () => Promise<void>;
 }
@@ -478,25 +487,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
-  const loginWithFacebook = async ({
-    idToken,
-    oauthAccessToken,
-    handoffCode,
-    handoffState,
-    turnstileToken,
-    privacyConsent,
-    consentChallenge,
-  }: {
-    idToken?: string;
-    oauthAccessToken?: string | null;
-    handoffCode?: string;
-    handoffState?: string;
-    turnstileToken?: string | null;
-    privacyConsent?: boolean;
-    consentChallenge?: string | null;
-  }): Promise<User> => {
+  const loginWithOAuthEndpoint = async (
+    endpoint: '/auth/firebase-facebook' | '/auth/firebase-microsoft',
+    {
+      idToken,
+      oauthAccessToken,
+      handoffCode,
+      handoffState,
+      turnstileToken,
+      privacyConsent,
+      consentChallenge,
+    }: {
+      idToken?: string;
+      oauthAccessToken?: string | null;
+      handoffCode?: string;
+      handoffState?: string;
+      turnstileToken?: string | null;
+      privacyConsent?: boolean;
+      consentChallenge?: string | null;
+    }
+  ): Promise<User> => {
     const integrity = privacyConsent ? {} : await getPlayIntegrityPayload('auth');
-    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>('/auth/firebase-facebook', {
+    const res = await apiRequest<SessionDeadlinePayload & { token: string; access_token?: string; refresh_token?: string; user: User }>(endpoint, {
       method: 'POST',
       body: JSON.stringify({
         ...(idToken ? { id_token: idToken } : {}),
@@ -515,6 +527,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
+  const loginWithFacebook = (params: {
+    idToken?: string;
+    oauthAccessToken?: string | null;
+    handoffCode?: string;
+    handoffState?: string;
+    turnstileToken?: string | null;
+    privacyConsent?: boolean;
+    consentChallenge?: string | null;
+  }) => loginWithOAuthEndpoint('/auth/firebase-facebook', params);
+
+  const loginWithMicrosoft = (params: {
+    idToken?: string;
+    oauthAccessToken?: string | null;
+    handoffCode?: string;
+    handoffState?: string;
+    turnstileToken?: string | null;
+    privacyConsent?: boolean;
+    consentChallenge?: string | null;
+  }) => loginWithOAuthEndpoint('/auth/firebase-microsoft', params);
+
   const linkSocialAccount = async ({
     provider,
     idToken,
@@ -522,7 +554,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     handoffCode,
     handoffState,
   }: {
-    provider: 'google' | 'facebook';
+    provider: 'google' | 'facebook' | 'microsoft';
     idToken?: string;
     oauthAccessToken?: string | null;
     handoffCode?: string;
@@ -542,7 +574,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
-  const unlinkSocialAccount = async (provider: 'google' | 'facebook'): Promise<User> => {
+  const unlinkSocialAccount = async (provider: 'google' | 'facebook' | 'microsoft'): Promise<User> => {
     const res = await apiRequest<{ message: string; user: User }>('/auth/social/unlink', {
       method: 'POST',
       body: JSON.stringify({ provider }),
@@ -604,6 +636,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithPassword,
         loginWithGoogle,
         loginWithFacebook,
+        loginWithMicrosoft,
         linkSocialAccount,
         unlinkSocialAccount,
         registerAccount,

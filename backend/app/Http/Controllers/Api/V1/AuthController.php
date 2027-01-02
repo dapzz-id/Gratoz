@@ -141,6 +141,54 @@ class AuthController extends Controller
         );
     }
 
+    public function firebaseMicrosoft(
+        Request $request,
+        FirebaseAuthService $firebase,
+        TurnstileService $turnstile,
+        PlayIntegrityService $playIntegrity,
+        TokenSessionService $sessions,
+    ): JsonResponse {
+        return $this->handleFirebaseSocialAuth(
+            $request,
+            $firebase,
+            $turnstile,
+            $playIntegrity,
+            $sessions,
+            'microsoft.com',
+            'microsoft',
+            'Microsoft'
+        );
+    }
+
+    /**
+     * Map social provider key to its Firebase provider ID, display label, and user columns.
+     *
+     * @return array{expected_provider: string, label: string, uid_col: string, email_col: string}
+     */
+    private function socialProviderMeta(string $providerKey): array
+    {
+        return match ($providerKey) {
+            'facebook' => [
+                'expected_provider' => 'facebook.com',
+                'label' => 'Facebook',
+                'uid_col' => 'facebook_uid',
+                'email_col' => 'facebook_email',
+            ],
+            'microsoft' => [
+                'expected_provider' => 'microsoft.com',
+                'label' => 'Microsoft',
+                'uid_col' => 'microsoft_uid',
+                'email_col' => 'microsoft_email',
+            ],
+            default => [
+                'expected_provider' => 'google.com',
+                'label' => 'Google',
+                'uid_col' => 'google_uid',
+                'email_col' => 'google_email',
+            ],
+        };
+    }
+
     public function firebaseMobileHandoff(
         Request $request,
         FirebaseAuthService $firebase,
@@ -164,9 +212,15 @@ class AuthController extends Controller
             90
         );
 
+        $providerName = match ($claims['provider']) {
+            'facebook.com' => 'facebook',
+            'microsoft.com' => 'microsoft',
+            default => 'google',
+        };
+
         return response()->json([
             'handoff_code' => $handoffCode,
-            'provider' => $claims['provider'] === 'facebook.com' ? 'facebook' : 'google',
+            'provider' => $providerName,
         ]);
     }
 
@@ -176,7 +230,7 @@ class AuthController extends Controller
     ): JsonResponse {
         $user = $request->user();
         $validated = $request->validate([
-            'provider' => ['required', 'in:google,facebook'],
+            'provider' => ['required', 'in:google,facebook,microsoft'],
             'id_token' => ['nullable', 'string', 'max:8192'],
             'handoff_code' => ['nullable', 'string', 'max:128'],
             'handoff_state' => ['nullable', 'string', 'max:64'],
@@ -184,10 +238,11 @@ class AuthController extends Controller
         ]);
 
         $providerKey = $validated['provider'];
-        $expectedProvider = $providerKey === 'facebook' ? 'facebook.com' : 'google.com';
-        $providerLabel = $providerKey === 'facebook' ? 'Facebook' : 'Google';
-        $uidCol = $providerKey === 'facebook' ? 'facebook_uid' : 'google_uid';
-        $emailCol = $providerKey === 'facebook' ? 'facebook_email' : 'google_email';
+        $meta = $this->socialProviderMeta($providerKey);
+        $expectedProvider = $meta['expected_provider'];
+        $providerLabel = $meta['label'];
+        $uidCol = $meta['uid_col'];
+        $emailCol = $meta['email_col'];
         $oauthAccessToken = ! empty($validated['oauth_access_token']) ? (string) $validated['oauth_access_token'] : null;
 
         if (! empty($validated['handoff_code'])) {
@@ -276,14 +331,14 @@ class AuthController extends Controller
     {
         $user = $request->user();
         $validated = $request->validate([
-            'provider' => ['required', 'in:google,facebook'],
+            'provider' => ['required', 'in:google,facebook,microsoft'],
         ]);
 
         $providerKey = $validated['provider'];
-        $providerLabel = $providerKey === 'facebook' ? 'Facebook' : 'Google';
-        $uidCol = $providerKey === 'facebook' ? 'facebook_uid' : 'google_uid';
-        $emailCol = $providerKey === 'facebook' ? 'facebook_email' : 'google_email';
-        $otherUidCol = $providerKey === 'facebook' ? 'google_uid' : 'facebook_uid';
+        $meta = $this->socialProviderMeta($providerKey);
+        $providerLabel = $meta['label'];
+        $uidCol = $meta['uid_col'];
+        $emailCol = $meta['email_col'];
 
         if (empty($user->{$uidCol})) {
             throw ValidationException::withMessages([
@@ -291,8 +346,21 @@ class AuthController extends Controller
             ]);
         }
 
-        $hasOtherLoginMethod = ! empty($user->password)
-            || ! empty($user->{$otherUidCol});
+        $otherSocialProviders = array_filter(
+            ['google' => 'google_uid', 'facebook' => 'facebook_uid', 'microsoft' => 'microsoft_uid'],
+            fn (string $col) => $col !== $uidCol
+        );
+        $remainingProviderKey = null;
+        $remainingUid = null;
+        foreach ($otherSocialProviders as $k => $col) {
+            if (! empty($user->{$col})) {
+                $remainingProviderKey = $k;
+                $remainingUid = $user->{$col};
+                break;
+            }
+        }
+
+        $hasOtherLoginMethod = ! empty($user->password) || $remainingUid !== null;
 
         if (! $hasOtherLoginMethod) {
             throw ValidationException::withMessages([
@@ -302,7 +370,7 @@ class AuthController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($user, $uidCol, $emailCol, $otherUidCol, $providerKey, $providerLabel) {
+        DB::transaction(function () use ($user, $uidCol, $emailCol, $remainingUid, $remainingProviderKey, $providerKey, $providerLabel) {
             $removedUid = $user->{$uidCol};
             $updates = [
                 $uidCol => null,
@@ -310,13 +378,11 @@ class AuthController extends Controller
             ];
 
             if ($user->firebase_uid === $removedUid) {
-                $updates['firebase_uid'] = ! empty($user->{$otherUidCol}) ? $user->{$otherUidCol} : null;
+                $updates['firebase_uid'] = $remainingUid;
             }
 
             if ($user->auth_provider === $providerKey) {
-                $updates['auth_provider'] = ! empty($user->{$otherUidCol})
-                    ? ($providerKey === 'facebook' ? 'google' : 'facebook')
-                    : 'local';
+                $updates['auth_provider'] = $remainingProviderKey ?? 'local';
             }
 
             $user->forceFill($updates)->save();
@@ -426,8 +492,9 @@ class AuthController extends Controller
             }
         }
 
-        $providerUidCol = $providerKey === 'facebook' ? 'facebook_uid' : 'google_uid';
-        $providerEmailCol = $providerKey === 'facebook' ? 'facebook_email' : 'google_email';
+        $providerMeta = $this->socialProviderMeta($providerKey);
+        $providerUidCol = $providerMeta['uid_col'];
+        $providerEmailCol = $providerMeta['email_col'];
 
         $user = User::where($providerUidCol, $claims['uid'])
             ->orWhere('firebase_uid', $claims['uid'])
@@ -600,6 +667,33 @@ class AuthController extends Controller
         $rawPicture = ! empty($claims['picture']) && is_string($claims['picture'])
             ? $claims['picture']
             : null;
+
+        if ($providerKey === 'microsoft') {
+            if (! empty($oauthAccessToken)) {
+                try {
+                    $msRes = Http::timeout(5)
+                        ->withToken($oauthAccessToken)
+                        ->get('https://graph.microsoft.com/v1.0/me/photo/$value');
+                    if ($msRes->successful() && strlen($msRes->body()) >= 64) {
+                        return SafeUpload::storeImageFromBytes(
+                            $request,
+                            $msRes->body(),
+                            'avatars',
+                            'avatar-ms-'.substr(hash('sha256', (string) ($claims['uid'] ?? 'ms')), 0, 12),
+                            'avatar',
+                            2 * 1024 * 1024,
+                            512,
+                            512,
+                            88
+                        );
+                    }
+                } catch (\Throwable) {
+                    // Non-blocking: fall back cleanly if Microsoft Graph photo is missing or unreachable
+                }
+            }
+
+            return $rawPicture;
+        }
 
         if ($providerKey !== 'facebook') {
             return $rawPicture;
@@ -1310,6 +1404,8 @@ class AuthController extends Controller
                 'google_email' => null,
                 'facebook_uid' => null,
                 'facebook_email' => null,
+                'microsoft_uid' => null,
+                'microsoft_email' => null,
                 'password' => null,
                 'city' => 'Dihapus',
                 'avatar_url' => null,
@@ -1369,6 +1465,8 @@ class AuthController extends Controller
             'google_email' => $user->google_email,
             'facebook_linked' => ! empty($user->facebook_uid),
             'facebook_email' => $user->facebook_email,
+            'microsoft_linked' => ! empty($user->microsoft_uid),
+            'microsoft_email' => $user->microsoft_email,
             'account_status' => $user->account_status ?? 'active',
             'privacy_consent_at' => $user->privacy_consent_at,
             'terms_accepted_at' => $user->terms_accepted_at,

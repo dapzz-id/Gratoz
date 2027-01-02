@@ -3,6 +3,7 @@ import {
   type AuthProvider,
   FacebookAuthProvider,
   GoogleAuthProvider,
+  OAuthProvider,
   getAuth,
   signInWithPopup,
   signOut,
@@ -43,12 +44,13 @@ async function signInWithFirebaseProviderPopup(provider: AuthProvider): Promise<
   const result = await signInWithPopup(auth, provider);
   const idToken = await result.user.getIdToken(true);
   const fbCredential = FacebookAuthProvider.credentialFromResult(result);
+  const oauthCredential = OAuthProvider.credentialFromResult(result);
 
   return {
     idToken,
     email: result.user.email,
     name: result.user.displayName,
-    oauthAccessToken: fbCredential?.accessToken ?? null,
+    oauthAccessToken: fbCredential?.accessToken ?? oauthCredential?.accessToken ?? null,
   };
 }
 
@@ -62,6 +64,16 @@ export async function signInWithFacebookAndGetFirebaseToken() {
   const provider = new FacebookAuthProvider();
   provider.addScope('email');
   provider.addScope('public_profile');
+  return signInWithFirebaseProviderPopup(provider);
+}
+
+export async function signInWithMicrosoftAndGetFirebaseToken() {
+  const provider = new OAuthProvider('microsoft.com');
+  provider.addScope('openid');
+  provider.addScope('profile');
+  provider.addScope('email');
+  provider.addScope('User.Read');
+  provider.setCustomParameters({ prompt: 'select_account' });
   return signInWithFirebaseProviderPopup(provider);
 }
 

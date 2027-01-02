@@ -56,14 +56,18 @@ import {
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { useTabBarSpace } from '../components/CustomTabBar';
-import { FacebookIconSvg, GoogleIconSvg, GratozSmileWordmark } from '../components/CategoryIcon';
+import { FacebookIconSvg, GoogleIconSvg, GratozSmileWordmark, MicrosoftIconSvg } from '../components/CategoryIcon';
 import { FeedbackModal } from '../components/FeedbackModal';
+import { MicrosoftLoginModal } from '../components/MicrosoftLoginModal';
 import { WalletTopupModal, type WalletModalTab } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
   FacebookSignInCancelledError,
+  fetchMobileMicrosoftConfig,
   GoogleSignInCancelledError,
+  type MicrosoftPublicConfig,
+  MicrosoftSignInCancelledError,
   signInWithFacebookAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
 } from '../lib/firebase';
@@ -114,7 +118,23 @@ export function AccountScreen() {
     unreadNotifications,
   } = useAuth();
   const { showToast } = useToast();
-  const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | null>(null);
+  const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | 'microsoft' | null>(null);
+  const [microsoftPopupVisible, setMicrosoftPopupVisible] = useState(false);
+  const [microsoftCfg, setMicrosoftCfg] = useState<MicrosoftPublicConfig>({
+    enabled: false,
+    clientId: '',
+    tenantId: 'common',
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetchMobileMicrosoftConfig().then((cfg) => {
+      if (active) setMicrosoftCfg(cfg);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [name, setName] = useState(user?.name || '');
   const [city, setCity] = useState(user?.city || 'Bekasi');
@@ -339,19 +359,33 @@ export function AccountScreen() {
     }
   };
 
-  const handleBindSocial = async (provider: 'google' | 'facebook') => {
-    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+  const handleBindSocial = async (
+    provider: 'google' | 'facebook' | 'microsoft',
+    overrideTokens?: { idToken: string; oauthAccessToken?: string | null }
+  ) => {
+    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
+    if (provider === 'microsoft' && !overrideTokens) {
+      if (!microsoftCfg.enabled || !microsoftCfg.clientId) {
+        showToast('Penautan akun Microsoft belum aktif saat ini.', 'info');
+        return;
+      }
+      setMicrosoftPopupVisible(true);
+      return;
+    }
+
     setBindingProvider(provider);
     try {
-      let idToken: string;
-      let oauthAccessToken: string | null = null;
-      if (provider === 'facebook') {
-        const fbRes = await signInWithFacebookAndGetFirebaseToken();
-        idToken = fbRes.idToken;
-        oauthAccessToken = fbRes.oauthAccessToken;
-      } else {
-        const googleRes = await signInWithGoogleAndGetFirebaseToken();
-        idToken = googleRes.idToken;
+      let idToken = overrideTokens?.idToken || '';
+      let oauthAccessToken: string | null = overrideTokens?.oauthAccessToken ?? null;
+      if (!idToken) {
+        if (provider === 'facebook') {
+          const fbRes = await signInWithFacebookAndGetFirebaseToken();
+          idToken = fbRes.idToken;
+          oauthAccessToken = fbRes.oauthAccessToken;
+        } else {
+          const googleRes = await signInWithGoogleAndGetFirebaseToken();
+          idToken = googleRes.idToken;
+        }
       }
       await linkSocialAccount({
         provider,
@@ -362,7 +396,8 @@ export function AccountScreen() {
     } catch (err) {
       if (
         err instanceof GoogleSignInCancelledError ||
-        err instanceof FacebookSignInCancelledError
+        err instanceof FacebookSignInCancelledError ||
+        err instanceof MicrosoftSignInCancelledError
       ) {
         showToast(err.message, 'info');
       } else {
@@ -375,9 +410,10 @@ export function AccountScreen() {
 
   const handleBindGoogle = () => handleBindSocial('google');
   const handleBindFacebook = () => handleBindSocial('facebook');
+  const handleBindMicrosoft = () => handleBindSocial('microsoft');
 
-  const handleUnbindSocial = (provider: 'google' | 'facebook') => {
-    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+  const handleUnbindSocial = (provider: 'google' | 'facebook' | 'microsoft') => {
+    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
     Alert.alert(
       `Putuskan Tautan ${label}?`,
       `Anda tidak bisa masuk dengan akun ${label} ini sebelum menautkannya kembali.`,
@@ -971,7 +1007,7 @@ export function AccountScreen() {
                 <View style={styles.secBox}>
                   <Text style={[styles.inputLabel, { marginBottom: 2 }]}>Tautkan Akun Sosial</Text>
                   <Text style={{ fontSize: 11, color: COLORS.slate500, marginBottom: 6 }}>
-                    Hubungkan Google &amp; Facebook agar bisa masuk ke akun yang sama lebih cepat.
+                    Hubungkan Google, Facebook, &amp; Microsoft agar bisa masuk ke akun yang sama lebih cepat.
                   </Text>
                   {[
                     {
@@ -987,6 +1023,13 @@ export function AccountScreen() {
                       linked: Boolean(user.facebook_linked),
                       detail: user.facebook_email || 'Sinkronisasi akun & foto Facebook',
                       Icon: FacebookIconSvg,
+                    },
+                    {
+                      key: 'microsoft' as const,
+                      label: 'Microsoft',
+                      linked: Boolean(user.microsoft_linked),
+                      detail: user.microsoft_email || 'Masuk cepat via akun Microsoft / Outlook',
+                      Icon: MicrosoftIconSvg,
                     },
                   ].map((item) => {
                     const busy = bindingProvider === item.key;
@@ -1030,6 +1073,8 @@ export function AccountScreen() {
                               ? handleUnbindSocial(item.key)
                               : item.key === 'google'
                               ? void handleBindGoogle()
+                              : item.key === 'microsoft'
+                              ? void handleBindMicrosoft()
                               : void handleBindFacebook()
                           }
                           style={{
@@ -1106,7 +1151,7 @@ export function AccountScreen() {
                 </View>
 
                 <Text style={styles.secNote}>
-                  GRATOZ mendukung masuk aman menggunakan Email, Google, atau Facebook serta QR sekali pakai saat penukaran voucher.
+                  GRATOZ mendukung masuk aman menggunakan Email, Google, Facebook, atau Microsoft serta QR sekali pakai saat penukaran voucher.
                 </Text>
               </View>
             )}
@@ -1245,6 +1290,30 @@ export function AccountScreen() {
           </View>
         </View>
       </Modal>
+
+      <MicrosoftLoginModal
+        visible={microsoftPopupVisible}
+        clientId={microsoftCfg.clientId}
+        tenantId={microsoftCfg.tenantId}
+        onCancel={() => {
+          setMicrosoftPopupVisible(false);
+          showToast('Penautan akun Microsoft dibatalkan.', 'info');
+        }}
+        onError={(err) => {
+          setMicrosoftPopupVisible(false);
+          showToast(
+            err.message,
+            err instanceof MicrosoftSignInCancelledError ? 'info' : 'error'
+          );
+        }}
+        onSuccess={(res) => {
+          setMicrosoftPopupVisible(false);
+          void handleBindSocial('microsoft', {
+            idToken: res.idToken,
+            oauthAccessToken: res.oauthAccessToken,
+          });
+        }}
+      />
 
       <FeedbackModal
         visible={feedbackOpen}

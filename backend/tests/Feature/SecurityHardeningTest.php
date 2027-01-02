@@ -1496,4 +1496,105 @@ class SecurityHardeningTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['provider']);
     }
+
+    public function test_firebase_microsoft_auth_link_unlink_and_security_config(): void
+    {
+        config()->set('services.firebase.project_id', 'gratoz');
+        config()->set('services.microsoft.client_id', 'ms-client-id-123');
+        config()->set('services.microsoft.tenant_id', 'common');
+
+        $this->getJson('/api/v1/security/config')
+            ->assertOk()
+            ->assertJsonPath('microsoft.enabled', true)
+            ->assertJsonPath('microsoft.client_id', 'ms-client-id-123')
+            ->assertJsonPath('microsoft.tenant_id', 'common');
+
+        $privKey = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        $csr = openssl_csr_new(['commonName' => 'securetoken.system.gserviceaccount.com'], $privKey);
+        $x509 = openssl_csr_sign($csr, null, $privKey, 30);
+        openssl_x509_export($x509, $certPem);
+
+        Http::fake([
+            'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com' => Http::response(['ms-kid-1' => $certPem], 200),
+        ]);
+
+        $signJwt = function (array $claims) use ($privKey): string {
+            $b64 = fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+            $h = $b64((string) json_encode(['alg' => 'RS256', 'typ' => 'JWT', 'kid' => 'ms-kid-1']));
+            $p = $b64((string) json_encode($claims));
+            $sig = '';
+            openssl_sign($h.'.'.$p, $sig, $privKey, OPENSSL_ALGO_SHA256);
+
+            return $h.'.'.$p.'.'.$b64($sig);
+        };
+
+        $now = time();
+        $googleJwt = $signJwt([
+            'aud' => 'gratoz',
+            'iss' => 'https://securetoken.google.com/gratoz',
+            'sub' => 'ms-cross-google-1',
+            'email' => 'cross@example.test',
+            'email_verified' => true,
+            'auth_time' => $now - 5,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+            'firebase' => ['sign_in_provider' => 'google.com'],
+        ]);
+        $microsoftJwt = $signJwt([
+            'aud' => 'gratoz',
+            'iss' => 'https://securetoken.google.com/gratoz',
+            'sub' => 'bind-ms-uid-budi',
+            'email' => 'budi.ms@outlook.com',
+            'email_verified' => true,
+            'auth_time' => $now - 5,
+            'iat' => $now - 5,
+            'exp' => $now + 3600,
+            'firebase' => ['sign_in_provider' => 'microsoft.com'],
+        ]);
+
+        // Cross-provider token is rejected on /auth/firebase-microsoft
+        $this->withServerVariables(['REMOTE_ADDR' => '10.88.77.66'])
+            ->postJson('/api/v1/auth/firebase-microsoft', [
+                'id_token' => $googleJwt,
+                'privacy_consent' => true,
+            ])->assertStatus(422)->assertJsonValidationErrors(['id_token']);
+
+        // Bind & unbind Microsoft account cleanly
+        $budi = User::where('email', 'budi@gmail.com')->firstOrFail();
+        Sanctum::actingAs($budi);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.88.77.66'])
+            ->postJson('/api/v1/auth/social/link', [
+                'provider' => 'microsoft',
+                'id_token' => $microsoftJwt,
+            ])->assertOk()
+            ->assertJsonPath('user.microsoft_linked', true)
+            ->assertJsonPath('user.microsoft_email', 'budi.ms@outlook.com');
+
+        // Conflict guard for another user
+        $otherUser = User::where('id', '!=', $budi->id)->firstOrFail();
+        Sanctum::actingAs($otherUser);
+        $this->withServerVariables(['REMOTE_ADDR' => '10.88.77.66'])
+            ->postJson('/api/v1/auth/social/link', [
+                'provider' => 'microsoft',
+                'id_token' => $microsoftJwt,
+            ])->assertStatus(422)->assertJsonValidationErrors(['provider']);
+
+        // Login with linked Microsoft token returns Budi's account
+        auth('sanctum')->forgetUser();
+        $this->withServerVariables(['REMOTE_ADDR' => '10.88.77.66'])
+            ->postJson('/api/v1/auth/firebase-microsoft', [
+                'id_token' => $microsoftJwt,
+                'privacy_consent' => true,
+            ])->assertOk()->assertJsonPath('user.id', $budi->id);
+
+        Sanctum::actingAs($budi->fresh());
+        $this->withServerVariables(['REMOTE_ADDR' => '10.88.77.66'])
+            ->postJson('/api/v1/auth/social/unlink', ['provider' => 'microsoft'])
+            ->assertOk()
+            ->assertJsonPath('user.microsoft_linked', false);
+    }
 }

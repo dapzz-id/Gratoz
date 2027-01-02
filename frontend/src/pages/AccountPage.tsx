@@ -46,6 +46,7 @@ import {
   mapFirebaseAuthError,
   signInWithFacebookAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
+  signInWithMicrosoftAndGetFirebaseToken,
 } from '../lib/firebase';
 import { prepareSafeImageUpload } from '../utils/mediaUpload';
 
@@ -87,7 +88,7 @@ export function AccountPage() {
   const [name, setName] = useState(user?.name || '');
   const [city, setCity] = useState(user?.city || 'Bekasi');
   const [saving, setSaving] = useState(false);
-  const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | null>(null);
+  const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | 'microsoft' | null>(null);
 
   const [stats, setStats] = useState({
     activeVouchers: 0,
@@ -384,13 +385,15 @@ export function AccountPage() {
     location: 'Alamat & Lokasi',
   };
 
-  const handleBindSocial = async (provider: 'google' | 'facebook') => {
-    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+  const handleBindSocial = async (provider: 'google' | 'facebook' | 'microsoft') => {
+    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
     setBindingProvider(provider);
     try {
       const socialRes =
         provider === 'facebook'
           ? await signInWithFacebookAndGetFirebaseToken()
+          : provider === 'microsoft'
+          ? await signInWithMicrosoftAndGetFirebaseToken()
           : await signInWithGoogleAndGetFirebaseToken();
       await linkSocialAccount({
         provider,
@@ -406,8 +409,8 @@ export function AccountPage() {
     }
   };
 
-  const handleUnbindSocial = async (provider: 'google' | 'facebook') => {
-    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+  const handleUnbindSocial = async (provider: 'google' | 'facebook' | 'microsoft') => {
+    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
     const agreed = await confirm({
       title: `Putuskan Tautan ${label}?`,
       description: `Anda tidak akan bisa masuk menggunakan akun ${label} ini sampai menautkannya kembali.`,
@@ -561,7 +564,7 @@ export function AccountPage() {
             <div>
               <p className="font-extrabold text-slate-900">Tautkan Akun Sosial</p>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Hubungkan Google dan/atau Facebook untuk masuk lebih cepat ke akun yang sama.
+                Hubungkan Google, Facebook, dan/atau Microsoft untuk masuk lebih cepat ke akun yang sama.
               </p>
             </div>
             {(
@@ -577,6 +580,12 @@ export function AccountPage() {
                   label: 'Facebook',
                   linked: Boolean(user.facebook_linked),
                   detail: user.facebook_email || 'Masuk & sinkronisasi foto profil Facebook',
+                },
+                {
+                  key: 'microsoft' as const,
+                  label: 'Microsoft',
+                  linked: Boolean(user.microsoft_linked),
+                  detail: user.microsoft_email || 'Masuk cepat via akun Microsoft / Outlook',
                 },
               ]
             ).map((item) => {
@@ -621,7 +630,7 @@ export function AccountPage() {
           </div>
 
           <p className="text-slate-600 leading-relaxed">
-            GRATOZ mendukung masuk aman menggunakan Email, Google, atau Facebook serta QR sekali pakai saat penukaran voucher.
+            GRATOZ mendukung masuk aman menggunakan Email, Google, Facebook, atau Microsoft serta QR sekali pakai saat penukaran voucher.
           </p>
           <Link
             to="/login"

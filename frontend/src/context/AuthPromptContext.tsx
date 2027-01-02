@@ -118,7 +118,7 @@ export function AuthPromptProvider({ children }: { children: React.ReactNode }) 
     state.description ||
     (isExpired
       ? 'Sesi Anda telah berakhir secara otomatis demi menjaga keamanan akun (batas sesi Web maksimal 1 bulan). Silakan masuk kembali atau lanjut jelajah promo sebagai tamu.'
-      : 'Fitur ini memerlukan akun GRATOZ. Anda bisa masuk/daftar dengan Email, Google, atau Facebook, atau lanjut jelajah promo gratis terlebih dahulu.');
+      : 'Fitur ini memerlukan akun GRATOZ. Anda bisa masuk/daftar dengan Email, Google, Facebook, atau Microsoft, atau lanjut jelajah promo gratis terlebih dahulu.');
 
   return (
     <AuthPromptContext.Provider value={{ promptAuth, closeAuthPrompt }}>

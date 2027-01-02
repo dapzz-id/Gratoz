@@ -25,6 +25,7 @@ import {
   mapFirebaseAuthError,
   signInWithFacebookAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
+  signInWithMicrosoftAndGetFirebaseToken,
 } from '../lib/firebase';
 
 function GratozSmileWordmark({
@@ -108,6 +109,17 @@ function FacebookIcon() {
   );
 }
 
+function MicrosoftIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 21 21" aria-hidden="true">
+      <rect x="1" y="1" width="9" height="9" fill="#F25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
+      <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+    </svg>
+  );
+}
+
 export function AuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -115,6 +127,7 @@ export function AuthPage() {
     loginWithPassword,
     loginWithGoogle,
     loginWithFacebook,
+    loginWithMicrosoft,
     registerAccount,
     isMobileView,
   } = useAuth();
@@ -168,12 +181,17 @@ export function AuthPage() {
   const [regAddress, setRegAddress] = useState('');
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
-  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'login' | 'google' | 'facebook' | null>(null);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'login' | 'google' | 'facebook' | 'microsoft' | null>(null);
   const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{
     idToken: string;
     consentChallenge?: string;
   } | null>(null);
   const [pendingFacebookAuth, setPendingFacebookAuth] = useState<{
+    idToken: string;
+    consentChallenge?: string;
+    oauthAccessToken?: string | null;
+  } | null>(null);
+  const [pendingMicrosoftAuth, setPendingMicrosoftAuth] = useState<{
     idToken: string;
     consentChallenge?: string;
     oauthAccessToken?: string | null;
@@ -332,11 +350,11 @@ export function AuthPage() {
   };
 
   const handleSocialLogin = async (
-    provider: 'google' | 'facebook',
+    provider: 'google' | 'facebook' | 'microsoft',
     forcedConsent?: boolean,
     overrideAuth?: { idToken: string; consentChallenge?: string; oauthAccessToken?: string | null }
   ) => {
-    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
     if (!overrideAuth && turnstileConfig.enabled && !turnstileToken) {
       showToast('Selesaikan verifikasi anti-bot Cloudflare Turnstile terlebih dahulu.', 'warning');
       return;
@@ -349,6 +367,8 @@ export function AuthPage() {
         const socialRes =
           provider === 'facebook'
             ? await signInWithFacebookAndGetFirebaseToken()
+            : provider === 'microsoft'
+            ? await signInWithMicrosoftAndGetFirebaseToken()
             : await signInWithGoogleAndGetFirebaseToken();
         activeIdToken = socialRes.idToken;
         activeOAuthAccessToken = socialRes.oauthAccessToken;
@@ -363,6 +383,14 @@ export function AuthPage() {
               overrideAuth?.consentChallenge,
               activeOAuthAccessToken
             )
+          : provider === 'microsoft'
+          ? await loginWithMicrosoft(
+              activeIdToken,
+              overrideAuth ? null : turnstileToken,
+              forcedConsent,
+              overrideAuth?.consentChallenge,
+              activeOAuthAccessToken
+            )
           : await loginWithGoogle(
               activeIdToken,
               overrideAuth ? null : turnstileToken,
@@ -371,6 +399,8 @@ export function AuthPage() {
             );
       if (provider === 'facebook') {
         setPendingFacebookAuth(null);
+      } else if (provider === 'microsoft') {
+        setPendingMicrosoftAuth(null);
       } else {
         setPendingGoogleAuth(null);
       }
@@ -395,6 +425,13 @@ export function AuthPage() {
             oauthAccessToken: activeOAuthAccessToken,
           });
           setConsentModalTarget('facebook');
+        } else if (provider === 'microsoft') {
+          setPendingMicrosoftAuth({
+            idToken: activeIdToken,
+            consentChallenge: err.consentChallenge,
+            oauthAccessToken: activeOAuthAccessToken,
+          });
+          setConsentModalTarget('microsoft');
         } else {
           setPendingGoogleAuth({ idToken: activeIdToken, consentChallenge: err.consentChallenge });
           setConsentModalTarget('google');
@@ -592,12 +629,12 @@ export function AuthPage() {
           </div>
 
           {/* Social buttons */}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               disabled={submitting}
               onClick={() => void handleSocialLogin('google')}
-              className="gratoz-press py-2.5 px-4 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
+              className="gratoz-press py-2.5 px-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-60"
             >
               <GoogleIcon />
               <span>Google</span>
@@ -606,10 +643,19 @@ export function AuthPage() {
               type="button"
               disabled={submitting}
               onClick={() => void handleSocialLogin('facebook')}
-              className="gratoz-press py-2.5 px-4 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
+              className="gratoz-press py-2.5 px-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-60"
             >
               <FacebookIcon />
               <span>Facebook</span>
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleSocialLogin('microsoft')}
+              className="gratoz-press py-2.5 px-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-60"
+            >
+              <MicrosoftIcon />
+              <span>Microsoft</span>
             </button>
           </div>
         </form>
@@ -930,6 +976,8 @@ export function AuthPage() {
             void handleSocialLogin('google', true, pendingGoogleAuth);
           } else if (target === 'facebook' && pendingFacebookAuth) {
             void handleSocialLogin('facebook', true, pendingFacebookAuth);
+          } else if (target === 'microsoft' && pendingMicrosoftAuth) {
+            void handleSocialLogin('microsoft', true, pendingMicrosoftAuth);
           }
         }}
       />

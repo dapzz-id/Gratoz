@@ -33,15 +33,21 @@ Route::prefix('v1')->group(function () {
             'cloud_project_number' => (string) config('services.play_integrity.cloud_project_number', ''),
             'package_name' => (string) config('services.play_integrity.package_name', ''),
         ],
+        'microsoft' => [
+            'enabled' => trim((string) config('services.microsoft.client_id', '')) !== '',
+            'client_id' => trim((string) config('services.microsoft.client_id', '')),
+            'tenant_id' => trim((string) config('services.microsoft.tenant_id', 'common')) ?: 'common',
+        ],
     ]))->middleware('throttle:120,1');
 
     Route::post('/security/play-integrity/challenge', [AuthController::class, 'playIntegrityChallenge'])
         ->middleware('throttle:120,1');
 
-    // Auth (password login + Firebase Google/Facebook + anti-enumeration reset + partner registration)
+    // Auth (password login + Firebase Google/Facebook/Microsoft + anti-enumeration reset + partner registration)
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-google', [AuthController::class, 'firebaseGoogle'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-facebook', [AuthController::class, 'firebaseFacebook'])->middleware('throttle:auth-login');
+    Route::post('/auth/firebase-microsoft', [AuthController::class, 'firebaseMicrosoft'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-mobile-handoff', [AuthController::class, 'firebaseMobileHandoff'])->middleware('throttle:auth-login');
     Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:auth-refresh');
     Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-otp-request');

@@ -2,10 +2,12 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   FacebookAuthProvider,
   GoogleAuthProvider,
+  OAuthProvider,
   getAuth,
   signInWithCredential,
   signOut,
 } from 'firebase/auth';
+import { apiRequest } from '../api/client';
 import {
   GoogleSignin,
   isCancelledResponse,
@@ -57,6 +59,12 @@ function ensureFacebookConfigured() {
     FacebookSettings.setAutoLogAppEventsEnabled(false);
     FacebookSettings.setAdvertiserIDCollectionEnabled(false);
     FacebookSettings.initializeSDK();
+    try {
+      // Keep Android on native Facebook dialog when app is installed, or Chrome Custom Tab sheet
+      FacebookLoginManager.setLoginBehavior('native_with_fallback');
+    } catch {
+      // ignore if platform does not override behavior
+    }
     fbConfigured = true;
   }
 }
@@ -76,6 +84,51 @@ export class FacebookSignInCancelledError extends Error {
   constructor() {
     super('Login Facebook dibatalkan.');
   }
+}
+
+export class MicrosoftSignInCancelledError extends Error {
+  constructor() {
+    super('Login Microsoft dibatalkan.');
+  }
+}
+
+export interface MicrosoftPublicConfig {
+  enabled: boolean;
+  clientId: string;
+  tenantId: string;
+}
+
+let cachedMicrosoftConfig: MicrosoftPublicConfig | null = null;
+let microsoftConfigPromise: Promise<MicrosoftPublicConfig> | null = null;
+
+export function fetchMobileMicrosoftConfig(): Promise<MicrosoftPublicConfig> {
+  if (cachedMicrosoftConfig) return Promise.resolve(cachedMicrosoftConfig);
+  const envClientId = (process.env.EXPO_PUBLIC_MICROSOFT_CLIENT_ID || '').trim();
+  const envTenantId = (process.env.EXPO_PUBLIC_MICROSOFT_TENANT_ID || 'common').trim() || 'common';
+
+  if (!microsoftConfigPromise) {
+    microsoftConfigPromise = apiRequest<{
+      microsoft?: { enabled?: boolean; client_id?: string; tenant_id?: string };
+    }>('/security/config')
+      .then((res) => {
+        const clientId = (res.microsoft?.client_id || envClientId || '').trim();
+        const tenantId = (res.microsoft?.tenant_id || envTenantId || 'common').trim() || 'common';
+        const cfg: MicrosoftPublicConfig = {
+          enabled: Boolean(clientId),
+          clientId,
+          tenantId,
+        };
+        cachedMicrosoftConfig = cfg;
+        return cfg;
+      })
+      .catch(() => ({
+        enabled: Boolean(envClientId),
+        clientId: envClientId,
+        tenantId: envTenantId,
+      }));
+  }
+
+  return microsoftConfigPromise;
 }
 
 function mapNativeFirebaseError(err: unknown, providerLabel: string): Error {
@@ -201,6 +254,41 @@ export async function signInWithFacebookAndGetFirebaseToken(): Promise<{
       throw err;
     }
     throw mapNativeFirebaseError(err, 'Facebook');
+  }
+}
+
+export async function completeMicrosoftFirebaseSignIn(
+  microsoftIdToken: string,
+  rawNonce: string,
+  oauthAccessToken?: string | null
+): Promise<{
+  idToken: string;
+  oauthAccessToken: string | null;
+  email: string | null;
+  name: string | null;
+}> {
+  try {
+    const auth = getFirebaseAuth();
+    const provider = new OAuthProvider('microsoft.com');
+    const credential = provider.credential({
+      idToken: microsoftIdToken,
+      ...(oauthAccessToken ? { accessToken: oauthAccessToken } : {}),
+      rawNonce,
+    });
+    const userCredential = await signInWithCredential(auth, credential);
+    const firebaseIdToken = await userCredential.user.getIdToken(true);
+
+    return {
+      idToken: firebaseIdToken,
+      oauthAccessToken: oauthAccessToken ?? null,
+      email: userCredential.user.email,
+      name: userCredential.user.displayName,
+    };
+  } catch (err) {
+    if (err instanceof MicrosoftSignInCancelledError) {
+      throw err;
+    }
+    throw mapNativeFirebaseError(err, 'Microsoft');
   }
 }
 

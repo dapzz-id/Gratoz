@@ -110,9 +110,10 @@ class FirebaseAuthService
         }
 
         $provider = (string) ($payload['firebase']['sign_in_provider'] ?? '');
-        $allowedProviders = config('services.firebase.allowed_providers', ['google.com', 'facebook.com']);
+        $defaultAllowedProviders = ['google.com', 'facebook.com', 'microsoft.com'];
+        $allowedProviders = config('services.firebase.allowed_providers', $defaultAllowedProviders);
         if (
-            ! in_array($provider, is_array($allowedProviders) ? $allowedProviders : ['google.com', 'facebook.com'], true)
+            ! in_array($provider, is_array($allowedProviders) ? $allowedProviders : $defaultAllowedProviders, true)
             || ($requiredProvider !== null && $provider !== $requiredProvider)
         ) {
             throw ValidationException::withMessages([

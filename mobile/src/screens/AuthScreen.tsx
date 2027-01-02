@@ -38,7 +38,9 @@ import {
   FacebookIconSvg,
   GoogleIconSvg,
   GratozSmileWordmark,
+  MicrosoftIconSvg,
 } from '../components/CategoryIcon';
+import { MicrosoftLoginModal } from '../components/MicrosoftLoginModal';
 import {
   TurnstileWidget,
   useMobileTurnstileConfig,
@@ -48,7 +50,10 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
   FacebookSignInCancelledError,
+  fetchMobileMicrosoftConfig,
   GoogleSignInCancelledError,
+  type MicrosoftPublicConfig,
+  MicrosoftSignInCancelledError,
   signInWithFacebookAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
 } from '../lib/firebase';
@@ -63,7 +68,7 @@ export function AuthScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Rt>();
   const insets = useSafeAreaInsets();
-  const { user, loading: authLoading, loginWithPassword, loginWithGoogle, loginWithFacebook, registerAccount } = useAuth();
+  const { user, loading: authLoading, loginWithPassword, loginWithGoogle, loginWithFacebook, loginWithMicrosoft, registerAccount } = useAuth();
   const { showToast } = useToast();
   const didRedirectRef = useRef(false);
 
@@ -98,7 +103,7 @@ export function AuthScreen() {
   const [regAddress, setRegAddress] = useState('');
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
-  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'login' | 'google' | 'facebook' | null>(null);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'login' | 'google' | 'facebook' | 'microsoft' | null>(null);
   const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{
     idToken: string;
     consentChallenge?: string;
@@ -108,9 +113,30 @@ export function AuthScreen() {
     oauthAccessToken?: string | null;
     consentChallenge?: string;
   } | null>(null);
+  const [pendingMicrosoftAuth, setPendingMicrosoftAuth] = useState<{
+    idToken: string;
+    oauthAccessToken?: string | null;
+    consentChallenge?: string;
+  } | null>(null);
+  const [microsoftPopupVisible, setMicrosoftPopupVisible] = useState(false);
+  const [microsoftCfg, setMicrosoftCfg] = useState<MicrosoftPublicConfig>({
+    enabled: false,
+    clientId: '',
+    tenantId: 'common',
+  });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileConfig = useMobileTurnstileConfig();
+
+  useEffect(() => {
+    let active = true;
+    fetchMobileMicrosoftConfig().then((cfg) => {
+      if (active) setMicrosoftCfg(cfg);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -285,11 +311,11 @@ export function AuthScreen() {
   };
 
   const handleSocialLogin = async (
-    provider: 'google' | 'facebook',
+    provider: 'google' | 'facebook' | 'microsoft',
     forceConsent?: boolean,
     overrideAuth?: { idToken: string; oauthAccessToken?: string | null; consentChallenge?: string }
   ) => {
-    const label = provider === 'facebook' ? 'Facebook' : 'Google';
+    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
     if (!overrideAuth && turnstileConfig.enabled && !turnstileToken) {
       showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'error');
       return;
@@ -303,15 +329,31 @@ export function AuthScreen() {
           const fbRes = await signInWithFacebookAndGetFirebaseToken();
           activeIdToken = fbRes.idToken;
           activeOAuthAccessToken = fbRes.oauthAccessToken;
-        } else {
+        } else if (provider === 'google') {
           const googleRes = await signInWithGoogleAndGetFirebaseToken();
           activeIdToken = googleRes.idToken;
+        } else {
+          setSubmitting(false);
+          if (!microsoftCfg.enabled || !microsoftCfg.clientId) {
+            showToast('Masuk dengan Microsoft belum aktif. Gunakan Email, Google, atau Facebook.', 'info');
+            return;
+          }
+          setMicrosoftPopupVisible(true);
+          return;
         }
       }
 
       const loggedUser =
         provider === 'facebook'
           ? await loginWithFacebook({
+              idToken: activeIdToken,
+              oauthAccessToken: activeOAuthAccessToken,
+              turnstileToken: overrideAuth ? null : turnstileToken,
+              privacyConsent: forceConsent,
+              consentChallenge: overrideAuth?.consentChallenge,
+            })
+          : provider === 'microsoft'
+          ? await loginWithMicrosoft({
               idToken: activeIdToken,
               oauthAccessToken: activeOAuthAccessToken,
               turnstileToken: overrideAuth ? null : turnstileToken,
@@ -327,6 +369,8 @@ export function AuthScreen() {
 
       if (provider === 'facebook') {
         setPendingFacebookAuth(null);
+      } else if (provider === 'microsoft') {
+        setPendingMicrosoftAuth(null);
       } else {
         setPendingGoogleAuth(null);
       }
@@ -335,7 +379,8 @@ export function AuthScreen() {
     } catch (err) {
       if (
         err instanceof GoogleSignInCancelledError ||
-        err instanceof FacebookSignInCancelledError
+        err instanceof FacebookSignInCancelledError ||
+        err instanceof MicrosoftSignInCancelledError
       ) {
         showToast(err.message, 'info');
         return;
@@ -348,6 +393,13 @@ export function AuthScreen() {
             consentChallenge: err.consentChallenge,
           });
           setConsentModalTarget('facebook');
+        } else if (provider === 'microsoft') {
+          setPendingMicrosoftAuth({
+            idToken: activeIdToken,
+            oauthAccessToken: activeOAuthAccessToken,
+            consentChallenge: err.consentChallenge,
+          });
+          setConsentModalTarget('microsoft');
         } else {
           setPendingGoogleAuth({
             idToken: activeIdToken,
@@ -367,6 +419,7 @@ export function AuthScreen() {
 
   const handleGoogleLogin = () => handleSocialLogin('google');
   const handleFacebookLogin = () => handleSocialLogin('facebook');
+  const handleMicrosoftLogin = () => handleSocialLogin('microsoft');
 
   // =========================================================================
   // MAIN MOBILE AUTH VIEW
@@ -597,13 +650,13 @@ export function AuthScreen() {
                   <View style={styles.dividerLine} />
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TouchableOpacity
                     onPress={() => void handleGoogleLogin()}
                     disabled={submitting}
                     style={styles.socialBtn}
                   >
-                    <GoogleIconSvg size={17} />
+                    <GoogleIconSvg size={16} />
                     <Text style={styles.socialBtnText}>Google</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -611,8 +664,16 @@ export function AuthScreen() {
                     disabled={submitting}
                     style={styles.socialBtn}
                   >
-                    <FacebookIconSvg size={17} />
+                    <FacebookIconSvg size={16} />
                     <Text style={styles.socialBtnText}>Facebook</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => void handleMicrosoftLogin()}
+                    disabled={submitting}
+                    style={styles.socialBtn}
+                  >
+                    <MicrosoftIconSvg size={15} />
+                    <Text style={styles.socialBtnText}>Microsoft</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -986,7 +1047,33 @@ export function AuthScreen() {
             void handleSocialLogin('google', true, pendingGoogleAuth);
           } else if (target === 'facebook' && pendingFacebookAuth) {
             void handleSocialLogin('facebook', true, pendingFacebookAuth);
+          } else if (target === 'microsoft' && pendingMicrosoftAuth) {
+            void handleSocialLogin('microsoft', true, pendingMicrosoftAuth);
           }
+        }}
+      />
+
+      <MicrosoftLoginModal
+        visible={microsoftPopupVisible}
+        clientId={microsoftCfg.clientId}
+        tenantId={microsoftCfg.tenantId}
+        onCancel={() => {
+          setMicrosoftPopupVisible(false);
+          showToast('Login Microsoft dibatalkan.', 'info');
+        }}
+        onError={(err) => {
+          setMicrosoftPopupVisible(false);
+          showToast(
+            err.message,
+            err instanceof MicrosoftSignInCancelledError ? 'info' : 'error'
+          );
+        }}
+        onSuccess={(res) => {
+          setMicrosoftPopupVisible(false);
+          void handleSocialLogin('microsoft', undefined, {
+            idToken: res.idToken,
+            oauthAccessToken: res.oauthAccessToken,
+          });
         }}
       />
     </KeyboardAvoidingView>
@@ -1154,14 +1241,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 5,
+    paddingHorizontal: 6,
     paddingVertical: 10,
     borderRadius: 99,
     borderWidth: 1,
     borderColor: COLORS.slate200,
     backgroundColor: '#FFFFFF',
   },
-  socialBtnText: { fontSize: 12, fontWeight: '800', color: COLORS.slate800 },
+  socialBtnText: { fontSize: 11.5, fontWeight: '800', color: COLORS.slate800 },
 
   otpInfoBanner: {
     flexDirection: 'row',

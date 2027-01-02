@@ -94,6 +94,8 @@ export interface User {
   google_email?: string | null;
   facebook_linked?: boolean;
   facebook_email?: string | null;
+  microsoft_linked?: boolean;
+  microsoft_email?: string | null;
   account_status?: 'active' | 'restricted' | 'suspended';
   wallet_balance?: number;
   privacy_consent_at?: string | null;
