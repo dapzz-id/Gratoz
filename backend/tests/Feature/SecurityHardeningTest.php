@@ -1986,4 +1986,106 @@ class SecurityHardeningTest extends TestCase
             ->postJson("/api/v1/offers/{$offer->id}/claim", [])
             ->assertCreated();
     }
+
+    public function test_database_enforces_bank_acid_wallet_non_negative_ledger_math_idempotency_and_immutability(): void
+    {
+        $user = User::where('email', 'budi@gmail.com')->firstOrFail();
+
+        // 1. Native prepared statements configured for MySQL/MariaDB
+        $mysqlOptions = (array) config('database.connections.mysql.options', []);
+        if (extension_loaded('pdo_mysql')) {
+            $this->assertFalse($mysqlOptions[\PDO::ATTR_EMULATE_PREPARES] ?? true);
+            $this->assertSame('InnoDB', config('database.connections.mysql.engine'));
+        }
+
+        // 2. Database trigger rejects negative wallet_balance even via direct SQL
+        $negativeBlocked = false;
+        try {
+            \Illuminate\Support\Facades\DB::table('users')
+                ->where('id', $user->id)
+                ->update(['wallet_balance' => -1]);
+        } catch (\Illuminate\Database\QueryException) {
+            $negativeBlocked = true;
+        }
+        $this->assertTrue($negativeBlocked, 'DB trigger must block negative wallet_balance');
+
+        // 3. Database trigger rejects mathematically inconsistent ledger entry (balance_before + amount != balance_after)
+        $badMathBlocked = false;
+        try {
+            \App\Models\WalletTransaction::create([
+                'user_id' => $user->id,
+                'type' => 'topup',
+                'amount' => 10000,
+                'balance_before' => 0,
+                'balance_after' => 999999,
+                'description' => 'Tampered ledger row',
+                'reference_type' => 'wallet_topup',
+                'reference_id' => 999901,
+            ]);
+        } catch (\Illuminate\Database\QueryException) {
+            $badMathBlocked = true;
+        }
+        $this->assertTrue($badMathBlocked, 'DB trigger must block tampered ledger math');
+
+        // 4. Valid ledger row inserts cleanly, duplicate (reference_type, reference_id, type) is blocked by UNIQUE constraint
+        $tx = \App\Models\WalletTransaction::create([
+            'user_id' => $user->id,
+            'type' => 'topup',
+            'amount' => 10000,
+            'balance_before' => 0,
+            'balance_after' => 10000,
+            'description' => 'Valid topup ledger row',
+            'reference_type' => 'wallet_topup',
+            'reference_id' => 999902,
+        ]);
+
+        $dupBlocked = false;
+        try {
+            \App\Models\WalletTransaction::create([
+                'user_id' => $user->id,
+                'type' => 'topup',
+                'amount' => 10000,
+                'balance_before' => 10000,
+                'balance_after' => 20000,
+                'description' => 'Duplicate credit attempt',
+                'reference_type' => 'wallet_topup',
+                'reference_id' => 999902,
+            ]);
+        } catch (\Illuminate\Database\QueryException) {
+            $dupBlocked = true;
+        }
+        $this->assertTrue($dupBlocked, 'DB unique constraint must prevent double-credit on same reference');
+
+        // 5. Append-only immutability on wallet_transactions & audit_logs (UPDATE & DELETE blocked)
+        $txUpdateBlocked = false;
+        try {
+            \Illuminate\Support\Facades\DB::table('wallet_transactions')->where('id', $tx->id)->update(['amount' => 50000]);
+        } catch (\Illuminate\Database\QueryException) {
+            $txUpdateBlocked = true;
+        }
+        $this->assertTrue($txUpdateBlocked, 'wallet_transactions must reject UPDATE');
+
+        $txDeleteBlocked = false;
+        try {
+            \Illuminate\Support\Facades\DB::table('wallet_transactions')->where('id', $tx->id)->delete();
+        } catch (\Illuminate\Database\QueryException) {
+            $txDeleteBlocked = true;
+        }
+        $this->assertTrue($txDeleteBlocked, 'wallet_transactions must reject DELETE');
+
+        $audit = \App\Models\AuditLog::create([
+            'actor_id' => $user->id,
+            'entity_type' => 'security',
+            'entity_id' => $user->id,
+            'action' => 'acid_immutability_probe',
+        ]);
+
+        $auditDeleteBlocked = false;
+        try {
+            \Illuminate\Support\Facades\DB::table('audit_logs')->where('id', $audit->id)->delete();
+        } catch (\Illuminate\Database\QueryException) {
+            $auditDeleteBlocked = true;
+        }
+        $this->assertTrue($auditDeleteBlocked, 'audit_logs must reject DELETE');
+    }
 }

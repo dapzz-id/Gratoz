@@ -549,7 +549,7 @@ class BusinessController extends Controller
             );
 
             return $locked->fresh(['offer.category', 'partner', 'branch', 'user:id,name']);
-        });
+        }, 3);
 
         return response()->json([
             'message' => 'Verifikasi berhasil! Manfaat telah dicatat sebagai digunakan.',

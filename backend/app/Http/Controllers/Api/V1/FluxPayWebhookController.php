@@ -92,7 +92,7 @@ class FluxPayWebhookController extends Controller
                 }
 
                 return false;
-            });
+            }, 3);
 
             return response()->json([
                 'received' => true,

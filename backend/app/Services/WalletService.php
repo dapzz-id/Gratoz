@@ -68,7 +68,7 @@ class WalletService
             $this->recordVoucherMovement($user, $voucher, 'refund', $amount, "Refund voucher {$voucher->voucher_code} ditolak mitra");
 
             return $amount;
-        });
+        }, 3);
     }
 
     private function recordVoucherMovement(User $lockedUser, Voucher $voucher, string $type, int $amount, string $description): void
@@ -257,7 +257,7 @@ class WalletService
             $lockedTopup->save();
 
             return $lockedTopup->fresh();
-        });
+        }, 3);
     }
 
     /**
@@ -327,6 +327,6 @@ class WalletService
             ]);
 
             return $lockedTopup->fresh();
-        });
+        }, 3);
     }
 }

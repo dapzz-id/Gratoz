@@ -40,8 +40,8 @@ return [
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
             'busy_timeout' => (int) env('SQLITE_BUSY_TIMEOUT', 5000),
             'journal_mode' => env('SQLITE_JOURNAL_MODE', 'WAL'),
-            'synchronous' => env('SQLITE_SYNCHRONOUS', 'NORMAL'),
-            'transaction_mode' => 'DEFERRED',
+            'synchronous' => env('SQLITE_SYNCHRONOUS', 'FULL'),
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [
@@ -58,10 +58,12 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
-            'engine' => null,
+            'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+                PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_STRINGIFY_FETCHES => false,
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: null,
+            ], fn ($v) => $v !== null) : [],
         ],
 
         'mariadb' => [
@@ -78,10 +80,12 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
-            'engine' => null,
+            'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+                PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_STRINGIFY_FETCHES => false,
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: null,
+            ], fn ($v) => $v !== null) : [],
         ],
 
         'pgsql' => [
