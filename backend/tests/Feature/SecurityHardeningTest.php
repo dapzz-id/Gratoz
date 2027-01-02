@@ -1991,10 +1991,12 @@ class SecurityHardeningTest extends TestCase
     {
         $user = User::where('email', 'budi@gmail.com')->firstOrFail();
 
-        // 1. Native prepared statements configured for MySQL/MariaDB
+        // 1. Native prepared statements & connection pool timeout configured for MySQL/MariaDB
         $mysqlOptions = (array) config('database.connections.mysql.options', []);
         if (extension_loaded('pdo_mysql')) {
             $this->assertFalse($mysqlOptions[\PDO::ATTR_EMULATE_PREPARES] ?? true);
+            $this->assertSame(5, $mysqlOptions[\PDO::ATTR_TIMEOUT] ?? null);
+            $this->assertFalse($mysqlOptions[\PDO::ATTR_PERSISTENT] ?? true); // CLI test runner stays non-persistent
             $this->assertSame('InnoDB', config('database.connections.mysql.engine'));
         }
 

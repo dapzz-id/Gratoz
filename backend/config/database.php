@@ -3,6 +3,11 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+$usePersistentPool = PHP_SAPI !== 'cli'
+    && filter_var(env('DB_PERSISTENT', true), FILTER_VALIDATE_BOOLEAN);
+$connectTimeout = max(1, (int) env('DB_CONNECT_TIMEOUT', 5));
+$emulatePrepares = filter_var(env('DB_EMULATE_PREPARES', false), FILTER_VALIDATE_BOOLEAN);
+
 return [
 
     /*
@@ -60,7 +65,9 @@ return [
             'strict' => true,
             'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_PERSISTENT => $usePersistentPool,
+                PDO::ATTR_TIMEOUT => $connectTimeout,
+                PDO::ATTR_EMULATE_PREPARES => $emulatePrepares,
                 PDO::ATTR_STRINGIFY_FETCHES => false,
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: null,
             ], fn ($v) => $v !== null) : [],
@@ -82,7 +89,9 @@ return [
             'strict' => true,
             'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::ATTR_PERSISTENT => $usePersistentPool,
+                PDO::ATTR_TIMEOUT => $connectTimeout,
+                PDO::ATTR_EMULATE_PREPARES => $emulatePrepares,
                 PDO::ATTR_STRINGIFY_FETCHES => false,
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: null,
             ], fn ($v) => $v !== null) : [],
@@ -101,6 +110,12 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'options' => extension_loaded('pdo_pgsql') ? [
+                PDO::ATTR_PERSISTENT => $usePersistentPool,
+                PDO::ATTR_TIMEOUT => $connectTimeout,
+                PDO::ATTR_EMULATE_PREPARES => $emulatePrepares,
+                PDO::ATTR_STRINGIFY_FETCHES => false,
+            ] : [],
         ],
 
         'sqlsrv' => [

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,6 +23,22 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Safety guard for persistent pooled DB connections under PHP-FPM/web SAPI:
+        // never allow an uncommitted transaction or row lock to leak into the next HTTP request.
+        if (PHP_SAPI !== 'cli' && ! $this->app->runningUnitTests()) {
+            $this->app->terminating(function (): void {
+                foreach (DB::getConnections() as $connection) {
+                    try {
+                        if ($connection->transactionLevel() > 0) {
+                            $connection->rollBack(0);
+                        }
+                    } catch (\Throwable) {
+                        $connection->disconnect();
+                    }
+                }
+            });
+        }
+
         RateLimiter::for('auth-login', function (Request $request) {
             $idKey = strtolower(trim((string) $request->input('identifier', '')));
             return [
