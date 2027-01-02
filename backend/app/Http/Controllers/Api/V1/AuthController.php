@@ -18,8 +18,10 @@ use App\Services\PlayIntegrityService;
 use App\Services\TokenSessionService;
 use App\Services\TurnstileService;
 use App\Support\SafeUpload;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -33,6 +35,93 @@ use Laravel\Sanctum\PersonalAccessToken;
 class AuthController extends Controller
 {
     public const LEGAL_POLICY_VERSION = '2026-12-v2';
+    public const REFRESH_COOKIE_NAME = 'gratoz_rt';
+    private const REFRESH_COOKIE_PATH = '/api/v1/auth';
+
+    private function wantsHttpOnlyRefreshCookie(Request $request): bool
+    {
+        return $request->header('X-Gratoz-Cookie-Auth') === '1';
+    }
+
+    /**
+     * @param  array<string, mixed>  $session
+     */
+    private function attachRefreshCookie(JsonResponse $response, array $session, Request $request): JsonResponse
+    {
+        $plainRefresh = isset($session['refresh_token']) && is_string($session['refresh_token'])
+            ? $session['refresh_token']
+            : '';
+        if ($plainRefresh === '') {
+            return $response;
+        }
+
+        $ttlSeconds = max(60, (int) ($session['session_expires_in'] ?? $session['refresh_expires_in'] ?? 2592000));
+        $minutes = max(1, (int) ceil($ttlSeconds / 60));
+        $secure = $request->isSecure() || app()->environment('production');
+
+        return $response->withCookie(
+            Cookie::make(
+                self::REFRESH_COOKIE_NAME,
+                $plainRefresh,
+                $minutes,
+                self::REFRESH_COOKIE_PATH,
+                null,
+                $secure,
+                true,
+                false,
+                'lax'
+            )
+        );
+    }
+
+    private function forgetRefreshCookie(JsonResponse $response, Request $request): JsonResponse
+    {
+        $secure = $request->isSecure() || app()->environment('production');
+
+        return $response->withCookie(
+            Cookie::make(
+                self::REFRESH_COOKIE_NAME,
+                '',
+                -2628000,
+                self::REFRESH_COOKIE_PATH,
+                null,
+                $secure,
+                true,
+                false,
+                'lax'
+            )
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $session
+     */
+    private function buildSessionResponse(
+        string $message,
+        array $session,
+        User $user,
+        Request $request,
+    ): JsonResponse {
+        if ($this->wantsHttpOnlyRefreshCookie($request)) {
+            $publicSession = $session;
+            unset($publicSession['refresh_token']);
+            $publicSession['refresh_token_mode'] = 'http_only_cookie';
+
+            $response = response()->json([
+                'message' => $message,
+                ...$publicSession,
+                'user' => $this->formatUser($user),
+            ]);
+
+            return $this->attachRefreshCookie($response, $session, $request);
+        }
+
+        return response()->json([
+            'message' => $message,
+            ...$session,
+            'user' => $this->formatUser($user),
+        ]);
+    }
 
     public function login(Request $request, TurnstileService $turnstile, PlayIntegrityService $playIntegrity, TokenSessionService $sessions): JsonResponse
     {
@@ -107,11 +196,7 @@ class AuthController extends Controller
         $tokenName = $request->input('client_platform') === 'android' ? 'gratoz-mobile' : 'gratoz-spa';
         $session = $sessions->issueSession($user, $request, $tokenName);
 
-        return response()->json([
-            'message' => 'Berhasil masuk ke GRATOZ.',
-            ...$session,
-            'user' => $this->formatUser($user),
-        ]);
+        return $this->buildSessionResponse('Berhasil masuk ke GRATOZ.', $session, $user, $request);
     }
 
     public function firebaseGoogle(
@@ -687,13 +772,14 @@ class AuthController extends Controller
         $tokenName = $request->input('client_platform') === 'android' ? 'gratoz-mobile' : 'gratoz-spa';
         $session = $sessions->issueSession($user, $request, $tokenName);
 
-        return response()->json([
-            'message' => $isNewUser
+        return $this->buildSessionResponse(
+            $isNewUser
                 ? "Akun {$providerLabel} berhasil terdaftar & masuk ke GRATOZ."
                 : "Berhasil masuk dengan akun {$providerLabel}.",
-            ...$session,
-            'user' => $this->formatUser($user),
-        ]);
+            $session,
+            $user,
+            $request
+        );
     }
 
     /**
@@ -802,17 +888,37 @@ class AuthController extends Controller
      */
     public function refresh(Request $request, TokenSessionService $sessions): JsonResponse
     {
-        $validated = $request->validate([
-            'refresh_token' => ['required', 'string', 'max:255'],
-        ]);
+        $rawBodyToken = $request->input('refresh_token');
+        $rawCookieToken = $request->cookie(self::REFRESH_COOKIE_NAME);
+        $incomingToken = is_string($rawBodyToken) && trim($rawBodyToken) !== ''
+            ? trim($rawBodyToken)
+            : (is_string($rawCookieToken) ? trim($rawCookieToken) : '');
 
-        $rotated = $sessions->rotate($validated['refresh_token'], $request);
+        if ($incomingToken === '' || strlen($incomingToken) > 255) {
+            if ($this->wantsHttpOnlyRefreshCookie($request)) {
+                return $this->forgetRefreshCookie(
+                    response()->json(['message' => 'Sesi tidak ditemukan. Silakan masuk kembali.'], 401),
+                    $request
+                );
+            }
+            $request->validate([
+                'refresh_token' => ['required', 'string', 'max:255'],
+            ]);
+        }
 
-        return response()->json([
-            'message' => 'Sesi diperbarui.',
-            ...$rotated['session'],
-            'user' => $this->formatUser($rotated['user']),
-        ]);
+        try {
+            $rotated = $sessions->rotate($incomingToken, $request);
+        } catch (HttpResponseException $e) {
+            if ($this->wantsHttpOnlyRefreshCookie($request)) {
+                $resp = $e->getResponse();
+                if ($resp instanceof JsonResponse) {
+                    $this->forgetRefreshCookie($resp, $request);
+                }
+            }
+            throw $e;
+        }
+
+        return $this->buildSessionResponse('Sesi diperbarui.', $rotated['session'], $rotated['user'], $request);
     }
 
     public function playIntegrityChallenge(Request $request, PlayIntegrityService $playIntegrity): JsonResponse
@@ -1479,17 +1585,25 @@ class AuthController extends Controller
     {
         $user = $request->user();
         $currentToken = $user?->currentAccessToken();
+        $refreshToken = $request->input('refresh_token');
+        if (! is_string($refreshToken) || trim($refreshToken) === '') {
+            $cookieToken = $request->cookie(self::REFRESH_COOKIE_NAME);
+            $refreshToken = is_string($cookieToken) ? $cookieToken : null;
+        }
         if ($user) {
             $sessions->revokeCurrentSession(
                 $user,
                 $currentToken instanceof \Laravel\Sanctum\PersonalAccessToken ? $currentToken : null,
-                $request->input('refresh_token')
+                $refreshToken
             );
         }
 
-        return response()->json([
-            'message' => 'Berhasil keluar dari akun.',
-        ]);
+        return $this->forgetRefreshCookie(
+            response()->json([
+                'message' => 'Berhasil keluar dari akun.',
+            ]),
+            $request
+        );
     }
 
     public function logoutAll(Request $request, TokenSessionService $sessions): JsonResponse
@@ -1503,11 +1617,13 @@ class AuthController extends Controller
             $currentToken instanceof \Laravel\Sanctum\PersonalAccessToken ? $currentToken : null
         );
 
-        return response()->json([
+        $response = response()->json([
             'message' => $keepCurrent
                 ? 'Semua sesi perangkat lain berhasil dikeluarkan.'
                 : 'Semua sesi akun Anda telah dikeluarkan.',
         ]);
+
+        return $keepCurrent ? $response : $this->forgetRefreshCookie($response, $request);
     }
 
     public function sessions(Request $request): JsonResponse
@@ -1642,9 +1758,12 @@ class AuthController extends Controller
 
         SafeUpload::deleteIfLocal($oldAvatarUrl, 'avatars');
 
-        return response()->json([
-            'message' => 'Akun dan data pribadi Anda telah dihapus secara permanen.',
-        ]);
+        return $this->forgetRefreshCookie(
+            response()->json([
+                'message' => 'Akun dan data pribadi Anda telah dihapus secara permanen.',
+            ]),
+            $request
+        );
     }
 
     private function formatUser(User $user): array

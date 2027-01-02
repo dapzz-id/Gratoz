@@ -4,12 +4,68 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1';
 
 export const TOKEN_STORAGE_KEY = 'gratoz_auth_token';
 export const REFRESH_TOKEN_STORAGE_KEY = 'gratoz_refresh_token';
+export const AUTH_SESSION_HINT_KEY = 'gratoz_auth_active';
 export const USER_STORAGE_KEY = 'gratoz_auth_user';
 export const DEVICE_ID_STORAGE_KEY = 'gratoz_device_id';
 export const SESSION_EXPIRES_AT_KEY = 'gratoz_session_expires_at';
 export const ACCESS_EXPIRES_AT_KEY = 'gratoz_access_expires_at';
 export const SESSION_EXPIRED_EVENT = 'gratoz:session-expired';
 export const SESSION_UPDATED_EVENT = 'gratoz:session-updated';
+
+const USE_COOKIE_AUTH =
+  typeof window !== 'undefined' &&
+  (window.location.protocol === 'https:' || window.location.protocol === 'http:');
+
+// Access token lives strictly in JS memory (never written to localStorage/sessionStorage)
+let inMemoryAccessToken: string | null = null;
+let lastTokenUpdatedAt = 0;
+
+interface AuthBroadcastMessage {
+  type: 'token' | 'logout';
+  accessToken?: string;
+  user?: User | null;
+  accessExpiresAt?: number | null;
+  sessionExpiresAt?: number | null;
+}
+
+let authChannel: BroadcastChannel | null = null;
+if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
+  try {
+    authChannel = new BroadcastChannel('gratoz_auth_sync');
+    authChannel.onmessage = (event: MessageEvent<AuthBroadcastMessage>) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'token' && typeof msg.accessToken === 'string' && msg.accessToken) {
+        inMemoryAccessToken = msg.accessToken;
+        lastTokenUpdatedAt = Date.now();
+        if (msg.user) setCachedUser(msg.user);
+        if (msg.accessExpiresAt) setAccessExpiresAt(msg.accessExpiresAt);
+        if (msg.sessionExpiresAt) setSessionExpiresAt(msg.sessionExpiresAt);
+        window.dispatchEvent(new CustomEvent(SESSION_UPDATED_EVENT));
+      } else if (msg.type === 'logout') {
+        inMemoryAccessToken = null;
+        lastTokenUpdatedAt = 0;
+        window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { reason: 'revoked' } }));
+      }
+    };
+  } catch {
+    authChannel = null;
+  }
+}
+
+export function broadcastSessionSync(accessToken: string, user?: User | null): void {
+  try {
+    authChannel?.postMessage({
+      type: 'token',
+      accessToken,
+      user: user ?? null,
+      accessExpiresAt: getAccessExpiresAt(),
+      sessionExpiresAt: getSessionExpiresAt(),
+    } satisfies AuthBroadcastMessage);
+  } catch {
+    // ignore BroadcastChannel errors
+  }
+}
 
 function createRandomDeviceId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -60,20 +116,15 @@ const SKIP_REFRESH_PREFIXES = [
 ];
 
 export function getAuthToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return inMemoryAccessToken;
 }
 
 export function setAuthToken(token: string | null): void {
+  inMemoryAccessToken = token;
+  lastTokenUpdatedAt = token ? Date.now() : 0;
   try {
-    if (token) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-    }
+    // Purge any legacy plaintext access token from localStorage
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
     // ignore storage quota / privacy mode errors
   }
@@ -81,6 +132,7 @@ export function setAuthToken(token: string | null): void {
 
 export function getRefreshToken(): string | null {
   try {
+    // Only present for legacy pre-cookie sessions awaiting seamless one-time migration
     return localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
   } catch {
     return null;
@@ -89,13 +141,42 @@ export function getRefreshToken(): string | null {
 
 export function setRefreshToken(token: string | null): void {
   try {
-    if (token) {
+    if (token && !USE_COOKIE_AUTH) {
       localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, token);
     } else {
       localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
     }
   } catch {
     // ignore storage quota / privacy mode errors
+  }
+}
+
+export function setAuthSessionHint(active: boolean): void {
+  try {
+    if (active) {
+      localStorage.setItem(AUTH_SESSION_HINT_KEY, '1');
+      if (USE_COOKIE_AUTH) {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+      }
+    } else {
+      localStorage.removeItem(AUTH_SESSION_HINT_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function hasActiveSessionHint(): boolean {
+  if (inMemoryAccessToken) return true;
+  try {
+    return (
+      localStorage.getItem(AUTH_SESSION_HINT_KEY) === '1' ||
+      Boolean(localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)) ||
+      Boolean(localStorage.getItem(TOKEN_STORAGE_KEY))
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -223,6 +304,7 @@ export function saveSessionDeadlines(meta?: SessionDeadlinePayload | null): void
 export function clearStoredAuthSession(): void {
   setAuthToken(null);
   setRefreshToken(null);
+  setAuthSessionHint(false);
   setCachedUser(null);
   setSessionExpiresAt(null);
   setAccessExpiresAt(null);
@@ -342,38 +424,46 @@ let inflightRefresh: Promise<string | null> | null = null;
 
 function notifySessionExpired(reason: 'expired' | 'revoked' = 'expired'): void {
   clearStoredAuthSession();
+  try {
+    authChannel?.postMessage({ type: 'logout' } satisfies AuthBroadcastMessage);
+  } catch {
+    // ignore
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { reason } }));
   }
 }
 
-async function refreshAccessTokenSingleFlight(): Promise<string | null> {
-  if (inflightRefresh) {
-    return inflightRefresh;
-  }
+async function performCrossTabRefresh(): Promise<string | null> {
+  const execute = async (): Promise<string | null> => {
+    // If another tab just refreshed and synced a fresh access token via BroadcastChannel, reuse it
+    const existingAccessExp = getAccessExpiresAt();
+    if (
+      inMemoryAccessToken &&
+      Date.now() - lastTokenUpdatedAt < 10_000 &&
+      (!existingAccessExp || existingAccessExp - Date.now() > 60_000)
+    ) {
+      return inMemoryAccessToken;
+    }
 
-  const sessionExpiresAt = getSessionExpiresAt();
-  if (sessionExpiresAt && Date.now() >= sessionExpiresAt) {
-    notifySessionExpired('expired');
-    return null;
-  }
-
-  inflightRefresh = (async () => {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) {
+    const legacyRefresh = getRefreshToken();
+    const hasHint = hasActiveSessionHint();
+    if (!legacyRefresh && !hasHint) {
       return null;
     }
 
     try {
       const response = await fetch(`${API_BASE}/auth/refresh`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
           'X-Gratoz-Device-Id': getOrCreateDeviceId(),
+          ...(USE_COOKIE_AUTH ? { 'X-Gratoz-Cookie-Auth': '1' } : {}),
         },
         body: JSON.stringify({
-          refresh_token: refreshToken,
+          ...(legacyRefresh ? { refresh_token: legacyRefresh } : {}),
           client_platform: 'web',
         }),
       });
@@ -387,7 +477,8 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
         return null;
       }
 
-      const nextAccess = (typeof data?.access_token === 'string' && data.access_token) ||
+      const nextAccess =
+        (typeof data?.access_token === 'string' && data.access_token) ||
         (typeof data?.token === 'string' && data.token) ||
         null;
       const nextRefresh = typeof data?.refresh_token === 'string' ? data.refresh_token : null;
@@ -397,22 +488,41 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
       }
 
       setAuthToken(nextAccess);
-      if (nextRefresh) {
-        setRefreshToken(nextRefresh);
-      }
+      setRefreshToken(nextRefresh);
+      setAuthSessionHint(true);
       if (data?.user && typeof data.user === 'object') {
         setCachedUser(data.user as User);
       }
       saveSessionDeadlines(data as SessionDeadlinePayload);
+      broadcastSessionSync(nextAccess, (data?.user as User | undefined) ?? null);
 
       return nextAccess;
     } catch {
-      // Transient network error: keep existing refresh token so user stays logged in once back online
+      // Transient network error: keep session hint so user stays logged in once back online
       return null;
-    } finally {
-      inflightRefresh = null;
     }
-  })();
+  };
+
+  if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
+    return navigator.locks.request('gratoz_auth_refresh', execute);
+  }
+  return execute();
+}
+
+async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  if (inflightRefresh) {
+    return inflightRefresh;
+  }
+
+  const sessionExpiresAt = getSessionExpiresAt();
+  if (sessionExpiresAt && Date.now() >= sessionExpiresAt) {
+    notifySessionExpired('expired');
+    return null;
+  }
+
+  inflightRefresh = performCrossTabRefresh().finally(() => {
+    inflightRefresh = null;
+  });
 
   return inflightRefresh;
 }
@@ -420,7 +530,7 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
 export async function ensureFreshAccessToken(): Promise<string | null> {
   const sessionExpiresAt = getSessionExpiresAt();
   if (sessionExpiresAt && Date.now() >= sessionExpiresAt) {
-    if (getAuthToken() || getRefreshToken()) {
+    if (hasActiveSessionHint()) {
       notifySessionExpired('expired');
     }
     return null;
@@ -434,20 +544,26 @@ export async function apiRequest<T>(
   _retried = false
 ): Promise<T> {
   let token = getAuthToken();
-  const refreshToken = getRefreshToken();
+  const hasHint = hasActiveSessionHint();
   const sessionExpiresAt = getSessionExpiresAt();
   const isAuthEndpoint = SKIP_REFRESH_PREFIXES.some((prefix) => path.startsWith(prefix));
 
   // Enforce hard Web session deadline in real time before sending requests
-  if (!isAuthEndpoint && (token || refreshToken) && sessionExpiresAt && Date.now() >= sessionExpiresAt) {
+  if (!isAuthEndpoint && hasHint && sessionExpiresAt && Date.now() >= sessionExpiresAt) {
     notifySessionExpired('expired');
     token = null;
+  }
+
+  // On page reload (in-memory token empty) with active HttpOnly cookie session, hydrate access token silently first
+  if (!isAuthEndpoint && !token && hasHint && !_retried) {
+    token = await refreshAccessTokenSingleFlight();
   }
 
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Gratoz-Device-Id': getOrCreateDeviceId(),
+    ...(USE_COOKIE_AUTH ? { 'X-Gratoz-Cookie-Auth': '1' } : {}),
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers as Record<string, string> | undefined),
   };
@@ -460,6 +576,7 @@ export async function apiRequest<T>(
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
+      credentials: 'include',
       headers,
     });
   } catch (err) {
@@ -470,13 +587,13 @@ export async function apiRequest<T>(
   }
 
   if (response.status === 401 && !isAuthEndpoint) {
-    if (!_retried && getRefreshToken()) {
+    if (!_retried && hasActiveSessionHint()) {
       const newAccessToken = await refreshAccessTokenSingleFlight();
       if (newAccessToken) {
         return apiRequest<T>(path, options, true);
       }
-    } else if (token && !getRefreshToken()) {
-      // Stale/legacy access token rejected with no refresh token -> real-time auto-logout
+    } else if (token && !hasActiveSessionHint()) {
+      // Stale access token rejected with no active refresh cookie -> real-time auto-logout
       notifySessionExpired('expired');
     }
   }

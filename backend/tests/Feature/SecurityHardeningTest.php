@@ -1777,4 +1777,76 @@ class SecurityHardeningTest extends TestCase
         $sitemap = $this->get('/sitemap.xml')->assertOk();
         $this->assertCount(0, $sitemap->headers->getCookies());
     }
+
+    public function test_web_cookie_auth_issues_httponly_refresh_cookie_rotates_and_clears_on_logout(): void
+    {
+        $deviceId = 'web-cookie-device-0001-abcdef123456';
+
+        $login = $this->withHeaders([
+            'X-Gratoz-Device-Id' => $deviceId,
+            'X-Gratoz-Cookie-Auth' => '1',
+        ])->postJson('/api/v1/auth/login', [
+            'identifier' => 'budi@gmail.com',
+            'password' => 'password',
+            'client_platform' => 'web',
+            'privacy_consent' => true,
+        ])->assertOk()
+            ->assertJsonPath('refresh_token_mode', 'http_only_cookie')
+            ->assertJsonMissingPath('refresh_token');
+
+        $accessToken1 = (string) $login->json('access_token');
+        $this->assertNotSame('', $accessToken1);
+
+        $cookies = $login->headers->getCookies();
+        $rtCookie1 = collect($cookies)->first(fn ($c) => $c->getName() === 'gratoz_rt');
+        $this->assertNotNull($rtCookie1);
+        $this->assertTrue($rtCookie1->isHttpOnly());
+        $this->assertSame('/api/v1/auth', $rtCookie1->getPath());
+        $this->assertSame('lax', strtolower((string) $rtCookie1->getSameSite()));
+        $rtValue1 = (string) $rtCookie1->getValue();
+        $this->assertStringStartsWith('grz_rt_', $rtValue1);
+
+        // Refresh using ONLY the HttpOnly cookie (no refresh_token in JSON body)
+        $refreshed = $this->withCredentials()
+            ->withUnencryptedCookie('gratoz_rt', $rtValue1)
+            ->withHeaders([
+                'X-Gratoz-Device-Id' => $deviceId,
+                'X-Gratoz-Cookie-Auth' => '1',
+            ])
+            ->postJson('/api/v1/auth/refresh', ['client_platform' => 'web'])
+            ->assertOk()
+            ->assertJsonPath('refresh_token_mode', 'http_only_cookie')
+            ->assertJsonMissingPath('refresh_token');
+
+        $accessToken2 = (string) $refreshed->json('access_token');
+        $rtCookie2 = collect($refreshed->headers->getCookies())->first(fn ($c) => $c->getName() === 'gratoz_rt');
+        $this->assertNotNull($rtCookie2);
+        $rtValue2 = (string) $rtCookie2->getValue();
+        $this->assertNotSame($rtValue1, $rtValue2);
+
+        // Logout with cookie clears the HttpOnly cookie and revokes the session
+        $logout = $this->withCredentials()
+            ->withUnencryptedCookie('gratoz_rt', $rtValue2)
+            ->withHeaders([
+                'Authorization' => "Bearer {$accessToken2}",
+                'X-Gratoz-Device-Id' => $deviceId,
+                'X-Gratoz-Cookie-Auth' => '1',
+            ])
+            ->postJson('/api/v1/auth/logout')
+            ->assertOk();
+
+        $clearedCookie = collect($logout->headers->getCookies())->first(fn ($c) => $c->getName() === 'gratoz_rt');
+        $this->assertNotNull($clearedCookie);
+        $this->assertSame('', (string) $clearedCookie->getValue());
+
+        // Reusing revoked cookie is rejected with 401
+        $this->withCredentials()
+            ->withUnencryptedCookie('gratoz_rt', $rtValue2)
+            ->withHeaders([
+                'X-Gratoz-Device-Id' => $deviceId,
+                'X-Gratoz-Cookie-Auth' => '1',
+            ])
+            ->postJson('/api/v1/auth/refresh', ['client_platform' => 'web'])
+            ->assertStatus(401);
+    }
 }

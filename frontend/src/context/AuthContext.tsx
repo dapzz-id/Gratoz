@@ -2,14 +2,14 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import {
+  AUTH_SESSION_HINT_KEY,
   ApiError,
-  REFRESH_TOKEN_STORAGE_KEY,
   SESSION_EXPIRED_EVENT,
   SESSION_UPDATED_EVENT,
-  TOKEN_STORAGE_KEY,
   USER_STORAGE_KEY,
   type SessionDeadlinePayload,
   apiRequest,
+  broadcastSessionSync,
   clearStoredAuthSession,
   ensureFreshAccessToken,
   getAccessExpiresAt,
@@ -17,8 +17,12 @@ import {
   getCachedUser,
   getRefreshToken,
   getSessionExpiresAt,
+  hasActiveSessionHint,
   saveSessionDeadlines,
+  setAuthSessionHint,
+  setAuthToken,
   setCachedUser,
+  setRefreshToken,
 } from '../api/client';
 import type { User } from '../types/gratoz';
 import { signOutFirebase } from '../lib/firebase';
@@ -163,14 +167,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearStoredAuthSession();
       return null;
     }
-    return getAuthToken() || getRefreshToken() ? getCachedUser() : null;
+    return hasActiveSessionHint() ? getCachedUser() : null;
   });
   const [loading, setLoading] = useState<boolean>(() =>
-    Boolean((getAuthToken() || getRefreshToken()) && !getCachedUser())
+    Boolean(hasActiveSessionHint() && !getCachedUser())
   );
   const [fallbackCity, setFallbackCity] = useState<string>(() => {
     if (initialLoc?.explicit && initialLoc.city) return initialLoc.city;
-    const cached = getAuthToken() ? getCachedUser() : null;
+    const cached = hasActiveSessionHint() ? getCachedUser() : null;
     return cached?.city || initialLoc?.city || 'Bekasi';
   });
   const [locationMode, setLocationMode] = useState<'realtime' | 'manual'>(() =>
@@ -585,20 +589,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       refreshToken?: string | null,
       sessionMeta?: SessionDeadlinePayload | null
     ) => {
-      try {
-        localStorage.setItem(TOKEN_STORAGE_KEY, token);
-        if (refreshToken !== undefined) {
-          if (refreshToken) {
-            localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
-          } else {
-            localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
-          }
-        }
-        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
-      } catch {
-        // ignore storage errors
+      setAuthToken(token);
+      if (refreshToken !== undefined) {
+        setRefreshToken(refreshToken);
       }
+      setAuthSessionHint(true);
+      setCachedUser(nextUser);
       saveSessionDeadlines(sessionMeta);
+      broadcastSessionSync(token, nextUser);
       setUser(nextUser);
       setSessionSyncTick((t) => t + 1);
       // Do not overwrite a city/pin that the user explicitly picked before logging in
@@ -611,7 +609,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshUnreadNotifications = useCallback(async () => {
-    if (!getAuthToken() && !getRefreshToken()) {
+    if (!hasActiveSessionHint()) {
       setUnreadNotifications(0);
       prevUnreadRef.current = null;
       return;
@@ -653,7 +651,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return;
     }
-    if (!getAuthToken() && !getRefreshToken()) {
+    if (!hasActiveSessionHint()) {
       clearSession();
       setLoading(false);
       return;
@@ -721,10 +719,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const scheduleProactiveRefresh = () => {
       if (refreshTimer !== null) window.clearTimeout(refreshTimer);
-      const rt = getRefreshToken();
       const accessExp = getAccessExpiresAt();
       const sessionExp = getSessionExpiresAt();
-      if (!rt || !accessExp) return;
+      if (!hasActiveSessionHint() || !accessExp) return;
       if (sessionExp && Date.now() >= sessionExp) return;
 
       const triggerInMs = Math.max(5_000, accessExp - Date.now() - PROACTIVE_REFRESH_LEAD_MS);
@@ -763,10 +760,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Keep session synchronized across multiple browser tabs & silently refresh when tab regains focus
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === TOKEN_STORAGE_KEY || e.key === REFRESH_TOKEN_STORAGE_KEY || e.key === USER_STORAGE_KEY) {
-        const token = getAuthToken();
-        const refresh = getRefreshToken();
-        if (!token && !refresh) {
+      if (e.key === AUTH_SESSION_HINT_KEY || e.key === USER_STORAGE_KEY) {
+        if (!hasActiveSessionHint()) {
+          setAuthToken(null);
           setUser(null);
           setUnreadNotifications(0);
         } else {
@@ -788,16 +784,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const checkSessionFreshness = async () => {
       const exp = getSessionExpiresAt();
       if (exp && Date.now() >= exp) {
-        if (getAuthToken() || getRefreshToken() || userRef.current) {
+        if (hasActiveSessionHint() || userRef.current) {
           const wasSignedIn = Boolean(userRef.current);
           clearSession();
           if (wasSignedIn) dispatchAuthPrompt({ reason: 'expired' });
         }
         return;
       }
-      if (getAuthToken() || getRefreshToken()) {
+      if (hasActiveSessionHint()) {
         const accessExp = getAccessExpiresAt();
-        if (accessExp && Date.now() >= accessExp - PROACTIVE_REFRESH_LEAD_MS && getRefreshToken()) {
+        if (!getAuthToken() || (accessExp && Date.now() >= accessExp - PROACTIVE_REFRESH_LEAD_MS)) {
           await ensureFreshAccessToken();
         }
         await refreshUser();
@@ -815,7 +811,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     const onOnline = () => {
-      if (getAuthToken() || getRefreshToken()) {
+      if (hasActiveSessionHint()) {
         void checkSessionFreshness();
       }
     };
@@ -1007,7 +1003,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     try {
       const rt = getRefreshToken();
-      if (getAuthToken() || rt) {
+      if (hasActiveSessionHint()) {
         await apiRequest('/auth/logout', {
           method: 'POST',
           body: JSON.stringify(rt ? { refresh_token: rt } : {}),
@@ -1021,8 +1017,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Prevent flashing logged-out/login screens when a persisted token exists without a cached user snapshot yet
-  if (loading && (getAuthToken() || getRefreshToken()) && !user) {
+  // Prevent flashing logged-out/login screens when an active session exists without a cached user snapshot yet
+  if (loading && hasActiveSessionHint() && !user) {
     return (
       <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#F4F8F5] gap-3">
         <div className="w-10 h-10 rounded-full border-4 border-[#0B7A4B]/20 border-t-[#0B7A4B] animate-spin" />

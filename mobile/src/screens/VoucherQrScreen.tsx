@@ -17,6 +17,7 @@ import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePreventScreenCapture } from 'expo-screen-capture';
 import { safeOpenExternalUrl } from '../utils/safeUrl';
 import {
   ArrowLeft,
@@ -47,6 +48,7 @@ type Rt = RouteProp<RootStackParamList, 'VoucherQr'>;
 export function VoucherQrScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Rt>();
+  usePreventScreenCapture();
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
   const { id, justClaimed } = route.params;

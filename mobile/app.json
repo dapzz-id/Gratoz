@@ -261,7 +261,8 @@
         {
           "configureAndroidBackup": false
         }
-      ]
+      ],
+      "./plugins/withAndroidSecurityConfig"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

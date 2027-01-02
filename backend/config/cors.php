@@ -51,6 +51,7 @@ return [
         'X-Requested-With',
         'X-XSRF-TOKEN',
         'X-Gratoz-Device-Id',
+        'X-Gratoz-Cookie-Auth',
     ],
 
     'exposed_headers' => [
@@ -61,5 +62,5 @@ return [
 
     'max_age' => 600,
 
-    'supports_credentials' => false,
+    'supports_credentials' => true,
 ];
