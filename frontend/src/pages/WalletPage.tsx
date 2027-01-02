@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { ArrowLeft, ShieldCheck, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Lock, ShieldCheck, Wallet } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { WalletTopupModal, type WalletModalTab } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { dispatchAuthPrompt } from '../context/AuthPromptContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 
 const VALID_TABS: WalletModalTab[] = ['topup', 'pending', 'history'];
 
@@ -11,6 +12,9 @@ export function WalletPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, loading: authLoading } = useAuth();
+  const { isFeatureEnabled, getFeatureNotice, walletPolicyNote } = useFeatureFlags();
+  const topupEnabled = isFeatureEnabled('wallet_topup');
+  const topupNotice = getFeatureNotice('wallet_topup');
 
   const initialTab: WalletModalTab = useMemo(() => {
     const raw = searchParams.get('tab');
@@ -86,12 +90,31 @@ export function WalletPage() {
   }
 
   return (
-    <WalletTopupModal
-      open
-      variant="page"
-      backLabel={backLabel}
-      initialTab={initialTab}
-      onClose={() => navigate(returnTo)}
-    />
+    <div className="space-y-3">
+      {!topupEnabled && topupNotice && (
+        <div className="max-w-3xl mx-auto px-4 pt-4">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+            <div>
+              <p className="font-extrabold">Top-up Saldo Dinonaktifkan Sementara</p>
+              <p className="mt-0.5">{topupNotice}</p>
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="max-w-3xl mx-auto px-4 pt-3">
+        <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2 text-[11.5px] text-amber-900 flex items-center gap-2">
+          <Lock className="w-3.5 h-3.5 shrink-0 text-amber-700" />
+          <span>{walletPolicyNote}</span>
+        </div>
+      </div>
+      <WalletTopupModal
+        open
+        variant="page"
+        backLabel={backLabel}
+        initialTab={initialTab}
+        onClose={() => navigate(returnTo)}
+      />
+    </div>
   );
 }

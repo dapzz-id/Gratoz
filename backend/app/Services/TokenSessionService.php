@@ -244,10 +244,11 @@ class TokenSessionService
             }
 
             $user = User::find($rt->user_id);
-            if (! $user || ($user->account_status ?? 'active') === 'suspended') {
+            $blockReason = $user ? $user->resolveAccountBlockReason() : 'Akun tidak ditemukan.';
+            if (! $user || $blockReason !== null) {
                 $this->revokeFamily($rt->family_id);
 
-                return ['error' => 'Akun tidak aktif atau sedang ditangguhkan.'];
+                return ['error' => $blockReason ?: 'Akun tidak aktif atau sedang ditangguhkan.'];
             }
 
             if ($user->role === 'partner_staff') {

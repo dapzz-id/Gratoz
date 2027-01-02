@@ -142,7 +142,8 @@ export function BusinessPortalScreen() {
     user &&
       (user.role === 'partner_owner' ||
         user.role === 'partner_staff' ||
-        user.role === 'admin')
+        user.role === 'admin' ||
+        user.role === 'superadmin')
   );
   const isStaff = user?.role === 'partner_staff';
   const isOwner = user?.role === 'partner_owner';

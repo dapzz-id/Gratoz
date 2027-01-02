@@ -79,8 +79,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     Boolean(user) &&
     (user?.role === 'partner_owner' ||
       user?.role === 'partner_staff' ||
-      user?.role === 'admin');
-  const isAdminAuthorized = user?.role === 'admin';
+      user?.role === 'admin' ||
+      user?.role === 'superadmin');
+  const isAdminAuthorized = user?.role === 'admin' || user?.role === 'superadmin';
   const isStaffLoginRoute = location.pathname === '/business/staff-login';
   const isDarkPortalGate =
     isMobileView &&
@@ -104,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         location.pathname.startsWith('/marketing') ||
         (location.pathname.startsWith('/management') &&
           Boolean(user) &&
-          (user?.role === 'management' || user?.role === 'admin')) ||
+          (user?.role === 'management' || user?.role === 'admin' || user?.role === 'superadmin')) ||
         location.pathname.startsWith('/business') ||
         (location.pathname.startsWith('/admin') && isAdminAuthorized) ||
         location.pathname.startsWith('/vouchers/') ||

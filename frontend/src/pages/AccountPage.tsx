@@ -75,6 +75,8 @@ type AccountPanelKey = 'profile' | 'security' | 'verification' | 'points' | 'loc
 
 function getRolePillLabel(role?: string): string {
   switch (role) {
+    case 'superadmin':
+      return 'Super Admin GRATOZ';
     case 'admin':
       return 'Admin GRATOZ';
     case 'partner_owner':
@@ -479,7 +481,8 @@ export function AccountPage() {
     user.role === 'partner_staff' ||
     user.role === 'marketing' ||
     user.role === 'management' ||
-    user.role === 'admin';
+    user.role === 'admin' ||
+    user.role === 'superadmin';
 
   const PANEL_TITLES: Record<AccountPanelKey, string> = {
     profile: 'Profil Saya',
@@ -1251,7 +1254,7 @@ export function AccountPage() {
       {/* Conditional Portal Access (only shown for Mitra / Marketing / Management / Admin) */}
       {hasPortalAccess && (
         <div className="bg-white rounded-2xl border border-emerald-200/80 divide-y divide-slate-100 overflow-hidden shadow-2xs">
-          {(user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin') && (
+          {(user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin' || user.role === 'superadmin') && (
             <MenuRowLink
               icon={Building2}
               title="Portal GRATOZ Business"
@@ -1259,7 +1262,7 @@ export function AccountPage() {
               to="/business"
             />
           )}
-          {(user.role === 'marketing' || user.role === 'admin') && (
+          {(user.role === 'marketing' || user.role === 'admin' || user.role === 'superadmin') && (
             <MenuRowLink
               icon={Megaphone}
               title="Portal Marketing & Partnership"
@@ -1267,7 +1270,7 @@ export function AccountPage() {
               to="/marketing"
             />
           )}
-          {(user.role === 'management' || user.role === 'admin') && (
+          {(user.role === 'management' || user.role === 'admin' || user.role === 'superadmin') && (
             <MenuRowLink
               icon={BarChart3}
               title="Portal Executive Management"
@@ -1275,11 +1278,11 @@ export function AccountPage() {
               to="/management"
             />
           )}
-          {user.role === 'admin' && (
+          {(user.role === 'admin' || user.role === 'superadmin') && (
             <MenuRowLink
               icon={Shield}
-              title="Admin Operasional GRATOZ"
-              subtitle="Moderasi mitra, kategori & laporan"
+              title={user.role === 'superadmin' ? 'Super Admin GRATOZ' : 'Admin Operasional GRATOZ'}
+              subtitle="Moderasi user, feature flags, grafik & log"
               to="/admin"
             />
           )}
@@ -1408,17 +1411,17 @@ export function AccountPage() {
   );
 
   const portalShortcuts = [
-    ...(user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin'
+    ...(user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin' || user.role === 'superadmin'
       ? [{ to: '/business', icon: Building2, title: 'Portal GRATOZ Business', subtitle: 'Kelola penawaran, kuota, cabang & validasi kasir' }]
       : []),
-    ...(user.role === 'marketing' || user.role === 'admin'
+    ...(user.role === 'marketing' || user.role === 'admin' || user.role === 'superadmin'
       ? [{ to: '/marketing', icon: Megaphone, title: 'Portal Marketing & Partnership', subtitle: 'Akuisisi mitra, kampanye & promo' }]
       : []),
-    ...(user.role === 'management' || user.role === 'admin'
+    ...(user.role === 'management' || user.role === 'admin' || user.role === 'superadmin'
       ? [{ to: '/management', icon: BarChart3, title: 'Portal Executive Management', subtitle: 'Ringkasan performa & pertumbuhan' }]
       : []),
-    ...(user.role === 'admin'
-      ? [{ to: '/admin', icon: Shield, title: 'Admin Operasional GRATOZ', subtitle: 'Moderasi mitra, kategori & laporan' }]
+    ...(user.role === 'admin' || user.role === 'superadmin'
+      ? [{ to: '/admin', icon: Shield, title: user.role === 'superadmin' ? 'Super Admin GRATOZ' : 'Admin Operasional GRATOZ', subtitle: 'Moderasi user, feature flags, grafik & log' }]
       : []),
   ];
 

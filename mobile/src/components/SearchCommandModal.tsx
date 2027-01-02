@@ -312,7 +312,8 @@ export function SearchCommandModal({
     if (
       user?.role === 'partner_owner' ||
       user?.role === 'partner_staff' ||
-      user?.role === 'admin'
+      user?.role === 'admin' ||
+      user?.role === 'superadmin'
     ) {
       list.push({
         id: 'cmd-biz',

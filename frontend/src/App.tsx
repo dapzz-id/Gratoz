@@ -7,6 +7,7 @@ import { UserGuideProvider } from './components/UserGuideModal';
 import { AuthProvider } from './context/AuthContext';
 import { AuthPromptProvider } from './context/AuthPromptContext';
 import { ConfirmProvider } from './context/ConfirmContext';
+import { FeatureFlagProvider } from './context/FeatureFlagContext';
 import { ToastProvider } from './context/ToastContext';
 import { NativeBridge } from './native/NativeBridge';
 import { AccountPage } from './pages/AccountPage';
@@ -47,7 +48,8 @@ export function App() {
       <ToastProvider>
         <ConfirmProvider>
           <AuthProvider>
-            <AuthPromptProvider>
+            <FeatureFlagProvider>
+              <AuthPromptProvider>
               <UserGuideProvider>
                 <LiveUpdateWatcher />
               <Routes>
@@ -82,6 +84,7 @@ export function App() {
               </Routes>
             </UserGuideProvider>
           </AuthPromptProvider>
+          </FeatureFlagProvider>
         </AuthProvider>
         </ConfirmProvider>
       </ToastProvider>

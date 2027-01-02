@@ -169,7 +169,7 @@ export function AuthScreen() {
       navigation.replace('MarketingPortal');
     } else if (role === 'management') {
       navigation.replace('ManagementPortal');
-    } else if (role === 'admin') {
+    } else if (role === 'admin' || role === 'superadmin') {
       navigation.replace('AdminPortal');
     } else {
       navigation.navigate('MainTabs', { screen: 'HomeTab' });

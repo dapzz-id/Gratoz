@@ -1044,6 +1044,10 @@ class OperationsController extends Controller
 
     private function ensureRole(object $user, array $allowed): void
     {
+        if (in_array('admin', $allowed, true) && ! in_array('superadmin', $allowed, true)) {
+            $allowed[] = 'superadmin';
+        }
+
         if (! in_array($user->role, $allowed, true)) {
             abort(403, 'Akses ditolak untuk modul operasional ini.');
         }

@@ -476,6 +476,60 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       { label: 'Pusat Bantuan', to: '/help' },
     ],
   },
+
+  superadmin: {
+    role: 'superadmin',
+    shortLabel: 'Super Admin',
+    title: 'Panduan Super Admin GRATOZ',
+    subtitle: 'Otoritas tertinggi untuk kontrol user lintas role, feature flags (publik/tester/maintenance), analitik profit & log sistem.',
+    badgeLabel: 'SUPER ADMIN',
+    accentHex: '#6D28D9',
+    headerGradient: 'linear-gradient(135deg, #2E1065 0%, #044B2F 60%, #0B7A4B 100%)',
+    overview:
+      'Super Admin memegang kendali penuh atas ekosistem GRATOZ, termasuk pengelolaan seluruh akun (termasuk Admin & Super Admin), pengaturan izin fitur (Feature Flags) untuk publik maupun tim tester/developer, pemantauan grafik pertumbuhan user, profit voucher & top-up net, serta audit dan system error logs.',
+    quickSteps: [
+      {
+        title: 'Pantau Grafik Pertumbuhan & Profit Net',
+        description:
+          'Buka tab Laporan > Grafik & Profit untuk melihat penambahan user per bulan/tahun, keuntungan pembelian voucher, keuntungan top-up saldo (net), saldo terkunci non-payout, serta telemetri developer.',
+      },
+      {
+        title: 'Kelola Semua User (CRUD, Suspend Waktu, Ban, Hapus)',
+        description:
+          'Buka tab Transaksi > Semua User untuk menambah, mengedit role, menerapkan penangguhan berjangka waktu (otomatis aktif kembali saat selesai), memblokir permanen, atau menghapus akun secara aman tanpa merusak ledger.',
+      },
+      {
+        title: 'Atur Feature Flags (Publik / Tester & Dev / Nonaktif)',
+        description:
+          'Buka tab Laporan > Izin Fitur untuk menonaktifkan fitur yang bermasalah bagi publik atau membuka fitur baru secara eksklusif bagi akun tester & developer tertentu sebelum rilis massal.',
+      },
+      {
+        title: 'Audit Jejak Aktivitas & System Logs',
+        description:
+          'Pantau Jejak Audit dan Log Sistem (laravel.log tersensor) untuk mendeteksi anomali keamanan, blokir anti-fraud, dan error teknis secara cepat.',
+      },
+    ],
+    sections: [
+      {
+        title: 'Hierarki Keamanan & Kebijakan Saldo',
+        items: [
+          'Hanya Super Admin yang dapat membuat, mengubah, memoderasi, atau menghapus akun Admin & Super Admin lain.',
+          'Saldo member bersifat tertutup (non-payout / tidak dapat dicairkan) dan hanya digunakan untuk klaim voucher GRATOZ.',
+          'Penghapusan akun dilakukan dengan anonimisasi PII sambil mempertahankan immutability ledger transaksi & audit log.',
+        ],
+      },
+    ],
+    tips: [
+      'Uji fitur baru pada mode Tester/Dev Only terlebih dahulu sebelum mengubahnya menjadi Publik.',
+      'Simpan minimal 2 akun Super Admin aktif atau gunakan password manager terenkripsi untuk mencegah kehilangan akses.',
+    ],
+    shortcuts: [
+      { label: 'Portal Super Admin', to: '/admin' },
+      { label: 'Portal Business', to: '/business' },
+      { label: 'Portal Marketing', to: '/marketing' },
+      { label: 'Portal Management', to: '/management' },
+    ],
+  },
 };
 
 export const ALL_ROLE_ORDER: UserRole[] = [
@@ -485,10 +539,12 @@ export const ALL_ROLE_ORDER: UserRole[] = [
   'marketing',
   'management',
   'admin',
+  'superadmin',
 ];
 
 export function getAllowedGuideRoles(role: UserRole): UserRole[] {
   switch (role) {
+    case 'superadmin':
     case 'admin':
     case 'management':
       return ALL_ROLE_ORDER;

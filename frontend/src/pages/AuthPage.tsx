@@ -244,7 +244,7 @@ export function AuthPage() {
         navigate('/marketing');
       } else if (loggedUser.role === 'management') {
         navigate('/management');
-      } else if (loggedUser.role === 'admin') {
+      } else if (loggedUser.role === 'admin' || loggedUser.role === 'superadmin') {
         navigate('/admin');
       } else {
         navigate('/');
@@ -481,7 +481,7 @@ export function AuthPage() {
       }
       showToast(`Masuk sebagai ${loggedUser.name}`, 'success');
       navigate(
-        loggedUser.role === 'admin'
+        loggedUser.role === 'admin' || loggedUser.role === 'superadmin'
           ? '/admin'
           : loggedUser.role === 'partner_owner' || loggedUser.role === 'partner_staff'
           ? '/business'

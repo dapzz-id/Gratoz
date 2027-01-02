@@ -14,15 +14,20 @@ class EnsureActiveAccount
     {
         $user = $request->user();
 
-        if ($user && ($user->account_status ?? 'active') === 'suspended') {
-            $user->currentAccessToken()?->delete();
-            RefreshToken::where('user_id', $user->id)
-                ->whereNull('revoked_at')
-                ->update(['revoked_at' => now()]);
+        if ($user) {
+            $blockReason = $user->resolveAccountBlockReason();
+            if ($blockReason !== null) {
+                $user->currentAccessToken()?->delete();
+                RefreshToken::where('user_id', $user->id)
+                    ->whereNull('revoked_at')
+                    ->update(['revoked_at' => now()]);
 
-            return response()->json([
-                'message' => 'Akun Anda sedang ditangguhkan oleh Admin GRATOZ. Sesi dihentikan.',
-            ], 403);
+                return response()->json([
+                    'message' => $blockReason,
+                    'account_status' => $user->account_status,
+                    'suspended_until' => $user->suspended_until?->toIso8601String(),
+                ], 403);
+            }
         }
 
         if ($user) {

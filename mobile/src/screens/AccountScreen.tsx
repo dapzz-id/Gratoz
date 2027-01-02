@@ -656,7 +656,8 @@ export function AccountScreen() {
     user.role === 'partner_staff' ||
     user.role === 'marketing' ||
     user.role === 'management' ||
-    user.role === 'admin';
+    user.role === 'admin' ||
+    user.role === 'superadmin';
 
   const MenuRow = ({
     Icon,
@@ -984,7 +985,8 @@ export function AccountScreen() {
             <View style={[styles.groupCard, { borderColor: COLORS.emerald200 }]}>
               {(user.role === 'partner_owner' ||
                 user.role === 'partner_staff' ||
-                user.role === 'admin') && (
+                user.role === 'admin' ||
+                user.role === 'superadmin') && (
                 <MenuRow
                   Icon={Building2}
                   title="Portal GRATOZ Business"
@@ -992,7 +994,7 @@ export function AccountScreen() {
                   onPress={() => navigation.navigate('BusinessPortal')}
                 />
               )}
-              {(user.role === 'marketing' || user.role === 'admin') && (
+              {(user.role === 'marketing' || user.role === 'admin' || user.role === 'superadmin') && (
                 <MenuRow
                   divider
                   Icon={Megaphone}
@@ -1001,7 +1003,7 @@ export function AccountScreen() {
                   onPress={() => navigation.navigate('MarketingPortal')}
                 />
               )}
-              {(user.role === 'management' || user.role === 'admin') && (
+              {(user.role === 'management' || user.role === 'admin' || user.role === 'superadmin') && (
                 <MenuRow
                   divider
                   Icon={BarChart3}
@@ -1010,12 +1012,12 @@ export function AccountScreen() {
                   onPress={() => navigation.navigate('ManagementPortal')}
                 />
               )}
-              {user.role === 'admin' && (
+              {(user.role === 'admin' || user.role === 'superadmin') && (
                 <MenuRow
                   divider
                   Icon={Shield}
-                  title="Admin Operasional GRATOZ"
-                  subtitle="Moderasi mitra, kategori & laporan"
+                  title={user.role === 'superadmin' ? 'Super Admin GRATOZ' : 'Admin Operasional GRATOZ'}
+                  subtitle="Moderasi user, feature flags, grafik & log"
                   onPress={() => navigation.navigate('AdminPortal')}
                 />
               )}

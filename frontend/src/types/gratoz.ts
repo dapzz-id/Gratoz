@@ -4,7 +4,12 @@ export type UserRole =
   | 'partner_staff'
   | 'marketing'
   | 'management'
-  | 'admin';
+  | 'admin'
+  | 'superadmin';
+
+export function isAdminRole(role?: UserRole | string | null): boolean {
+  return role === 'admin' || role === 'superadmin';
+}
 
 export interface PartnerSummary {
   id: number;
@@ -103,7 +108,11 @@ export interface User {
   microsoft_email?: string | null;
   github_linked?: boolean;
   github_email?: string | null;
-  account_status?: 'active' | 'restricted' | 'suspended';
+  account_status?: 'active' | 'restricted' | 'suspended' | 'banned' | 'deleted';
+  suspended_until?: string | null;
+  banned_at?: string | null;
+  ban_reason?: string | null;
+  is_superadmin?: boolean;
   wallet_balance?: number;
   privacy_consent_at?: string | null;
   terms_accepted_at?: string | null;
@@ -576,4 +585,146 @@ export interface StrategicDecision {
   status: 'proposed' | 'approved' | 'monitoring' | 'archived';
   decided_at: string | null;
   decided_by?: { id: number; name: string; role: string } | null;
+}
+
+export interface ResolvedFeatureFlag {
+  key: string;
+  name: string;
+  category: string;
+  enabled: boolean;
+  access_mode: 'public' | 'allowlist' | 'disabled';
+  is_beta_access: boolean;
+  maintenance_message: string | null;
+}
+
+export interface AdminFeatureFlag {
+  id: number;
+  key: string;
+  name: string;
+  description: string | null;
+  category: string;
+  access_mode: 'public' | 'allowlist' | 'disabled';
+  allowed_roles: UserRole[];
+  allowed_user_ids: number[];
+  allowed_users: Array<{ id: number; name: string; email: string | null; role: UserRole }>;
+  allowed_emails: string[];
+  maintenance_message: string | null;
+  effective_for_me: boolean;
+  updated_by: { id: number; name: string; role: UserRole } | null;
+  updated_at: string | null;
+}
+
+export interface AdminManagedUser {
+  id: number;
+  uid?: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  role: UserRole;
+  member_number: string | null;
+  city: string | null;
+  is_verified: boolean;
+  email_verified: boolean;
+  account_status: 'active' | 'restricted' | 'suspended' | 'banned' | 'deleted';
+  suspended_until: string | null;
+  banned_at: string | null;
+  ban_reason: string | null;
+  risk_note: string | null;
+  wallet_balance: number;
+  vouchers_count: number;
+  owned_partners_count: number;
+  auth_provider: string;
+  created_at: string | null;
+  deleted_at: string | null;
+}
+
+export interface AdminUsersResponse {
+  users: AdminManagedUser[];
+  summary: {
+    total: number;
+    active: number;
+    restricted: number;
+    suspended: number;
+    banned: number;
+    deleted: number;
+    by_role: Record<string, number>;
+  };
+  actor_is_superadmin: boolean;
+}
+
+export interface AdminAnalyticsSeriesPoint {
+  key: string;
+  label: string;
+  new_users: number;
+  cumulative_users: number;
+  voucher_claims: number;
+  voucher_redeemed: number;
+  voucher_revenue_gross: number;
+  voucher_refunds: number;
+  voucher_profit_net: number;
+  topup_gross: number;
+  topup_credited: number;
+  topup_fee: number;
+  topup_net: number;
+  topup_count: number;
+}
+
+export interface AdminAnalyticsResponse {
+  granularity: 'monthly' | 'yearly';
+  kpi: {
+    total_users: number;
+    active_users: number;
+    suspended_users: number;
+    banned_users: number;
+    new_users_this_month: number;
+    new_users_last_month: number;
+    user_growth_mom_pct: number;
+    new_users_this_year: number;
+    new_users_last_year: number;
+    user_growth_yoy_pct: number;
+    voucher_claims_total: number;
+    voucher_redeemed_total: number;
+    voucher_revenue_gross: number;
+    voucher_refunds: number;
+    voucher_profit_net: number;
+    topup_gross_total: number;
+    topup_credited_total: number;
+    topup_gateway_fee_total: number;
+    topup_net_total: number;
+    topup_paid_count: number;
+    topup_pending_count: number;
+    total_user_wallet_balance: number;
+    payout_enabled: boolean;
+    payout_policy_note: string;
+    total_partners: number;
+    active_partners: number;
+  };
+  developer_telemetry: {
+    security_blocks_30d: number;
+    active_sessions_count: number;
+    disabled_features_count: number;
+    allowlist_features_count: number;
+    recent_error_logs_count: number;
+    db_driver: string;
+    app_env: string;
+    php_version: string;
+    laravel_version: string;
+  };
+  role_breakdown: Record<string, number>;
+  series: AdminAnalyticsSeriesPoint[];
+}
+
+export interface AdminSystemLogEntry {
+  timestamp: string;
+  environment: string;
+  level: string;
+  message: string;
+}
+
+export interface AdminSystemLogsResponse {
+  entries: AdminSystemLogEntry[];
+  file_size_bytes: number;
+  error_count: number;
+  warning_count: number;
+  info_count: number;
 }

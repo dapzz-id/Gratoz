@@ -667,6 +667,8 @@ export function HomeScreen() {
       ? 'Mitra'
       : user?.role === 'partner_staff'
       ? 'Kasir'
+      : user?.role === 'superadmin'
+      ? 'Super Admin'
       : user?.role === 'admin'
       ? 'Admin'
       : user?.role === 'marketing'
@@ -691,7 +693,7 @@ export function HomeScreen() {
     const orderedCats = sortCategoriesActiveFirst(categories, MEMBER_CAT_ORDER);
     const gratozPoints = (memberSummary?.usedVouchers ?? 0) * 50;
 
-    const isAdmin = user.role === 'admin';
+    const isAdmin = user.role === 'admin' || user.role === 'superadmin';
     const isOwner = user.role === 'partner_owner';
     const isStaff = user.role === 'partner_staff';
     const isMarketing = user.role === 'marketing';
@@ -1519,7 +1521,7 @@ export function HomeScreen() {
                   PORTAL MITRA & OPERASIONAL
                 </Text>
 
-                {(user.role === 'marketing' || user.role === 'admin') && (
+                {(user.role === 'marketing' || user.role === 'admin' || user.role === 'superadmin') && (
                   <TouchableOpacity
                     onPress={() => {
                       setMemberDrawerOpen(false);
@@ -1533,7 +1535,7 @@ export function HomeScreen() {
                     </Text>
                   </TouchableOpacity>
                 )}
-                {(user.role === 'management' || user.role === 'admin') && (
+                {(user.role === 'management' || user.role === 'admin' || user.role === 'superadmin') && (
                   <TouchableOpacity
                     onPress={() => {
                       setMemberDrawerOpen(false);
@@ -1567,7 +1569,7 @@ export function HomeScreen() {
                   <QrCode size={16} color={COLORS.green} />
                   <Text style={styles.drawerLinkText}>Login Staff Mitra</Text>
                 </TouchableOpacity>
-                {user.role === 'admin' && (
+                {(user.role === 'admin' || user.role === 'superadmin') && (
                   <TouchableOpacity
                     onPress={() => {
                       setMemberDrawerOpen(false);

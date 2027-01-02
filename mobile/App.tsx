@@ -14,6 +14,7 @@ import { CustomTabBar } from './src/components/CustomTabBar';
 import { LegalConsentModal } from './src/components/LegalConsentModal';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { MobileAuthPromptHost } from './src/context/AuthPromptContext';
+import { FeatureFlagProvider } from './src/context/FeatureFlagContext';
 import { ToastProvider } from './src/context/ToastContext';
 import type { MainTabParamList, RootStackParamList } from './src/navigation/types';
 import { AccountScreen } from './src/screens/AccountScreen';
@@ -135,6 +136,7 @@ export default function App() {
     <SafeAreaProvider>
       <ToastProvider>
         <AuthProvider>
+          <FeatureFlagProvider>
           <NavigationContainer ref={navigationRef} linking={linking}>
             <StatusBar style="dark" />
             <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -160,6 +162,7 @@ export default function App() {
             <MandatoryConsentGate />
             <MobileAuthPromptHost navigationRef={navigationRef} />
           </NavigationContainer>
+          </FeatureFlagProvider>
         </AuthProvider>
       </ToastProvider>
     </SafeAreaProvider>

@@ -242,7 +242,7 @@ export function CommandPaletteModal() {
       },
     ];
 
-    if (user?.role === 'partner_owner' || user?.role === 'partner_staff' || user?.role === 'admin') {
+    if (user?.role === 'partner_owner' || user?.role === 'partner_staff' || user?.role === 'admin' || user?.role === 'superadmin') {
       base.push({
         id: 'cmd-business',
         title: 'Portal Mitra & Kasir (Business)',

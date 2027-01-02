@@ -104,7 +104,7 @@ class MemberVoucherController extends Controller
 
     public function show(Request $request, Voucher $voucher): JsonResponse
     {
-        if ($voucher->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
+        if ($voucher->user_id !== $request->user()->id && ! $request->user()->isAdmin()) {
             abort(404, 'Voucher tidak ditemukan.');
         }
 

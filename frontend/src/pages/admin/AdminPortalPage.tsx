@@ -17,6 +17,7 @@ import {
   EyeOff,
   FileSearch,
   FileText,
+  FlaskConical,
   Gift,
   Handshake,
   Home,
@@ -33,9 +34,11 @@ import {
   ShieldCheck,
   Star,
   Store,
+  Terminal,
   Ticket,
   TrendingUp,
   User,
+  UserCog,
   UserPlus,
   Users,
   X,
@@ -75,6 +78,10 @@ import {
   type AdminRolesSummary,
 } from '../../components/admin/AdminRolesAccessView';
 import { AdminSystemSettingsView } from '../../components/admin/AdminSystemSettingsView';
+import { AdminAnalyticsView } from '../../components/admin/AdminAnalyticsView';
+import { AdminUserManagementView } from '../../components/admin/AdminUserManagementView';
+import { AdminFeatureFlagsView } from '../../components/admin/AdminFeatureFlagsView';
+import { AdminSystemLogsView } from '../../components/admin/AdminSystemLogsView';
 import {
   AdminPartnerApplicationsView,
   type AdminPartnerRow,
@@ -88,13 +95,14 @@ import {
 import { downloadCsv } from '../../components/marketing/MarketingTypes';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import type {
-  AdminOverviewResponse,
-  AppFeedback,
-  AuditLogEntry,
-  Category,
-  Offer,
-  SupportTicket,
+import {
+  isAdminRole,
+  type AdminOverviewResponse,
+  type AppFeedback,
+  type AuditLogEntry,
+  type Category,
+  type Offer,
+  type SupportTicket,
 } from '../../types/gratoz';
 import { formatDateTimeId, formatRupiah } from '../../utils/format';
 
@@ -109,8 +117,8 @@ type AdminTab =
 
 type VerifikasiSubTab = 'offers' | 'tickets' | 'feedbacks';
 type ProgramSubTab = 'offers' | 'categories' | 'banners';
-type TransaksiSubTab = 'transactions' | 'members';
-type LaporanSubTab = 'summary' | 'audit' | 'roles' | 'settings';
+type TransaksiSubTab = 'transactions' | 'all_users' | 'members';
+type LaporanSubTab = 'analytics' | 'summary' | 'features' | 'audit' | 'system_logs' | 'roles' | 'settings';
 
 type AdminMemberRow = AdminMemberItem;
 
@@ -138,12 +146,13 @@ export function AdminPortalPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = isAdminRole(user?.role);
+  const isSuperAdmin = user?.role === 'superadmin';
   const [tab, setTab] = useState<AdminTab>('dashboard');
   const [verifikasiSub, setVerifikasiSub] = useState<VerifikasiSubTab>('offers');
   const [programSub, setProgramSub] = useState<ProgramSubTab>('offers');
   const [transaksiSub, setTransaksiSub] = useState<TransaksiSubTab>('transactions');
-  const [laporanSub, setLaporanSub] = useState<LaporanSubTab>('summary');
+  const [laporanSub, setLaporanSub] = useState<LaporanSubTab>('analytics');
   const [trendMetric, setTrendMetric] = useState<'used' | 'claimed'>('used');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [desktopHeroSlot, setDesktopHeroSlot] = useState<HTMLDivElement | null>(null);
@@ -1832,6 +1841,18 @@ export function AdminPortalPage() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setTransaksiSub('all_users')}
+                    className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition ${
+                      transaksiSub === 'all_users'
+                        ? 'bg-[#044B2F] text-white shadow-xs'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <UserCog className="w-3.5 h-3.5" />
+                    Semua User (CRUD / Suspend / Ban)
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setTransaksiSub('members')}
                     className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition ${
                       transaksiSub === 'members'
@@ -1903,6 +1924,8 @@ export function AdminPortalPage() {
                       </div>
                     )}
                   </div>
+                ) : transaksiSub === 'all_users' ? (
+                  <AdminUserManagementView />
                 ) : (
                   <AdminMembersView
                     members={members}
@@ -1920,8 +1943,11 @@ export function AdminPortalPage() {
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                     {[
-                      { id: 'summary' as const, label: 'Ringkasan KPI', icon: BarChart3 },
+                      { id: 'analytics' as const, label: 'Grafik & Profit', icon: TrendingUp },
+                      { id: 'features' as const, label: 'Izin Fitur', icon: FlaskConical },
                       { id: 'audit' as const, label: 'Jejak Audit', icon: FileSearch },
+                      { id: 'system_logs' as const, label: 'Log Sistem', icon: Terminal },
+                      { id: 'summary' as const, label: 'Ringkasan KPI', icon: BarChart3 },
                       { id: 'roles' as const, label: 'Hak Akses', icon: Lock },
                       { id: 'settings' as const, label: 'Pengaturan', icon: Settings },
                     ].map((sub) => {
@@ -1952,6 +1978,21 @@ export function AdminPortalPage() {
                     Unduh CSV
                   </button>
                 </div>
+
+                {laporanSub === 'analytics' && (
+                  <AdminAnalyticsView
+                    onOpenUsers={() => {
+                      setTransaksiSub('all_users');
+                      setTab('transaksi');
+                    }}
+                    onOpenFeatureFlags={() => setLaporanSub('features')}
+                    onOpenLogs={() => setLaporanSub('system_logs')}
+                  />
+                )}
+
+                {laporanSub === 'features' && <AdminFeatureFlagsView />}
+
+                {laporanSub === 'system_logs' && <AdminSystemLogsView />}
 
                 {laporanSub === 'summary' && overview && (
                   <div className={`grid gap-3 ${isMobileView ? 'grid-cols-1' : 'grid-cols-4'}`}>
@@ -2059,7 +2100,9 @@ export function AdminPortalPage() {
                   </button>
                 </div>
                 <div className="pt-2 border-t border-white/15">
-                  <p className="text-xs font-extrabold">Admin Operasional</p>
+                  <p className="text-xs font-extrabold">
+                    {isSuperAdmin ? 'Super Admin GRATOZ' : 'Admin Operasional'}
+                  </p>
                   <p className="text-[10.5px] text-emerald-100 truncate">{user?.name}</p>
                 </div>
               </div>
@@ -2096,6 +2139,54 @@ export function AdminPortalPage() {
                 >
                   <MessageSquareWarning className="w-4 h-4 text-slate-400" />
                   Keluhan &amp; Pengaduan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTransaksiSub('all_users');
+                    setTab('transaksi');
+                    setDrawerOpen(false);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  <UserCog className="w-4 h-4 text-slate-400" />
+                  Kelola Semua User
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLaporanSub('analytics');
+                    setTab('laporan');
+                    setDrawerOpen(false);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  <TrendingUp className="w-4 h-4 text-slate-400" />
+                  Grafik &amp; Profit Net
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLaporanSub('features');
+                    setTab('laporan');
+                    setDrawerOpen(false);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  <FlaskConical className="w-4 h-4 text-slate-400" />
+                  Izin Fitur (Feature Flags)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLaporanSub('system_logs');
+                    setTab('laporan');
+                    setDrawerOpen(false);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  <Terminal className="w-4 h-4 text-slate-400" />
+                  Log Sistem (Dev)
                 </button>
                 <button
                   type="button"

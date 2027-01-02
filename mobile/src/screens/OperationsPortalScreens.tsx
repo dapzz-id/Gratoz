@@ -145,7 +145,7 @@ export function MarketingPortalScreen() {
   const [savingCamp, setSavingCamp] = useState(false);
 
   const authorized = Boolean(
-    user && (user.role === 'marketing' || user.role === 'admin')
+    user && (user.role === 'marketing' || user.role === 'admin' || user.role === 'superadmin')
   );
 
   const load = useCallback(async () => {
@@ -689,7 +689,7 @@ export function ManagementPortalScreen() {
   const [savingDec, setSavingDec] = useState(false);
 
   const authorized = Boolean(
-    user && (user.role === 'management' || user.role === 'admin')
+    user && (user.role === 'management' || user.role === 'admin' || user.role === 'superadmin')
   );
 
   const load = useCallback(async () => {

@@ -577,7 +577,7 @@ class CatalogController extends Controller
         if (! $user) {
             return false;
         }
-        if ($user->role === 'admin') {
+        if ($user->isAdmin()) {
             return true;
         }
         if ($user->role === 'partner_owner') {

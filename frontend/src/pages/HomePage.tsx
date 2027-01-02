@@ -1199,6 +1199,8 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
         ? 'Mitra'
         : user?.role === 'partner_staff'
         ? 'Kasir'
+        : user?.role === 'superadmin'
+        ? 'Super Admin'
         : user?.role === 'admin'
         ? 'Admin'
         : user?.role === 'marketing'
@@ -1518,7 +1520,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                     <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Portal Mitra &amp; Operasional
                     </p>
-                    {(user.role === 'marketing' || user.role === 'admin') && (
+                    {(user.role === 'marketing' || user.role === 'admin' || user.role === 'superadmin') && (
                       <Link
                         to="/marketing"
                         onClick={() => setMemberDrawerOpen(false)}
@@ -1528,7 +1530,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                         <span>Marketing &amp; Partnership</span>
                       </Link>
                     )}
-                    {(user.role === 'management' || user.role === 'admin') && (
+                    {(user.role === 'management' || user.role === 'admin' || user.role === 'superadmin') && (
                       <Link
                         to="/management"
                         onClick={() => setMemberDrawerOpen(false)}
@@ -1546,7 +1548,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                       <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
                       GRATOZ Business
                     </Link>
-                    {user.role === 'admin' && (
+                    {(user.role === 'admin' || user.role === 'superadmin') && (
                       <Link
                         to="/admin"
                         onClick={() => setMemberDrawerOpen(false)}
@@ -1845,7 +1847,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
 
             {/* Cream Partner Recruitment / Portal Banner (adapts cleanly per role) */}
             {(() => {
-              const isAdmin = user.role === 'admin';
+              const isAdmin = user.role === 'admin' || user.role === 'superadmin';
               const isOwner = user.role === 'partner_owner';
               const isStaff = user.role === 'partner_staff';
               const isMarketing = user.role === 'marketing';
@@ -2171,7 +2173,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
     'learn-events',
   ]);
 
-  const isAdminUser = user?.role === 'admin';
+  const isAdminUser = user?.role === 'admin' || user?.role === 'superadmin';
   const isOwnerUser = user?.role === 'partner_owner';
   const isStaffUser = user?.role === 'partner_staff';
   const isMarketingUser = user?.role === 'marketing';
@@ -2497,13 +2499,13 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                   <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Portal Mitra &amp; Operasional
                   </p>
-                  {(user.role === 'marketing' || user.role === 'admin') && (
+                  {(user.role === 'marketing' || user.role === 'admin' || user.role === 'superadmin') && (
                     <Link to="/marketing" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
                       <Megaphone className="w-4 h-4 text-slate-400 shrink-0" />
                       Marketing &amp; Partnership
                     </Link>
                   )}
-                  {(user.role === 'management' || user.role === 'admin') && (
+                  {(user.role === 'management' || user.role === 'admin' || user.role === 'superadmin') && (
                     <Link to="/management" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
                       <BarChart3 className="w-4 h-4 text-slate-400 shrink-0" />
                       Executive Management
@@ -2513,7 +2515,7 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                     <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
                     GRATOZ Business
                   </Link>
-                  {user.role === 'admin' && (
+                  {(user.role === 'admin' || user.role === 'superadmin') && (
                     <Link to="/admin" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
                       <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" />
                       Admin GRATOZ

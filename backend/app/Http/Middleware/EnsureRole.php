@@ -16,7 +16,12 @@ class EnsureRole
             return response()->json(['message' => 'Autentikasi diperlukan.'], 401);
         }
 
-        if (! empty($roles) && ! in_array($user->role, $roles, true)) {
+        $effectiveRoles = $roles;
+        if (in_array('admin', $effectiveRoles, true) && ! in_array('superadmin', $effectiveRoles, true)) {
+            $effectiveRoles[] = 'superadmin';
+        }
+
+        if (! empty($effectiveRoles) && ! in_array($user->role, $effectiveRoles, true)) {
             return response()->json(['message' => 'Akses ditolak. Peran akun tidak memiliki kewenangan.'], 403);
         }
 

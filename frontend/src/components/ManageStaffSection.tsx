@@ -108,7 +108,7 @@ export function ManageStaffSection({
   const [formVerifyVouchers, setFormVerifyVouchers] = useState(true);
 
   const partnerImage = partner?.logo_url || partner?.cover_url || '/images/ayam-geprek.jpg';
-  const totalMembersCount = allStaff.length + (owner.role === 'partner_owner' || owner.role === 'admin' ? 1 : 0);
+  const totalMembersCount = allStaff.length + (owner.role === 'partner_owner' || owner.role === 'admin' || owner.role === 'superadmin' ? 1 : 0);
 
   const openCreateModal = () => {
     setEditingStaff(null);
@@ -387,7 +387,7 @@ export function ManageStaffSection({
 
           <div className="space-y-2.5">
             {/* Owner Card (always active) */}
-            {(owner.role === 'partner_owner' || owner.role === 'admin') && (
+            {(owner.role === 'partner_owner' || owner.role === 'admin' || owner.role === 'superadmin') && (
               <article className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_3px_12px_-10px_rgba(15,23,42,0.2)] p-3 flex items-center gap-3">
                 <div className="w-11 h-11 rounded-full bg-emerald-100 text-[#044B2F] font-extrabold text-sm flex items-center justify-center overflow-hidden shrink-0 ring-2 ring-emerald-50">
                   {owner.avatar_url ? (

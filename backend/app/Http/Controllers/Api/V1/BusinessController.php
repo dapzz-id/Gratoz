@@ -1359,7 +1359,7 @@ class BusinessController extends Controller
 
     private function resolveScope(User $user): array
     {
-        if ($user->role === 'admin') {
+        if ($user->isAdmin()) {
             return [Partner::all(), null, null];
         }
 

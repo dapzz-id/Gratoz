@@ -9,6 +9,7 @@ import { ArrowLeft, ShieldCheck, Wallet } from 'lucide-react-native';
 import { WalletTopupModal } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { promptMobileAuth } from '../context/AuthPromptContext';
+import { useFeatureFlags } from '../context/FeatureFlagContext';
 import type { RootStackParamList } from '../navigation/types';
 import { COLORS } from '../theme';
 
@@ -21,6 +22,9 @@ export function WalletScreen() {
   const route = useRoute<Rt>();
   const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
+  const { isFeatureEnabled, getFeatureNotice, walletPolicyNote } = useFeatureFlags();
+  const topupEnabled = isFeatureEnabled('wallet_topup');
+  const topupNotice = getFeatureNotice('wallet_topup');
   const initialTab = route.params?.initialTab ?? 'topup';
 
   const handleClose = () => {
@@ -77,12 +81,27 @@ export function WalletScreen() {
   }
 
   return (
-    <WalletTopupModal
-      visible
-      variant="page"
-      initialTab={initialTab}
-      onClose={handleClose}
-    />
+    <View style={{ flex: 1, backgroundColor: '#F7FAF8' }}>
+      {!topupEnabled && topupNotice ? (
+        <View style={{ paddingHorizontal: 14, paddingTop: insets.top + 8, paddingBottom: 6, backgroundColor: '#FEF2F2', borderBottomWidth: 1, borderBottomColor: '#FECACA' }}>
+          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#991B1B' }}>
+            Top-up Saldo Dinonaktifkan Sementara
+          </Text>
+          <Text style={{ fontSize: 11, color: '#B91C1C', marginTop: 2 }}>{topupNotice}</Text>
+        </View>
+      ) : null}
+      <View style={{ paddingHorizontal: 14, paddingVertical: 6, backgroundColor: '#FFFBEB', borderBottomWidth: 1, borderBottomColor: '#FDE68A' }}>
+        <Text style={{ fontSize: 10.5, color: '#92400E', fontWeight: '600' }}>
+          {walletPolicyNote}
+        </Text>
+      </View>
+      <WalletTopupModal
+        visible
+        variant="page"
+        initialTab={initialTab}
+        onClose={handleClose}
+      />
+    </View>
   );
 }
 

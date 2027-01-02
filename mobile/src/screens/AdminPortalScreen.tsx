@@ -24,6 +24,12 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
+import {
+  MobileAdminAnalyticsPanel,
+  MobileAdminFeatureFlagsPanel,
+  MobileAdminSystemLogsPanel,
+  MobileAdminUsersPanel,
+} from '../components/AdminGovernanceTabs';
 import { GratozLogo } from '../components/GratozLogo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -75,6 +81,10 @@ interface RoleMatrixRow {
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type AdminTab =
   | 'overview'
+  | 'analytics'
+  | 'users'
+  | 'features'
+  | 'syslogs'
   | 'banners'
   | 'offers'
   | 'categories'
@@ -86,6 +96,10 @@ type AdminTab =
 
 const ADMIN_TABS: Array<{ id: AdminTab; label: string }> = [
   { id: 'overview', label: 'Overview' },
+  { id: 'analytics', label: 'Grafik & Profit' },
+  { id: 'users', label: 'Semua User' },
+  { id: 'features', label: 'Izin Fitur' },
+  { id: 'syslogs', label: 'Log Sistem' },
   { id: 'banners', label: 'Banner' },
   { id: 'offers', label: 'Program' },
   { id: 'categories', label: 'Kategori' },
@@ -137,7 +151,7 @@ export function AdminPortalScreen() {
   const [feedbackNotes, setFeedbackNotes] = useState<Record<number, string>>({});
   const [memberSearch, setMemberSearch] = useState('');
 
-  const authorized = user?.role === 'admin';
+  const authorized = user?.role === 'admin' || user?.role === 'superadmin';
 
   const loadData = useCallback(async () => {
     if (!authorized) {
@@ -1013,6 +1027,14 @@ export function AdminPortalScreen() {
               )}
 
               {/* 9. ROLES & AUDIT LOG */}
+              {tab === 'analytics' && <MobileAdminAnalyticsPanel />}
+
+              {tab === 'users' && <MobileAdminUsersPanel />}
+
+              {tab === 'features' && <MobileAdminFeatureFlagsPanel />}
+
+              {tab === 'syslogs' && <MobileAdminSystemLogsPanel />}
+
               {tab === 'audit' && (
                 <>
                   <View style={styles.card}>

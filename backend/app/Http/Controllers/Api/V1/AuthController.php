@@ -152,7 +152,7 @@ class AuthController extends Controller
             $user->forceFill(['password' => Hash::make($validated['password'])])->saveQuietly();
         }
 
-        if ($user->account_status === 'suspended') {
+        if ($user->resolveAccountBlockReason() !== null) {
             throw ValidationException::withMessages([
                 'identifier' => ['Email atau password salah.'],
             ]);
@@ -624,10 +624,13 @@ class AuthController extends Controller
             $user = User::where('email', $claims['email'])->first();
         }
 
-        if ($user && ($user->account_status ?? 'active') === 'suspended') {
-            throw ValidationException::withMessages([
-                'id_token' => ['Akun Anda sedang ditangguhkan oleh Admin GRATOZ. Hubungi Pusat Bantuan.'],
-            ]);
+        if ($user) {
+            $blockReason = $user->resolveAccountBlockReason();
+            if ($blockReason !== null) {
+                throw ValidationException::withMessages([
+                    'id_token' => [$blockReason],
+                ]);
+            }
         }
 
         if ($user && $user->role === 'partner_staff') {
@@ -949,7 +952,7 @@ class AuthController extends Controller
 
         $accessToken = PersonalAccessToken::findToken($bearer);
         $user = $accessToken?->tokenable;
-        if ($accessToken && $user instanceof User && ($user->account_status ?? 'active') !== 'suspended') {
+        if ($accessToken && $user instanceof User && $user->resolveAccountBlockReason() === null) {
             abort(403, 'Anda sudah masuk ke akun GRATOZ. Silakan keluar terlebih dahulu sebelum masuk atau mendaftar akun lain.');
         }
     }
@@ -993,7 +996,7 @@ class AuthController extends Controller
         $hashedCode = $this->hashOtpCode($code);
         $resetChannel = 'password_reset:'.$channel;
 
-        if ($user && ($user->account_status ?? 'active') !== 'suspended') {
+        if ($user && $user->resolveAccountBlockReason() === null) {
             OtpCode::where('identifier', $identifier)
                 ->where('channel', $resetChannel)
                 ->whereNull('consumed_at')
@@ -1018,7 +1021,7 @@ class AuthController extends Controller
             'expires_in_seconds' => 600,
         ];
 
-        if (app()->environment('testing') && $user && ($user->account_status ?? 'active') !== 'suspended') {
+        if (app()->environment('testing') && $user && $user->resolveAccountBlockReason() === null) {
             $payload['demo_otp'] = $code;
         }
 
@@ -1062,7 +1065,7 @@ class AuthController extends Controller
         $valid = $otp
             && hash_equals((string) $otp->code, $expectedHash)
             && $user
-            && ($user->account_status ?? 'active') !== 'suspended';
+            && $user->resolveAccountBlockReason() === null;
 
         if (! $valid) {
             RateLimiter::hit($attemptKey, 600);
@@ -1130,6 +1133,16 @@ class AuthController extends Controller
         }
 
         $isPartner = ($validated['account_type'] ?? 'member') === 'partner';
+        if ($isPartner) {
+            $flagEval = app(\App\Services\FeatureFlagService::class)->evaluate('partner_registration', null);
+            if (! $flagEval['enabled']) {
+                return response()->json([
+                    'message' => $flagEval['maintenance_message'] ?: 'Pendaftaran mitra sedang dinonaktifkan sementara.',
+                    'feature_key' => 'partner_registration',
+                    'feature_restricted' => true,
+                ], 503);
+            }
+        }
 
         $user = User::create([
             'name' => $validated['name'],
@@ -1208,7 +1221,7 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('uid', trim($validated['uid']))->first();
-        if (! $user || ($user->account_status ?? 'active') === 'suspended' || empty($user->email)) {
+        if (! $user || $user->resolveAccountBlockReason() !== null || empty($user->email)) {
             return response()->json([
                 'status' => 'failed',
                 'message' => 'Verifikasi gagal. Tautan verifikasi tidak valid atau akun tidak ditemukan.',
@@ -1294,7 +1307,7 @@ class AuthController extends Controller
         $normalizedEmail = mb_strtolower(trim($validated['email']));
         $user = User::where('email', $normalizedEmail)->first();
 
-        if ($user && ($user->account_status ?? 'active') !== 'suspended' && $user->email_verified_at === null) {
+        if ($user && $user->resolveAccountBlockReason() === null && $user->email_verified_at === null) {
             $this->issueEmailVerificationToken($user, $request);
         }
 
@@ -1696,7 +1709,7 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
-        if (in_array($user->role, ['admin', 'management', 'marketing'], true)) {
+        if (in_array($user->role, ['superadmin', 'admin', 'management', 'marketing'], true)) {
             throw ValidationException::withMessages([
                 'account' => ['Akun operasional internal tidak dapat dihapus mandiri. Hubungi Super Admin GRATOZ.'],
             ]);
@@ -1822,6 +1835,10 @@ class AuthController extends Controller
             'github_linked' => ! empty($user->github_uid),
             'github_email' => $user->github_email,
             'account_status' => $user->account_status ?? 'active',
+            'suspended_until' => $user->suspended_until?->toIso8601String(),
+            'banned_at' => $user->banned_at?->toIso8601String(),
+            'ban_reason' => $user->ban_reason,
+            'is_superadmin' => $user->role === 'superadmin',
             'privacy_consent_at' => $user->privacy_consent_at,
             'terms_accepted_at' => $user->terms_accepted_at,
             'privacy_consent_version' => $user->privacy_consent_version,

@@ -33,6 +33,10 @@ class User extends Authenticatable
         'avatar_url',
         'is_verified',
         'account_status',
+        'suspended_until',
+        'banned_at',
+        'ban_reason',
+        'deleted_at',
         'privacy_consent_at',
         'terms_accepted_at',
         'privacy_consent_version',
@@ -74,6 +78,9 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'suspended_until' => 'datetime',
+            'banned_at' => 'datetime',
+            'deleted_at' => 'datetime',
             'privacy_consent_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'is_verified' => 'boolean',
@@ -82,6 +89,58 @@ class User extends Authenticatable
             'longitude' => 'float',
             'password' => 'hashed',
         ];
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === 'superadmin';
+    }
+
+    public function isAdmin(): bool
+    {
+        return in_array($this->role, ['admin', 'superadmin'], true);
+    }
+
+    /**
+     * Evaluate whether the account is currently blocked (deleted, banned, or actively suspended).
+     * Automatically lifts timed suspensions whose `suspended_until` timestamp has already passed.
+     */
+    public function resolveAccountBlockReason(): ?string
+    {
+        $status = (string) ($this->account_status ?? 'active');
+
+        if ($this->deleted_at !== null || $status === 'deleted') {
+            return 'Akun ini telah dihapus dan tidak dapat digunakan lagi.';
+        }
+
+        if ($status === 'banned') {
+            $reason = trim((string) ($this->ban_reason ?? ''));
+
+            return $reason !== ''
+                ? "Akun Anda diblokir permanen oleh Admin GRATOZ. Alasan: {$reason}"
+                : 'Akun Anda telah diblokir permanen oleh Admin GRATOZ.';
+        }
+
+        if ($status === 'suspended') {
+            if ($this->suspended_until !== null && $this->suspended_until->isPast()) {
+                $this->forceFill([
+                    'account_status' => 'active',
+                    'suspended_until' => null,
+                ])->saveQuietly();
+
+                return null;
+            }
+
+            if ($this->suspended_until !== null) {
+                $untilText = $this->suspended_until->copy()->timezone('Asia/Jakarta')->format('d M Y H:i');
+
+                return "Akun Anda ditangguhkan sementara hingga {$untilText} WIB.";
+            }
+
+            return 'Akun Anda sedang ditangguhkan oleh Admin GRATOZ. Sesi dihentikan.';
+        }
+
+        return null;
     }
 
     public function ownedPartners(): HasMany

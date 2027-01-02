@@ -40,7 +40,7 @@ export function StaffLoginScreen() {
       didRedirectRef.current = true;
       if (user.role === 'partner_owner' || user.role === 'partner_staff') {
         navigation.replace('BusinessPortal');
-      } else if (user.role === 'admin') {
+      } else if (user.role === 'admin' || user.role === 'superadmin') {
         navigation.replace('AdminPortal');
       } else {
         navigation.navigate('MainTabs', { screen: 'HomeTab' });

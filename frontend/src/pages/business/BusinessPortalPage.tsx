@@ -525,7 +525,7 @@ export function BusinessPortalPage() {
   const { showToast } = useToast();
 
   const isAuthorized =
-    user && (user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin');
+    user && (user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin' || user.role === 'superadmin');
 
   const [tab, setTab] = useState<BizTab>('dashboard');
   const [bizDrawerOpen, setBizDrawerOpen] = useState(false);

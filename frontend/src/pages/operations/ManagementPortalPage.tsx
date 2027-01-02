@@ -264,7 +264,7 @@ export function ManagementPortalPage() {
   const { showToast } = useToast();
   const detailTableRef = useRef<HTMLElement>(null);
 
-  const isAuthorized = user?.role === 'management' || user?.role === 'admin';
+  const isAuthorized = user?.role === 'management' || user?.role === 'admin' || user?.role === 'superadmin';
   const [view, setView] = useState<MgmtView>('dashboard');
   const [range, setRange] = useState<MgmtRange>('30d');
   const [customFrom, setCustomFrom] = useState('');

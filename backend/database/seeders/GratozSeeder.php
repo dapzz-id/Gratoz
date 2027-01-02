@@ -165,6 +165,21 @@ class GratozSeeder extends Seeder
             ]
         );
 
+        $superAdminUser = User::updateOrCreate(
+            ['email' => 'superadmin@gratoz.id'],
+            [
+                'name' => 'Super Admin GRATOZ',
+                'phone' => '081100001111',
+                'password' => Hash::make('password'),
+                'role' => 'superadmin',
+                'city' => 'Jakarta',
+                'is_verified' => true,
+                'email_verified_at' => now(),
+                'account_status' => 'active',
+                'privacy_consent_at' => now()->subDays(90),
+            ]
+        );
+
         $adminUser = User::updateOrCreate(
             ['email' => 'admin@gratoz.id'],
             [

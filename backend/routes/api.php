@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AdminController;
+use App\Http\Controllers\Api\V1\AdminGovernanceController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\CatalogController;
@@ -10,8 +11,10 @@ use App\Http\Controllers\Api\V1\MemberVoucherController;
 use App\Http\Controllers\Api\V1\OperationsController;
 use App\Http\Controllers\Api\V1\WalletController;
 use App\Http\Controllers\SeoController;
+use App\Services\FeatureFlagService;
 use App\Services\PlayIntegrityService;
 use App\Services\TurnstileService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -47,15 +50,27 @@ Route::prefix('v1')->group(function () {
         ],
     ]))->middleware('throttle:120,1');
 
+    Route::get('/features', function (Request $request, FeatureFlagService $featureFlags) {
+        $user = $request->user() ?? auth('sanctum')->user();
+
+        return response()->json([
+            'features' => $featureFlags->resolveMapFor($user),
+            'wallet_policy' => [
+                'payout_enabled' => false,
+                'note' => 'Saldo member GRATOZ tidak dapat dicairkan (non-payout) dan hanya berlaku untuk klaim voucher.',
+            ],
+        ]);
+    })->middleware('throttle:120,1');
+
     Route::post('/security/play-integrity/challenge', [AuthController::class, 'playIntegrityChallenge'])
         ->middleware('throttle:120,1');
 
     // Auth (password login + Firebase Google/Facebook/Microsoft/GitHub + anti-enumeration reset + partner registration)
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
-    Route::post('/auth/firebase-google', [AuthController::class, 'firebaseGoogle'])->middleware('throttle:auth-login');
-    Route::post('/auth/firebase-facebook', [AuthController::class, 'firebaseFacebook'])->middleware('throttle:auth-login');
-    Route::post('/auth/firebase-microsoft', [AuthController::class, 'firebaseMicrosoft'])->middleware('throttle:auth-login');
-    Route::post('/auth/firebase-github', [AuthController::class, 'firebaseGithub'])->middleware('throttle:auth-login');
+    Route::post('/auth/firebase-google', [AuthController::class, 'firebaseGoogle'])->middleware(['throttle:auth-login', 'feature:social_login_google']);
+    Route::post('/auth/firebase-facebook', [AuthController::class, 'firebaseFacebook'])->middleware(['throttle:auth-login', 'feature:social_login_facebook']);
+    Route::post('/auth/firebase-microsoft', [AuthController::class, 'firebaseMicrosoft'])->middleware(['throttle:auth-login', 'feature:social_login_microsoft']);
+    Route::post('/auth/firebase-github', [AuthController::class, 'firebaseGithub'])->middleware(['throttle:auth-login', 'feature:social_login_github']);
     Route::post('/auth/github/exchange', [AuthController::class, 'exchangeGithubCode'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-mobile-handoff', [AuthController::class, 'firebaseMobileHandoff'])->middleware('throttle:auth-login');
     Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:auth-refresh');
@@ -82,7 +97,7 @@ Route::prefix('v1')->group(function () {
 
     Route::post('/webhooks/fluxpay', FluxPayWebhookController::class)->middleware('throttle:fluxpay-webhook');
 
-    Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:feedback');
+    Route::post('/feedback', [FeedbackController::class, 'store'])->middleware(['throttle:feedback', 'feature:feedback_submission']);
 
     // Authenticated endpoints (enforces active non-suspended account + global authenticated ceiling)
     Route::middleware(['auth:sanctum', 'active_account', 'throttle:api-authenticated'])->group(function () {
@@ -100,12 +115,12 @@ Route::prefix('v1')->group(function () {
         Route::delete('/auth/me', [AuthController::class, 'deleteAccount'])->middleware('throttle:auth-login');
 
         // Member claims, vouchers, dynamic QR, reviews, favorites, notifications, support
-        Route::post('/offers/{offer}/claim', [MemberVoucherController::class, 'claim'])->middleware('throttle:voucher-claim');
+        Route::post('/offers/{offer}/claim', [MemberVoucherController::class, 'claim'])->middleware(['throttle:voucher-claim', 'feature:voucher_claim']);
         Route::get('/vouchers', [MemberVoucherController::class, 'index']);
         Route::get('/vouchers/{voucher}', [MemberVoucherController::class, 'show']);
         Route::post('/vouchers/{voucher}/refresh-qr', [MemberVoucherController::class, 'refreshQr'])->middleware('throttle:voucher-verify');
         Route::post('/vouchers/{voucher}/cancel', [MemberVoucherController::class, 'cancel']);
-        Route::post('/vouchers/{voucher}/review', [MemberVoucherController::class, 'review']);
+        Route::post('/vouchers/{voucher}/review', [MemberVoucherController::class, 'review'])->middleware('feature:voucher_review');
 
         Route::get('/favorites', [MemberVoucherController::class, 'favorites']);
         Route::post('/favorites/{offer}/toggle', [MemberVoucherController::class, 'toggleFavorite']);
@@ -117,13 +132,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/notifications/{notification}/restore', [MemberVoucherController::class, 'restoreNotification']);
 
         Route::get('/support-tickets', [MemberVoucherController::class, 'tickets']);
-        Route::post('/support-tickets', [MemberVoucherController::class, 'createTicket'])->middleware('throttle:feedback');
+        Route::post('/support-tickets', [MemberVoucherController::class, 'createTicket'])->middleware(['throttle:feedback', 'feature:support_tickets']);
         Route::get('/feedback/mine', [FeedbackController::class, 'mine']);
 
-        // Wallet & Top-up Saldo (FluxPay)
+        // Wallet & Top-up Saldo (FluxPay — non-payout closed-loop wallet)
         Route::get('/wallet', [WalletController::class, 'index'])->middleware('throttle:topup-read');
         Route::get('/wallet/payment-methods', [WalletController::class, 'paymentMethods'])->middleware('throttle:topup-read');
-        Route::post('/wallet/topup', [WalletController::class, 'storeTopup'])->middleware('throttle:topup-create');
+        Route::post('/wallet/topup', [WalletController::class, 'storeTopup'])->middleware(['throttle:topup-create', 'feature:wallet_topup']);
         Route::get('/wallet/topups/{walletTopup}', [WalletController::class, 'showTopup'])->middleware('throttle:topup-read');
         Route::get('/wallet/topups/{walletTopup}/receipt', [WalletController::class, 'receipt'])->middleware('throttle:topup-read');
         Route::post('/wallet/topups/{walletTopup}/retry', [WalletController::class, 'retryTopup'])->middleware('throttle:topup-create');
@@ -193,6 +208,22 @@ Route::prefix('v1')->group(function () {
             Route::get('/roles-matrix', [AdminController::class, 'permissionsMatrix']);
             Route::post('/internal-users', [AdminController::class, 'storeInternalUser']);
             Route::get('/audit-logs', [AdminController::class, 'auditLogs']);
+            Route::get('/system-logs', [AdminGovernanceController::class, 'systemLogs']);
+            Route::get('/analytics', [AdminGovernanceController::class, 'analytics']);
+
+            // Full User Governance (Add / Edit / Timed Suspend / Permanent Ban / Safe Delete)
+            Route::get('/users', [AdminGovernanceController::class, 'users']);
+            Route::post('/users', [AdminGovernanceController::class, 'storeUser']);
+            Route::patch('/users/{user}', [AdminGovernanceController::class, 'updateUser']);
+            Route::post('/users/{user}/moderate', [AdminGovernanceController::class, 'moderateUser']);
+            Route::delete('/users/{user}', [AdminGovernanceController::class, 'destroyUser']);
+
+            // Feature Permission / Feature Flag Management (Public / Tester Allowlist / Disabled)
+            Route::get('/feature-flags', [AdminGovernanceController::class, 'featureFlags']);
+            Route::post('/feature-flags', [AdminGovernanceController::class, 'storeFeatureFlag']);
+            Route::patch('/feature-flags/{featureFlag}', [AdminGovernanceController::class, 'updateFeatureFlag']);
+            Route::delete('/feature-flags/{featureFlag}', [AdminGovernanceController::class, 'destroyFeatureFlag']);
+
             Route::get('/support-tickets', [AdminController::class, 'tickets']);
             Route::post('/support-tickets', [AdminController::class, 'storeTicket']);
             Route::patch('/support-tickets/{ticket}', [AdminController::class, 'resolveTicket']);

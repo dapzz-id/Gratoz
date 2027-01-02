@@ -54,7 +54,7 @@ export function MarketingPortalPage() {
     useAuth();
   const { showToast } = useToast();
 
-  const isAuthorized = user?.role === 'marketing' || user?.role === 'admin';
+  const isAuthorized = user?.role === 'marketing' || user?.role === 'admin' || user?.role === 'superadmin';
   const [view, setView] = useState<MarketingView>('dashboard');
   const [openProspectAdd, setOpenProspectAdd] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);

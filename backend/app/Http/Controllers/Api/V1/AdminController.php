@@ -474,12 +474,54 @@ class AdminController extends Controller
     {
         $this->ensureAdmin($request->user());
 
-        $logs = AuditLog::with('actor:id,name,role')
-            ->latest('id')
-            ->limit(200)
-            ->get();
+        $query = AuditLog::with('actor:id,name,email,role')->latest('id');
 
-        return response()->json(['audit_logs' => $logs]);
+        if ($entityType = trim((string) $request->query('entity_type', ''))) {
+            if ($entityType !== 'all') {
+                $query->where('entity_type', $entityType);
+            }
+        }
+
+        if ($action = trim((string) $request->query('action', ''))) {
+            $query->whereRaw('LOWER(action) LIKE ?', ['%'.mb_strtolower($action).'%']);
+        }
+
+        if ($actorId = (int) $request->query('actor_id', 0)) {
+            $query->where('actor_user_id', $actorId);
+        }
+
+        if ($dateFrom = trim((string) $request->query('date_from', ''))) {
+            $query->where('created_at', '>=', Carbon::parse($dateFrom)->startOfDay());
+        }
+
+        if ($dateTo = trim((string) $request->query('date_to', ''))) {
+            $query->where('created_at', '<=', Carbon::parse($dateTo)->endOfDay());
+        }
+
+        if ($q = trim((string) $request->query('q', ''))) {
+            $like = '%'.mb_strtolower($q).'%';
+            $query->where(function ($sub) use ($like) {
+                $sub->whereRaw('LOWER(action) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(entity_type) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(note, \'\')) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(old_value, \'\')) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(new_value, \'\')) LIKE ?', [$like]);
+            });
+        }
+
+        $limit = min(500, max(20, (int) $request->query('limit', 200)));
+        $logs = $query->limit($limit)->get();
+
+        return response()->json([
+            'audit_logs' => $logs,
+            'summary' => [
+                'total' => AuditLog::count(),
+                'security' => AuditLog::where('entity_type', 'security')->count(),
+                'user_moderation' => AuditLog::where('entity_type', 'user')->count(),
+                'feature_flags' => AuditLog::where('entity_type', 'feature_flag')->count(),
+                'finance' => AuditLog::whereIn('entity_type', ['wallet', 'wallet_topup'])->count(),
+            ],
+        ]);
     }
 
     public function tickets(Request $request): JsonResponse
@@ -875,30 +917,45 @@ class AdminController extends Controller
     {
         $this->ensureAdmin($request->user());
 
-        $roleCounts = User::selectRaw('role, count(*) as total')
+        $roleCounts = User::whereNull('deleted_at')
+            ->where('account_status', '!=', 'deleted')
+            ->selectRaw('role, count(*) as total')
             ->groupBy('role')
             ->pluck('total', 'role');
 
-        $internalRoles = ['admin', 'marketing', 'management'];
-        $internalUsers = User::whereIn('role', $internalRoles)
-            ->orderByRaw("CASE role WHEN 'admin' THEN 1 WHEN 'management' THEN 2 WHEN 'marketing' THEN 3 ELSE 4 END")
+        $internalRoles = ['superadmin', 'admin', 'marketing', 'management'];
+        $internalUsers = User::whereNull('deleted_at')
+            ->where('account_status', '!=', 'deleted')
+            ->whereIn('role', $internalRoles)
+            ->orderByRaw("CASE role WHEN 'superadmin' THEN 0 WHEN 'admin' THEN 1 WHEN 'management' THEN 2 WHEN 'marketing' THEN 3 ELSE 4 END")
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'phone', 'role', 'city', 'avatar_url', 'account_status', 'is_verified', 'created_at']);
+            ->get(['id', 'name', 'email', 'phone', 'role', 'city', 'avatar_url', 'account_status', 'suspended_until', 'is_verified', 'created_at']);
 
         $pendingInternalCount = $internalUsers->filter(
             fn (User $u) => ! $u->is_verified || ($u->account_status ?? 'active') === 'restricted'
         )->count();
         $suspendedInternalCount = $internalUsers->filter(
-            fn (User $u) => ($u->account_status ?? 'active') === 'suspended'
+            fn (User $u) => in_array($u->account_status ?? 'active', ['suspended', 'banned'], true)
         )->count();
 
         $matrix = [
+            [
+                'role' => 'superadmin',
+                'label' => 'Super Admin',
+                'scope' => 'Otoritas Tertinggi & Kontrol Sistem Penuh',
+                'users_count' => (int) ($roleCounts['superadmin'] ?? 0),
+                'capabilities' => [
+                    'Kelola seluruh user termasuk Admin & Super Admin (Add/Edit/Suspend/Ban/Delete)',
+                    'Kontrol Feature Flags (Public / Tester & Developer Only / Maintenance)',
+                    'Pantau Analitik Profit, Audit Log, & System Error Log',
+                ],
+            ],
             [
                 'role' => 'admin',
                 'label' => 'Admin Operasional',
                 'scope' => 'Tata Kelola Terpusat Sistem',
                 'users_count' => (int) ($roleCounts['admin'] ?? 0),
-                'capabilities' => ['Aktivasi kategori terpusat (FOOD/FUN/dll)', 'Moderasi penawaran, mitra & akun member', 'Monitoring voucher, pengaduan & Audit Log'],
+                'capabilities' => ['Aktivasi kategori terpusat (FOOD/FUN/dll)', 'Moderasi penawaran, mitra & akun member', 'Monitoring voucher, pengaduan, feature flag & Audit Log'],
             ],
             [
                 'role' => 'management',
@@ -1326,8 +1383,8 @@ class AdminController extends Controller
 
     private function ensureAdmin(User $user): void
     {
-        if ($user->role !== 'admin') {
-            abort(403, 'Akses ditolak. Hanya Admin GRATOZ yang dapat mengakses modul ini.');
+        if (! $user->isAdmin()) {
+            abort(403, 'Akses ditolak. Hanya Admin atau Super Admin GRATOZ yang dapat mengakses modul ini.');
         }
     }
 }
