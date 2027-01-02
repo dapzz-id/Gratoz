@@ -1772,5 +1772,9 @@ class SecurityHardeningTest extends TestCase
             ->getJson('/api/v1/health')
             ->assertOk();
         $this->assertNotNull($health->headers->get('X-RateLimit-Limit'));
+
+        // Public sitemap.xml must remain completely stateless (zero session/CSRF cookies)
+        $sitemap = $this->get('/sitemap.xml')->assertOk();
+        $this->assertCount(0, $sitemap->headers->getCookies());
     }
 }
