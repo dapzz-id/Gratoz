@@ -24,6 +24,7 @@ import {
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { GratozLogo } from '../components/GratozLogo';
+import { NotFoundView } from '../components/NotFoundView';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { COLORS, SHADOWS } from '../theme';
@@ -113,7 +114,7 @@ const STAGES: PartnerProspect['stage'][] = [
 export function MarketingPortalScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
-  const { user, loginWithPassword } = useAuth();
+  const { user, loading: authLoading, loginWithPassword } = useAuth();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<'overview' | 'prospects' | 'partners' | 'campaigns'>(
@@ -288,6 +289,18 @@ export function MarketingPortalScreen() {
       showToast(e instanceof Error ? e.message : 'Gagal mengubah status.', 'error');
     }
   };
+
+  if (authLoading) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        <ActivityIndicator size="large" color={COLORS.forest} />
+      </View>
+    );
+  }
+
+  if (!authorized) {
+    return <NotFoundView />;
+  }
 
   return (
     <View style={styles.root}>
@@ -660,7 +673,7 @@ interface GrowthData {
 export function ManagementPortalScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
-  const { user, loginWithPassword } = useAuth();
+  const { user, loading: authLoading, loginWithPassword } = useAuth();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<'overview' | 'growth' | 'economy' | 'decisions'>(
@@ -771,6 +784,18 @@ export function ManagementPortalScreen() {
       setSavingDec(false);
     }
   };
+
+  if (authLoading) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        <ActivityIndicator size="large" color={COLORS.forest} />
+      </View>
+    );
+  }
+
+  if (!authorized) {
+    return <NotFoundView />;
+  }
 
   return (
     <View style={styles.root}>

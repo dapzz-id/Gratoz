@@ -2,9 +2,11 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { AppShell } from './components/AppShell';
 import { GuestOnlyRoute } from './components/GuestOnlyRoute';
 import { LiveUpdateWatcher } from './components/LiveUpdateWatcher';
+import { NotFoundView } from './components/NotFoundView';
 import { SeoManager } from './components/SeoManager';
 import { UserGuideProvider } from './components/UserGuideModal';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import type { UserRole } from './types/gratoz';
 import { AuthPromptProvider } from './context/AuthPromptContext';
 import { ConfirmProvider } from './context/ConfirmContext';
 import { FeatureFlagProvider } from './context/FeatureFlagContext';
@@ -38,6 +40,27 @@ function MainShellLayout() {
       <Outlet />
     </AppShell>
   );
+}
+
+function RoleRouteGuard({
+  allowedRoles,
+  children,
+}: {
+  allowedRoles: UserRole[];
+  children: React.ReactNode;
+}) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex-1 min-h-[60vh] flex items-center justify-center bg-[#F7FAF8]">
+        <div className="w-8 h-8 rounded-full border-3 border-[#0B7A4B]/30 border-t-[#0B7A4B] animate-spin" />
+      </div>
+    );
+  }
+  if (!user || !allowedRoles.includes(user.role)) {
+    return <NotFoundView />;
+  }
+  return <>{children}</>;
 }
 
 export function App() {
@@ -74,13 +97,42 @@ export function App() {
               <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/wallet" element={<WalletPage />} />
-              <Route path="/business" element={<BusinessPortalPage />} />
+              <Route
+                path="/business"
+                element={
+                  <RoleRouteGuard allowedRoles={['partner_owner', 'partner_staff', 'admin', 'superadmin']}>
+                    <BusinessPortalPage />
+                  </RoleRouteGuard>
+                }
+              />
               <Route path="/business/staff-login" element={<GuestOnlyRoute><StaffLoginPage /></GuestOnlyRoute>} />
-              <Route path="/marketing" element={<MarketingPortalPage />} />
-              <Route path="/management" element={<ManagementPortalPage />} />
-              <Route path="/admin" element={<AdminPortalPage />} />
+              <Route
+                path="/marketing"
+                element={
+                  <RoleRouteGuard allowedRoles={['marketing', 'admin', 'superadmin']}>
+                    <MarketingPortalPage />
+                  </RoleRouteGuard>
+                }
+              />
+              <Route
+                path="/management"
+                element={
+                  <RoleRouteGuard allowedRoles={['management', 'admin', 'superadmin']}>
+                    <ManagementPortalPage />
+                  </RoleRouteGuard>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <RoleRouteGuard allowedRoles={['admin', 'superadmin']}>
+                    <AdminPortalPage />
+                  </RoleRouteGuard>
+                }
+              />
+              <Route path="*" element={<NotFoundView />} />
             </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFoundView />} />
               </Routes>
             </UserGuideProvider>
           </AuthPromptProvider>

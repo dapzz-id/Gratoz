@@ -71,10 +71,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  const isPortalRoute =
-    location.pathname.startsWith('/business') ||
-    location.pathname.startsWith('/admin');
-
   const isPartnerAuthorized =
     Boolean(user) &&
     (user?.role === 'partner_owner' ||
@@ -82,17 +78,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       user?.role === 'admin' ||
       user?.role === 'superadmin');
   const isAdminAuthorized = user?.role === 'admin' || user?.role === 'superadmin';
+  const isMarketingAuthorized =
+    Boolean(user) && (user?.role === 'marketing' || isAdminAuthorized);
+  const isManagementAuthorized =
+    Boolean(user) && (user?.role === 'management' || isAdminAuthorized);
   const isStaffLoginRoute = location.pathname === '/business/staff-login';
-  const isDarkPortalGate =
-    isMobileView &&
-    ((location.pathname.startsWith('/business') && !isStaffLoginRoute && !isPartnerAuthorized) ||
-      (location.pathname.startsWith('/admin') && !isAdminAuthorized));
+  const isPortalRoute =
+    (location.pathname.startsWith('/business') && !isStaffLoginRoute && isPartnerAuthorized) ||
+    (location.pathname.startsWith('/admin') && isAdminAuthorized);
   const isFullBleedMobileAuth =
     isMobileView &&
     (location.pathname === '/login' ||
       location.pathname === '/register' ||
-      isStaffLoginRoute ||
-      isDarkPortalGate);
+      isStaffLoginRoute);
   const hideMobileGlobalHeader =
     isFullBleedMobileAuth ||
     (isMobileView &&
@@ -102,11 +100,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         location.pathname === '/account' ||
         location.pathname === '/help' ||
         location.pathname.startsWith('/mitra/') ||
-        location.pathname.startsWith('/marketing') ||
-        (location.pathname.startsWith('/management') &&
-          Boolean(user) &&
-          (user?.role === 'management' || user?.role === 'admin' || user?.role === 'superadmin')) ||
-        location.pathname.startsWith('/business') ||
+        (location.pathname.startsWith('/marketing') && isMarketingAuthorized) ||
+        (location.pathname.startsWith('/management') && isManagementAuthorized) ||
+        (location.pathname.startsWith('/business') && isPartnerAuthorized) ||
         (location.pathname.startsWith('/admin') && isAdminAuthorized) ||
         location.pathname.startsWith('/vouchers/') ||
         (location.pathname === '/' && Boolean(user))));
@@ -207,7 +203,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         id="gratoz-mobile-frame"
         className={`relative flex flex-col overflow-x-clip ${
-          isDarkPortalGate ? 'bg-slate-950' : isFullBleedMobileAuth ? 'bg-white' : 'bg-[#F5F7F6]'
+          isFullBleedMobileAuth ? 'bg-white' : 'bg-[#F5F7F6]'
         } ${
           mobilePreviewMode
             ? 'h-[min(740px,calc(100vh-120px))] min-h-[540px] overflow-hidden'
@@ -431,7 +427,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div
             className={`w-[412px] max-w-full rounded-[42px] border-[10px] border-slate-800 shadow-2xl overflow-hidden ring-1 ring-white/20 ${
-              isDarkPortalGate ? 'bg-slate-950' : 'bg-white'
+              'bg-white'
             }`}
           >
             <div className="bg-slate-950 text-white text-[11px] font-semibold px-6 py-1.5 flex items-center justify-between">

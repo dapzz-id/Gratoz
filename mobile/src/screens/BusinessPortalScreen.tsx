@@ -34,6 +34,7 @@ import {
 } from 'lucide-react-native';
 import { apiRequest, WEB_ORIGIN } from '../api/client';
 import { GratozLogo } from '../components/GratozLogo';
+import { NotFoundView } from '../components/NotFoundView';
 import { ListRowSkeleton } from '../components/Skeleton';
 import { SwipeToDismissRow } from '../components/SwipeToDismissRow';
 import { useAuth } from '../context/AuthContext';
@@ -72,7 +73,7 @@ interface LookupResponse {
 export function BusinessPortalScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<BizTab>('verify');
@@ -603,6 +604,18 @@ export function BusinessPortalScreen() {
         { id: 'branches', label: 'Cabang & Staf' },
         { id: 'profile', label: 'Profil & QR' },
       ];
+
+  if (authLoading) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        <ActivityIndicator size="large" color={COLORS.forest} />
+      </View>
+    );
+  }
+
+  if (!authorized) {
+    return <NotFoundView />;
+  }
 
   return (
     <View style={styles.root}>

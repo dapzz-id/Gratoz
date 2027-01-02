@@ -31,6 +31,7 @@ import {
   MobileAdminUsersPanel,
 } from '../components/AdminGovernanceTabs';
 import { GratozLogo } from '../components/GratozLogo';
+import { NotFoundView } from '../components/NotFoundView';
 import {
   TurnstileWidget,
   useMobileTurnstileConfig,
@@ -117,7 +118,7 @@ const ADMIN_TABS: Array<{ id: AdminTab; label: string }> = [
 export function AdminPortalScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
-  const { user, loginWithPassword } = useAuth();
+  const { user, loading: authLoading, loginWithPassword } = useAuth();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<AdminTab>('overview');
@@ -459,6 +460,18 @@ export function AdminPortalScreen() {
       (m.member_number || '').toLowerCase().includes(q)
     );
   });
+
+  if (authLoading) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        <ActivityIndicator size="large" color={COLORS.forest} />
+      </View>
+    );
+  }
+
+  if (!authorized) {
+    return <NotFoundView />;
+  }
 
   return (
     <View style={styles.root}>
