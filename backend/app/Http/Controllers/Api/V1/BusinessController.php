@@ -852,8 +852,8 @@ class BusinessController extends Controller
 
     public function uploadPartnerPhoto(Request $request): JsonResponse
     {
-        [$partners, , $staff] = $this->resolveScope($request->user());
-        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+        [$partners] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff') {
             abort(403, 'Hanya pemilik mitra yang dapat mengubah foto profil gerai.');
         }
 
@@ -928,8 +928,8 @@ class BusinessController extends Controller
 
     public function updatePartnerProfile(Request $request): JsonResponse
     {
-        [$partners, , $staff] = $this->resolveScope($request->user());
-        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
+        [$partners] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff') {
             abort(403, 'Hanya pemilik mitra yang dapat mengubah profil usaha.');
         }
 
@@ -1278,9 +1278,9 @@ class BusinessController extends Controller
 
     public function destroyBranch(Request $request, PartnerBranch $branch): JsonResponse
     {
-        [$partners, , $staff] = $this->resolveScope($request->user());
-        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
-            abort(403, 'Hanya pemilik atau admin mitra yang dapat menghapus cabang.');
+        [$partners] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff') {
+            abort(403, 'Hanya pemilik mitra yang dapat menghapus cabang.');
         }
         if (! $partners->pluck('id')->contains($branch->partner_id)) {
             abort(403, 'Anda tidak mengelola cabang mitra tersebut.');
@@ -1305,9 +1305,9 @@ class BusinessController extends Controller
 
     public function restoreBranch(Request $request, string $branchKey): JsonResponse
     {
-        [$partners, , $staff] = $this->resolveScope($request->user());
-        if ($request->user()->role === 'partner_staff' && ! $staff?->can_manage_offers) {
-            abort(403, 'Hanya pemilik atau admin mitra yang dapat memulihkan cabang.');
+        [$partners] = $this->resolveScope($request->user());
+        if ($request->user()->role === 'partner_staff') {
+            abort(403, 'Hanya pemilik mitra yang dapat memulihkan cabang.');
         }
 
         $branch = PartnerBranch::withTrashed()

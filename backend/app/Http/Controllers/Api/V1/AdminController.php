@@ -1012,14 +1012,19 @@ class AdminController extends Controller
     public function storeInternalUser(Request $request): JsonResponse
     {
         $this->ensureAdmin($request->user());
+        $allowedRoles = $request->user()->isSuperAdmin()
+            ? ['superadmin', 'admin', 'marketing', 'management']
+            : ['marketing', 'management'];
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30', 'unique:users,phone'],
             'password' => ['required', 'string', 'min:8', 'max:128'],
-            'role' => ['required', 'in:admin,marketing,management'],
+            'role' => ['required', \Illuminate\Validation\Rule::in($allowedRoles)],
             'city' => ['nullable', 'string', 'max:80'],
+        ], [
+            'role.in' => 'Hanya Super Admin GRATOZ yang dapat menetapkan peran Admin atau Super Admin.',
         ]);
 
         $newUser = User::create([

@@ -625,16 +625,29 @@ export function BusinessPortalScreen() {
       {!authorized ? (
         <View style={styles.center}>
           <Store size={46} color={COLORS.slate300} />
-          <Text style={styles.gateTitle}>Akses Khusus Mitra</Text>
-          <Text style={styles.gateSub}>
-            Silakan masuk menggunakan akun Pemilik Mitra, Petugas Cabang, atau Admin.
+          <Text style={styles.gateTitle}>
+            {user ? 'Akses Ditolak (Khusus Mitra)' : 'Akses Khusus Mitra'}
           </Text>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('StaffLogin')}
-            style={styles.gateBtn}
-          >
-            <Text style={styles.gateBtnText}>Login Petugas / Mitra</Text>
-          </TouchableOpacity>
+          <Text style={styles.gateSub}>
+            {user
+              ? `Akun Anda saat ini berperan sebagai "${user.role}" dan tidak memiliki izin untuk mengakses fitur GRATOZ Business / Merchant.`
+              : 'Silakan masuk menggunakan akun Pemilik Mitra, Petugas Cabang, atau Admin.'}
+          </Text>
+          {user ? (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
+              style={styles.gateBtn}
+            >
+              <Text style={styles.gateBtnText}>Kembali ke Beranda</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('StaffLogin')}
+              style={styles.gateBtn}
+            >
+              <Text style={styles.gateBtnText}>Login Petugas / Mitra</Text>
+            </TouchableOpacity>
+          )}
         </View>
       ) : (
         <>

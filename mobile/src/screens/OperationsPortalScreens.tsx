@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -109,7 +111,7 @@ const STAGES: PartnerProspect['stage'][] = [
 ];
 
 export function MarketingPortalScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const { user, loginWithPassword } = useAuth();
   const { showToast } = useToast();
@@ -307,37 +309,33 @@ export function MarketingPortalScreen() {
         <ScrollView contentContainerStyle={styles.gateWrap}>
           <View style={styles.gateCard}>
             <Megaphone size={36} color={COLORS.green} />
-            <Text style={styles.gateTitle}>Login Tim Marketing</Text>
-            <Text style={styles.gateSub}>
-              Masuk dengan akun Marketing atau Admin GRATOZ untuk mengelola akuisisi mitra & kampanye.
-            </Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="Email Tim Marketing"
-              placeholderTextColor={COLORS.slate400}
-              autoCapitalize="none"
-              style={styles.input}
-            />
-            <TextInput
-              value={pass}
-              onChangeText={setPass}
-              placeholder="Kata Sandi"
-              placeholderTextColor={COLORS.slate400}
-              secureTextEntry
-              style={styles.input}
-            />
-            <TouchableOpacity
-              onPress={handleLogin}
-              disabled={loggingIn}
-              style={styles.primaryBtn}
-            >
-              {loggingIn ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.primaryBtnText}>Masuk Portal Marketing</Text>
-              )}
-            </TouchableOpacity>
+            {user ? (
+              <>
+                <Text style={styles.gateTitle}>Akses Ditolak (Khusus Marketing)</Text>
+                <Text style={styles.gateSub}>
+                  Peran akun Anda saat ini ({user.role}) tidak memiliki izin untuk membuka Portal Marketing &amp; Partnership.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
+                  style={styles.primaryBtn}
+                >
+                  <Text style={styles.primaryBtnText}>Kembali ke Beranda</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <Text style={styles.gateTitle}>Login Tim Marketing</Text>
+                <Text style={styles.gateSub}>
+                  Masuk dengan akun Marketing, Admin, atau Super Admin GRATOZ untuk mengelola akuisisi mitra &amp; kampanye.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
+                  style={styles.primaryBtn}
+                >
+                  <Text style={styles.primaryBtnText}>Masuk melalui Halaman Login</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </ScrollView>
       ) : (
@@ -660,7 +658,7 @@ interface GrowthData {
 }
 
 export function ManagementPortalScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const { user, loginWithPassword } = useAuth();
   const { showToast } = useToast();
@@ -794,37 +792,33 @@ export function ManagementPortalScreen() {
         <ScrollView contentContainerStyle={styles.gateWrap}>
           <View style={styles.gateCard}>
             <BarChart3 size={36} color={COLORS.green} />
-            <Text style={styles.gateTitle}>Login Executive Management</Text>
-            <Text style={styles.gateSub}>
-              Masuk dengan akun Management atau Admin untuk memantau KPI eksekutif & strategi.
-            </Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="Email Eksekutif"
-              placeholderTextColor={COLORS.slate400}
-              autoCapitalize="none"
-              style={styles.input}
-            />
-            <TextInput
-              value={pass}
-              onChangeText={setPass}
-              placeholder="Kata Sandi"
-              placeholderTextColor={COLORS.slate400}
-              secureTextEntry
-              style={styles.input}
-            />
-            <TouchableOpacity
-              onPress={handleLogin}
-              disabled={loggingIn}
-              style={styles.primaryBtn}
-            >
-              {loggingIn ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.primaryBtnText}>Masuk Portal Eksekutif</Text>
-              )}
-            </TouchableOpacity>
+            {user ? (
+              <>
+                <Text style={styles.gateTitle}>Akses Ditolak (Khusus Management)</Text>
+                <Text style={styles.gateSub}>
+                  Peran akun Anda saat ini ({user.role}) tidak memiliki izin untuk membuka Portal Executive Management.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
+                  style={styles.primaryBtn}
+                >
+                  <Text style={styles.primaryBtnText}>Kembali ke Beranda</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <Text style={styles.gateTitle}>Login Executive Management</Text>
+                <Text style={styles.gateSub}>
+                  Masuk dengan akun Management, Admin, atau Super Admin untuk memantau KPI eksekutif &amp; strategi.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
+                  style={styles.primaryBtn}
+                >
+                  <Text style={styles.primaryBtnText}>Masuk melalui Halaman Login</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </ScrollView>
       ) : (

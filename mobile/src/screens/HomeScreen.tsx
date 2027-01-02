@@ -1547,28 +1547,20 @@ export function HomeScreen() {
                     <Text style={styles.drawerLinkText}>Executive Management</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity
-                  onPress={() => {
-                    setMemberDrawerOpen(false);
-                    navigation.navigate('BusinessPortal');
-                  }}
-                  style={[styles.drawerLink, { backgroundColor: COLORS.emerald50 }]}
-                >
-                  <Building2 size={16} color={COLORS.green} />
-                  <Text style={[styles.drawerLinkText, { color: COLORS.green }]}>
-                    GRATOZ Business
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    setMemberDrawerOpen(false);
-                    navigation.navigate('StaffLogin');
-                  }}
-                  style={styles.drawerLink}
-                >
-                  <QrCode size={16} color={COLORS.green} />
-                  <Text style={styles.drawerLinkText}>Login Staff Mitra</Text>
-                </TouchableOpacity>
+                {(user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin' || user.role === 'superadmin') && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setMemberDrawerOpen(false);
+                      navigation.navigate('BusinessPortal');
+                    }}
+                    style={[styles.drawerLink, { backgroundColor: COLORS.emerald50 }]}
+                  >
+                    <Building2 size={16} color={COLORS.green} />
+                    <Text style={[styles.drawerLinkText, { color: COLORS.green }]}>
+                      GRATOZ Business
+                    </Text>
+                  </TouchableOpacity>
+                )}
                 {(user.role === 'admin' || user.role === 'superadmin') && (
                   <TouchableOpacity
                     onPress={() => {

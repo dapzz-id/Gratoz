@@ -1540,14 +1540,16 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                         <span>Executive Management</span>
                       </Link>
                     )}
-                    <Link
-                      to="/business"
-                      onClick={() => setMemberDrawerOpen(false)}
-                      className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition"
-                    >
-                      <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-                      GRATOZ Business
-                    </Link>
+                    {(user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin' || user.role === 'superadmin') && (
+                      <Link
+                        to="/business"
+                        onClick={() => setMemberDrawerOpen(false)}
+                        className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition"
+                      >
+                        <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
+                        GRATOZ Business
+                      </Link>
+                    )}
                     {(user.role === 'admin' || user.role === 'superadmin') && (
                       <Link
                         to="/admin"
@@ -2511,10 +2513,12 @@ const [desktopBannerIndex, setDesktopBannerIndex] = useState(0);
                       Executive Management
                     </Link>
                   )}
-                  <Link to="/business" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
-                    <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-                    GRATOZ Business
-                  </Link>
+                  {(user.role === 'partner_owner' || user.role === 'partner_staff' || user.role === 'admin' || user.role === 'superadmin') && (
+                    <Link to="/business" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
+                      <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
+                      GRATOZ Business
+                    </Link>
+                  )}
                   {(user.role === 'admin' || user.role === 'superadmin') && (
                     <Link to="/admin" onClick={() => setMemberDrawerOpen(false)} className="px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-center gap-3 transition">
                       <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" />

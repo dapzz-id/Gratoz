@@ -490,6 +490,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({
         identifier,
         password,
+        client_platform: Platform.OS === 'ios' ? 'ios' : 'android',
         ...integrity,
         ...(turnstileToken ? { cf_turnstile_token: turnstileToken } : {}),
         ...(privacyConsent ? { privacy_consent: true } : {}),

@@ -31,6 +31,10 @@ import {
   MobileAdminUsersPanel,
 } from '../components/AdminGovernanceTabs';
 import { GratozLogo } from '../components/GratozLogo';
+import {
+  TurnstileWidget,
+  useMobileTurnstileConfig,
+} from '../components/TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { RootStackParamList } from '../navigation/types';
@@ -136,6 +140,9 @@ export function AdminPortalScreen() {
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const turnstileConfig = useMobileTurnstileConfig();
 
   // Banner create form
   const [showAddBanner, setShowAddBanner] = useState(false);
@@ -198,11 +205,16 @@ export function AdminPortalScreen() {
 
   const handleLogin = async () => {
     if (!email.trim() || !pass) return;
+    if (turnstileConfig.enabled && !turnstileToken) {
+      showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile terlebih dahulu.', 'error');
+      return;
+    }
     setLoggingIn(true);
     try {
-      const logged = await loginWithPassword(email.trim(), pass);
+      const logged = await loginWithPassword(email.trim(), pass, turnstileToken);
       showToast(`Masuk sebagai ${logged.name}`, 'success');
     } catch (e: unknown) {
+      setTurnstileResetKey((k) => k + 1);
       showToast(e instanceof Error ? e.message : 'Login admin gagal.', 'error');
     } finally {
       setLoggingIn(false);
@@ -458,7 +470,9 @@ export function AdminPortalScreen() {
           <ArrowLeft size={20} color="#FFFFFF" />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Admin Operasional</Text>
+          <Text style={styles.headerTitle}>
+            {user?.role === 'superadmin' ? 'Super Admin GRATOZ' : 'Admin Operasional'}
+          </Text>
           <Text style={styles.headerSub}>Tata kelola ekosistem GRATOZ</Text>
         </View>
         <GratozLogo dark mini />
@@ -468,37 +482,71 @@ export function AdminPortalScreen() {
         <ScrollView contentContainerStyle={styles.gateWrap}>
           <View style={styles.gateCard}>
             <ShieldCheck size={42} color={COLORS.green} />
-            <Text style={styles.gateTitle}>Login Admin GRATOZ</Text>
-            <Text style={styles.gateSub}>
-              Masuk dengan akun Admin Operasional untuk mengelola seluruh modul sistem.
-            </Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="Email Admin"
-              placeholderTextColor={COLORS.slate400}
-              autoCapitalize="none"
-              style={styles.input}
-            />
-            <TextInput
-              value={pass}
-              onChangeText={setPass}
-              placeholder="Kata Sandi"
-              placeholderTextColor={COLORS.slate400}
-              secureTextEntry
-              style={styles.input}
-            />
-            <TouchableOpacity
-              onPress={handleLogin}
-              disabled={loggingIn}
-              style={styles.gateBtn}
-            >
-              {loggingIn ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.gateBtnText}>Masuk Konsol Admin</Text>
-              )}
-            </TouchableOpacity>
+            {user ? (
+              <>
+                <Text style={styles.gateTitle}>Akses Ditolak (Khusus Admin)</Text>
+                <Text style={styles.gateSub}>
+                  Peran akun Anda saat ini ({user.role}) tidak memiliki izin untuk membuka Portal Admin / Super Admin GRATOZ.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('MainTabs', { screen: 'HomeTab' })}
+                  style={styles.gateBtn}
+                >
+                  <Text style={styles.gateBtnText}>Kembali ke Beranda</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <Text style={styles.gateTitle}>Login Admin / Super Admin GRATOZ</Text>
+                <Text style={styles.gateSub}>
+                  Masuk dengan akun Admin atau Super Admin untuk mengelola sistem, user, feature flags, dan grafik analitik.
+                </Text>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="Email Admin / Super Admin"
+                  placeholderTextColor={COLORS.slate400}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  style={styles.input}
+                />
+                <TextInput
+                  value={pass}
+                  onChangeText={setPass}
+                  placeholder="Kata Sandi"
+                  placeholderTextColor={COLORS.slate400}
+                  secureTextEntry
+                  style={styles.input}
+                />
+                {turnstileConfig.enabled && turnstileConfig.site_key ? (
+                  <View style={{ width: '100%' }}>
+                    <TurnstileWidget
+                      resetKey={turnstileResetKey}
+                      onToken={setTurnstileToken}
+                    />
+                  </View>
+                ) : null}
+                <TouchableOpacity
+                  onPress={handleLogin}
+                  disabled={loggingIn}
+                  style={styles.gateBtn}
+                >
+                  {loggingIn ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.gateBtnText}>Masuk Konsol Admin</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('Auth', { initialMode: 'login' })}
+                  style={{ paddingVertical: 6 }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.green }}>
+                    Atau masuk lewat Halaman Login Utama →
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         </ScrollView>
       ) : (
