@@ -91,14 +91,23 @@ interface AuthContextValue {
     privacyConsent?: boolean;
     consentChallenge?: string | null;
   }) => Promise<User>;
+  loginWithGithub: (params: {
+    idToken?: string;
+    oauthAccessToken?: string | null;
+    handoffCode?: string;
+    handoffState?: string;
+    turnstileToken?: string | null;
+    privacyConsent?: boolean;
+    consentChallenge?: string | null;
+  }) => Promise<User>;
   linkSocialAccount: (params: {
-    provider: 'google' | 'facebook' | 'microsoft';
+    provider: 'google' | 'facebook' | 'microsoft' | 'github';
     idToken?: string;
     oauthAccessToken?: string | null;
     handoffCode?: string;
     handoffState?: string;
   }) => Promise<User>;
-  unlinkSocialAccount: (provider: 'google' | 'facebook' | 'microsoft') => Promise<User>;
+  unlinkSocialAccount: (provider: 'google' | 'facebook' | 'microsoft' | 'github') => Promise<User>;
   registerAccount: (payload: Record<string, unknown>) => Promise<User>;
   logout: () => Promise<void>;
 }
@@ -488,7 +497,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loginWithOAuthEndpoint = async (
-    endpoint: '/auth/firebase-facebook' | '/auth/firebase-microsoft',
+    endpoint: '/auth/firebase-facebook' | '/auth/firebase-microsoft' | '/auth/firebase-github',
     {
       idToken,
       oauthAccessToken,
@@ -547,6 +556,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     consentChallenge?: string | null;
   }) => loginWithOAuthEndpoint('/auth/firebase-microsoft', params);
 
+  const loginWithGithub = (params: {
+    idToken?: string;
+    oauthAccessToken?: string | null;
+    handoffCode?: string;
+    handoffState?: string;
+    turnstileToken?: string | null;
+    privacyConsent?: boolean;
+    consentChallenge?: string | null;
+  }) => loginWithOAuthEndpoint('/auth/firebase-github', params);
+
   const linkSocialAccount = async ({
     provider,
     idToken,
@@ -554,7 +573,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     handoffCode,
     handoffState,
   }: {
-    provider: 'google' | 'facebook' | 'microsoft';
+    provider: 'google' | 'facebook' | 'microsoft' | 'github';
     idToken?: string;
     oauthAccessToken?: string | null;
     handoffCode?: string;
@@ -574,7 +593,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
-  const unlinkSocialAccount = async (provider: 'google' | 'facebook' | 'microsoft'): Promise<User> => {
+  const unlinkSocialAccount = async (provider: 'google' | 'facebook' | 'microsoft' | 'github'): Promise<User> => {
     const res = await apiRequest<{ message: string; user: User }>('/auth/social/unlink', {
       method: 'POST',
       body: JSON.stringify({ provider }),
@@ -637,6 +656,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithGoogle,
         loginWithFacebook,
         loginWithMicrosoft,
+        loginWithGithub,
         linkSocialAccount,
         unlinkSocialAccount,
         registerAccount,

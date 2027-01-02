@@ -68,12 +68,18 @@ return [
         'project_id' => env('FIREBASE_PROJECT_ID', 'gratoz'),
         'certs_url' => env('FIREBASE_CERTS_URL', 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'),
         'certs_cache_ttl' => (int) env('FIREBASE_CERTS_CACHE_TTL', 3600),
-        'allowed_providers' => ['google.com', 'facebook.com', 'microsoft.com'],
+        'allowed_providers' => ['google.com', 'facebook.com', 'microsoft.com', 'github.com'],
     ],
 
     'microsoft' => [
         'client_id' => env('MICROSOFT_CLIENT_ID', ''),
         'tenant_id' => env('MICROSOFT_TENANT_ID', 'common'),
+    ],
+
+    'github' => [
+        'client_id' => env('GITHUB_CLIENT_ID', ''),
+        'client_secret' => env('GITHUB_CLIENT_SECRET', ''),
+        'redirect_uri' => env('GITHUB_REDIRECT_URI', ''),
     ],
 
     'play_integrity' => [

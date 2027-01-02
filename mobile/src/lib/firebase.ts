@@ -1,13 +1,14 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   FacebookAuthProvider,
+  GithubAuthProvider,
   GoogleAuthProvider,
   OAuthProvider,
   getAuth,
   signInWithCredential,
   signOut,
 } from 'firebase/auth';
-import { apiRequest } from '../api/client';
+import { API_BASE, apiRequest } from '../api/client';
 import {
   GoogleSignin,
   isCancelledResponse,
@@ -92,10 +93,73 @@ export class MicrosoftSignInCancelledError extends Error {
   }
 }
 
+export class GithubSignInCancelledError extends Error {
+  constructor() {
+    super('Login GitHub dibatalkan.');
+  }
+}
+
 export interface MicrosoftPublicConfig {
   enabled: boolean;
   clientId: string;
   tenantId: string;
+}
+
+export interface GithubPublicConfig {
+  enabled: boolean;
+  clientId: string;
+  mobilePopupReady: boolean;
+  redirectUri: string;
+}
+
+let cachedGithubConfig: GithubPublicConfig | null = null;
+let githubConfigPromise: Promise<GithubPublicConfig> | null = null;
+
+function defaultGithubRedirectUri(): string {
+  return API_BASE.includes('api-dev.gratoz.com')
+    ? 'https://dev.gratoz.com/__/auth/handler'
+    : 'https://gratoz.com/__/auth/handler';
+}
+
+export function fetchMobileGithubConfig(): Promise<GithubPublicConfig> {
+  if (cachedGithubConfig) return Promise.resolve(cachedGithubConfig);
+  const envClientId = (process.env.EXPO_PUBLIC_GITHUB_CLIENT_ID || '').trim();
+  const envRedirect = (process.env.EXPO_PUBLIC_GITHUB_REDIRECT_URI || '').trim();
+
+  if (!githubConfigPromise) {
+    githubConfigPromise = apiRequest<{
+      github?: {
+        enabled?: boolean;
+        client_id?: string;
+        mobile_popup_ready?: boolean;
+        redirect_uri?: string;
+      };
+    }>('/security/config')
+      .then((res) => {
+        const clientId = (res.github?.client_id || envClientId || '').trim();
+        const redirectUri = (
+          res.github?.redirect_uri ||
+          envRedirect ||
+          defaultGithubRedirectUri()
+        ).trim();
+        const cfg: GithubPublicConfig = {
+          enabled: Boolean(clientId),
+          clientId,
+          mobilePopupReady: Boolean(res.github?.mobile_popup_ready),
+          redirectUri,
+        };
+        cachedGithubConfig = cfg;
+        return cfg;
+      })
+      .catch(() => ({
+        enabled: Boolean(envClientId),
+        clientId: envClientId,
+        mobilePopupReady: false,
+        redirectUri: envRedirect || defaultGithubRedirectUri(),
+      }));
+  }
+
+  return githubConfigPromise;
 }
 
 let cachedMicrosoftConfig: MicrosoftPublicConfig | null = null;
@@ -289,6 +353,34 @@ export async function completeMicrosoftFirebaseSignIn(
       throw err;
     }
     throw mapNativeFirebaseError(err, 'Microsoft');
+  }
+}
+
+export async function completeGithubFirebaseSignIn(
+  githubAccessToken: string
+): Promise<{
+  idToken: string;
+  oauthAccessToken: string | null;
+  email: string | null;
+  name: string | null;
+}> {
+  try {
+    const auth = getFirebaseAuth();
+    const credential = GithubAuthProvider.credential(githubAccessToken);
+    const userCredential = await signInWithCredential(auth, credential);
+    const firebaseIdToken = await userCredential.user.getIdToken(true);
+
+    return {
+      idToken: firebaseIdToken,
+      oauthAccessToken: githubAccessToken,
+      email: userCredential.user.email,
+      name: userCredential.user.displayName,
+    };
+  } catch (err) {
+    if (err instanceof GithubSignInCancelledError) {
+      throw err;
+    }
+    throw mapNativeFirebaseError(err, 'GitHub');
   }
 }
 

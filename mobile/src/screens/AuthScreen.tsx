@@ -36,10 +36,12 @@ import {
 import { ApiError, apiRequest } from '../api/client';
 import {
   FacebookIconSvg,
+  GithubIconSvg,
   GoogleIconSvg,
   GratozSmileWordmark,
   MicrosoftIconSvg,
 } from '../components/CategoryIcon';
+import { GithubLoginModal } from '../components/GithubLoginModal';
 import { MicrosoftLoginModal } from '../components/MicrosoftLoginModal';
 import {
   TurnstileWidget,
@@ -50,7 +52,10 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
   FacebookSignInCancelledError,
+  fetchMobileGithubConfig,
   fetchMobileMicrosoftConfig,
+  type GithubPublicConfig,
+  GithubSignInCancelledError,
   GoogleSignInCancelledError,
   type MicrosoftPublicConfig,
   MicrosoftSignInCancelledError,
@@ -68,7 +73,7 @@ export function AuthScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Rt>();
   const insets = useSafeAreaInsets();
-  const { user, loading: authLoading, loginWithPassword, loginWithGoogle, loginWithFacebook, loginWithMicrosoft, registerAccount } = useAuth();
+  const { user, loading: authLoading, loginWithPassword, loginWithGoogle, loginWithFacebook, loginWithMicrosoft, loginWithGithub, registerAccount } = useAuth();
   const { showToast } = useToast();
   const didRedirectRef = useRef(false);
 
@@ -103,7 +108,7 @@ export function AuthScreen() {
   const [regAddress, setRegAddress] = useState('');
   const [regPrivacyConsent, setRegPrivacyConsent] = useState(false);
   const [loginPrivacyConsent, setLoginPrivacyConsent] = useState(false);
-  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'login' | 'google' | 'facebook' | 'microsoft' | null>(null);
+  const [consentModalTarget, setConsentModalTarget] = useState<'register' | 'login' | 'google' | 'facebook' | 'microsoft' | 'github' | null>(null);
   const [pendingGoogleAuth, setPendingGoogleAuth] = useState<{
     idToken: string;
     consentChallenge?: string;
@@ -118,11 +123,23 @@ export function AuthScreen() {
     oauthAccessToken?: string | null;
     consentChallenge?: string;
   } | null>(null);
+  const [pendingGithubAuth, setPendingGithubAuth] = useState<{
+    idToken: string;
+    oauthAccessToken?: string | null;
+    consentChallenge?: string;
+  } | null>(null);
   const [microsoftPopupVisible, setMicrosoftPopupVisible] = useState(false);
+  const [githubPopupVisible, setGithubPopupVisible] = useState(false);
   const [microsoftCfg, setMicrosoftCfg] = useState<MicrosoftPublicConfig>({
     enabled: false,
     clientId: '',
     tenantId: 'common',
+  });
+  const [githubCfg, setGithubCfg] = useState<GithubPublicConfig>({
+    enabled: false,
+    clientId: '',
+    mobilePopupReady: false,
+    redirectUri: 'https://gratoz.com/__/auth/handler',
   });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
@@ -132,6 +149,9 @@ export function AuthScreen() {
     let active = true;
     fetchMobileMicrosoftConfig().then((cfg) => {
       if (active) setMicrosoftCfg(cfg);
+    });
+    fetchMobileGithubConfig().then((cfg) => {
+      if (active) setGithubCfg(cfg);
     });
     return () => {
       active = false;
@@ -311,11 +331,18 @@ export function AuthScreen() {
   };
 
   const handleSocialLogin = async (
-    provider: 'google' | 'facebook' | 'microsoft',
+    provider: 'google' | 'facebook' | 'microsoft' | 'github',
     forceConsent?: boolean,
     overrideAuth?: { idToken: string; oauthAccessToken?: string | null; consentChallenge?: string }
   ) => {
-    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
+    const label =
+      provider === 'facebook'
+        ? 'Facebook'
+        : provider === 'microsoft'
+        ? 'Microsoft'
+        : provider === 'github'
+        ? 'GitHub'
+        : 'Google';
     if (!overrideAuth && turnstileConfig.enabled && !turnstileToken) {
       showToast('Selesaikan verifikasi keamanan Cloudflare Turnstile.', 'error');
       return;
@@ -332,6 +359,14 @@ export function AuthScreen() {
         } else if (provider === 'google') {
           const googleRes = await signInWithGoogleAndGetFirebaseToken();
           activeIdToken = googleRes.idToken;
+        } else if (provider === 'github') {
+          setSubmitting(false);
+          if (!githubCfg.mobilePopupReady || !githubCfg.clientId) {
+            showToast('Masuk dengan GitHub sedang disiapkan. Gunakan Email, Google, atau Facebook.', 'info');
+            return;
+          }
+          setGithubPopupVisible(true);
+          return;
         } else {
           setSubmitting(false);
           if (!microsoftCfg.enabled || !microsoftCfg.clientId) {
@@ -360,6 +395,14 @@ export function AuthScreen() {
               privacyConsent: forceConsent,
               consentChallenge: overrideAuth?.consentChallenge,
             })
+          : provider === 'github'
+          ? await loginWithGithub({
+              idToken: activeIdToken,
+              oauthAccessToken: activeOAuthAccessToken,
+              turnstileToken: overrideAuth ? null : turnstileToken,
+              privacyConsent: forceConsent,
+              consentChallenge: overrideAuth?.consentChallenge,
+            })
           : await loginWithGoogle(
               activeIdToken,
               overrideAuth ? null : turnstileToken,
@@ -371,6 +414,8 @@ export function AuthScreen() {
         setPendingFacebookAuth(null);
       } else if (provider === 'microsoft') {
         setPendingMicrosoftAuth(null);
+      } else if (provider === 'github') {
+        setPendingGithubAuth(null);
       } else {
         setPendingGoogleAuth(null);
       }
@@ -380,7 +425,8 @@ export function AuthScreen() {
       if (
         err instanceof GoogleSignInCancelledError ||
         err instanceof FacebookSignInCancelledError ||
-        err instanceof MicrosoftSignInCancelledError
+        err instanceof MicrosoftSignInCancelledError ||
+        err instanceof GithubSignInCancelledError
       ) {
         showToast(err.message, 'info');
         return;
@@ -400,6 +446,13 @@ export function AuthScreen() {
             consentChallenge: err.consentChallenge,
           });
           setConsentModalTarget('microsoft');
+        } else if (provider === 'github') {
+          setPendingGithubAuth({
+            idToken: activeIdToken,
+            oauthAccessToken: activeOAuthAccessToken,
+            consentChallenge: err.consentChallenge,
+          });
+          setConsentModalTarget('github');
         } else {
           setPendingGoogleAuth({
             idToken: activeIdToken,
@@ -419,6 +472,7 @@ export function AuthScreen() {
 
   const handleGoogleLogin = () => handleSocialLogin('google');
   const handleFacebookLogin = () => handleSocialLogin('facebook');
+  const handleGithubLogin = () => handleSocialLogin('github');
   const handleMicrosoftLogin = () => handleSocialLogin('microsoft');
 
   // =========================================================================
@@ -650,13 +704,13 @@ export function AuthScreen() {
                   <View style={styles.dividerLine} />
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: microsoftCfg.enabled ? 8 : 10 }}>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TouchableOpacity
                     onPress={() => void handleGoogleLogin()}
                     disabled={submitting}
                     style={styles.socialBtn}
                   >
-                    <GoogleIconSvg size={17} />
+                    <GoogleIconSvg size={16} />
                     <Text style={styles.socialBtnText}>Google</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -664,8 +718,16 @@ export function AuthScreen() {
                     disabled={submitting}
                     style={styles.socialBtn}
                   >
-                    <FacebookIconSvg size={17} />
+                    <FacebookIconSvg size={16} />
                     <Text style={styles.socialBtnText}>Facebook</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => void handleGithubLogin()}
+                    disabled={submitting}
+                    style={styles.socialBtn}
+                  >
+                    <GithubIconSvg size={16} />
+                    <Text style={styles.socialBtnText}>GitHub</Text>
                   </TouchableOpacity>
                   {microsoftCfg.enabled && (
                     <TouchableOpacity
@@ -1051,7 +1113,33 @@ export function AuthScreen() {
             void handleSocialLogin('facebook', true, pendingFacebookAuth);
           } else if (target === 'microsoft' && pendingMicrosoftAuth) {
             void handleSocialLogin('microsoft', true, pendingMicrosoftAuth);
+          } else if (target === 'github' && pendingGithubAuth) {
+            void handleSocialLogin('github', true, pendingGithubAuth);
           }
+        }}
+      />
+
+      <GithubLoginModal
+        visible={githubPopupVisible}
+        clientId={githubCfg.clientId}
+        redirectUri={githubCfg.redirectUri}
+        onCancel={() => {
+          setGithubPopupVisible(false);
+          showToast('Login GitHub dibatalkan.', 'info');
+        }}
+        onError={(err) => {
+          setGithubPopupVisible(false);
+          showToast(
+            err.message,
+            err instanceof GithubSignInCancelledError ? 'info' : 'error'
+          );
+        }}
+        onSuccess={(res) => {
+          setGithubPopupVisible(false);
+          void handleSocialLogin('github', undefined, {
+            idToken: res.idToken,
+            oauthAccessToken: res.oauthAccessToken,
+          });
         }}
       />
 

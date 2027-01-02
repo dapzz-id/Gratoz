@@ -56,15 +56,19 @@ import {
 } from 'lucide-react-native';
 import { apiRequest } from '../api/client';
 import { useTabBarSpace } from '../components/CustomTabBar';
-import { FacebookIconSvg, GoogleIconSvg, GratozSmileWordmark, MicrosoftIconSvg } from '../components/CategoryIcon';
+import { FacebookIconSvg, GithubIconSvg, GoogleIconSvg, GratozSmileWordmark, MicrosoftIconSvg } from '../components/CategoryIcon';
 import { FeedbackModal } from '../components/FeedbackModal';
+import { GithubLoginModal } from '../components/GithubLoginModal';
 import { MicrosoftLoginModal } from '../components/MicrosoftLoginModal';
 import { WalletTopupModal, type WalletModalTab } from '../components/WalletTopupModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
   FacebookSignInCancelledError,
+  fetchMobileGithubConfig,
   fetchMobileMicrosoftConfig,
+  type GithubPublicConfig,
+  GithubSignInCancelledError,
   GoogleSignInCancelledError,
   type MicrosoftPublicConfig,
   MicrosoftSignInCancelledError,
@@ -118,18 +122,28 @@ export function AccountScreen() {
     unreadNotifications,
   } = useAuth();
   const { showToast } = useToast();
-  const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | 'microsoft' | null>(null);
+  const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | 'microsoft' | 'github' | null>(null);
   const [microsoftPopupVisible, setMicrosoftPopupVisible] = useState(false);
+  const [githubPopupVisible, setGithubPopupVisible] = useState(false);
   const [microsoftCfg, setMicrosoftCfg] = useState<MicrosoftPublicConfig>({
     enabled: false,
     clientId: '',
     tenantId: 'common',
+  });
+  const [githubCfg, setGithubCfg] = useState<GithubPublicConfig>({
+    enabled: false,
+    clientId: '',
+    mobilePopupReady: false,
+    redirectUri: 'https://gratoz.com/__/auth/handler',
   });
 
   useEffect(() => {
     let active = true;
     fetchMobileMicrosoftConfig().then((cfg) => {
       if (active) setMicrosoftCfg(cfg);
+    });
+    fetchMobileGithubConfig().then((cfg) => {
+      if (active) setGithubCfg(cfg);
     });
     return () => {
       active = false;
@@ -360,16 +374,31 @@ export function AccountScreen() {
   };
 
   const handleBindSocial = async (
-    provider: 'google' | 'facebook' | 'microsoft',
+    provider: 'google' | 'facebook' | 'microsoft' | 'github',
     overrideTokens?: { idToken: string; oauthAccessToken?: string | null }
   ) => {
-    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
+    const label =
+      provider === 'facebook'
+        ? 'Facebook'
+        : provider === 'microsoft'
+        ? 'Microsoft'
+        : provider === 'github'
+        ? 'GitHub'
+        : 'Google';
     if (provider === 'microsoft' && !overrideTokens) {
       if (!microsoftCfg.enabled || !microsoftCfg.clientId) {
         showToast('Penautan akun Microsoft belum aktif saat ini.', 'info');
         return;
       }
       setMicrosoftPopupVisible(true);
+      return;
+    }
+    if (provider === 'github' && !overrideTokens) {
+      if (!githubCfg.mobilePopupReady || !githubCfg.clientId) {
+        showToast('Penautan akun GitHub sedang disiapkan. Silakan coba beberapa saat lagi.', 'info');
+        return;
+      }
+      setGithubPopupVisible(true);
       return;
     }
 
@@ -397,7 +426,8 @@ export function AccountScreen() {
       if (
         err instanceof GoogleSignInCancelledError ||
         err instanceof FacebookSignInCancelledError ||
-        err instanceof MicrosoftSignInCancelledError
+        err instanceof MicrosoftSignInCancelledError ||
+        err instanceof GithubSignInCancelledError
       ) {
         showToast(err.message, 'info');
       } else {
@@ -410,10 +440,18 @@ export function AccountScreen() {
 
   const handleBindGoogle = () => handleBindSocial('google');
   const handleBindFacebook = () => handleBindSocial('facebook');
+  const handleBindGithub = () => handleBindSocial('github');
   const handleBindMicrosoft = () => handleBindSocial('microsoft');
 
-  const handleUnbindSocial = (provider: 'google' | 'facebook' | 'microsoft') => {
-    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
+  const handleUnbindSocial = (provider: 'google' | 'facebook' | 'microsoft' | 'github') => {
+    const label =
+      provider === 'facebook'
+        ? 'Facebook'
+        : provider === 'microsoft'
+        ? 'Microsoft'
+        : provider === 'github'
+        ? 'GitHub'
+        : 'Google';
     Alert.alert(
       `Putuskan Tautan ${label}?`,
       `Anda tidak bisa masuk dengan akun ${label} ini sebelum menautkannya kembali.`,
@@ -1008,8 +1046,8 @@ export function AccountScreen() {
                   <Text style={[styles.inputLabel, { marginBottom: 2 }]}>Tautkan Akun Sosial</Text>
                   <Text style={{ fontSize: 11, color: COLORS.slate500, marginBottom: 6 }}>
                     {microsoftCfg.enabled
-                      ? 'Hubungkan Google, Facebook, & Microsoft agar bisa masuk ke akun yang sama lebih cepat.'
-                      : 'Hubungkan Google & Facebook agar bisa masuk ke akun yang sama lebih cepat.'}
+                      ? 'Hubungkan Google, Facebook, GitHub, & Microsoft agar bisa masuk ke akun yang sama lebih cepat.'
+                      : 'Hubungkan Google, Facebook, & GitHub agar bisa masuk ke akun yang sama lebih cepat.'}
                   </Text>
                   {[
                     {
@@ -1025,6 +1063,13 @@ export function AccountScreen() {
                       linked: Boolean(user.facebook_linked),
                       detail: user.facebook_email || 'Sinkronisasi akun & foto Facebook',
                       Icon: FacebookIconSvg,
+                    },
+                    {
+                      key: 'github' as const,
+                      label: 'GitHub',
+                      linked: Boolean(user.github_linked),
+                      detail: user.github_email || 'Masuk cepat via akun GitHub',
+                      Icon: GithubIconSvg,
                     },
                     ...(microsoftCfg.enabled || user.microsoft_linked
                       ? [
@@ -1079,6 +1124,8 @@ export function AccountScreen() {
                               ? handleUnbindSocial(item.key)
                               : item.key === 'google'
                               ? void handleBindGoogle()
+                              : item.key === 'github'
+                              ? void handleBindGithub()
                               : item.key === 'microsoft'
                               ? void handleBindMicrosoft()
                               : void handleBindFacebook()
@@ -1157,7 +1204,7 @@ export function AccountScreen() {
                 </View>
 
                 <Text style={styles.secNote}>
-                  GRATOZ mendukung masuk aman menggunakan Email, Google, atau Facebook serta QR sekali pakai saat penukaran voucher.
+                  GRATOZ mendukung masuk aman menggunakan Email, Google, Facebook, atau GitHub serta QR sekali pakai saat penukaran voucher.
                 </Text>
               </View>
             )}
@@ -1296,6 +1343,30 @@ export function AccountScreen() {
           </View>
         </View>
       </Modal>
+
+      <GithubLoginModal
+        visible={githubPopupVisible}
+        clientId={githubCfg.clientId}
+        redirectUri={githubCfg.redirectUri}
+        onCancel={() => {
+          setGithubPopupVisible(false);
+          showToast('Penautan akun GitHub dibatalkan.', 'info');
+        }}
+        onError={(err) => {
+          setGithubPopupVisible(false);
+          showToast(
+            err.message,
+            err instanceof GithubSignInCancelledError ? 'info' : 'error'
+          );
+        }}
+        onSuccess={(res) => {
+          setGithubPopupVisible(false);
+          void handleBindSocial('github', {
+            idToken: res.idToken,
+            oauthAccessToken: res.oauthAccessToken,
+          });
+        }}
+      />
 
       <MicrosoftLoginModal
         visible={microsoftPopupVisible}

@@ -40,6 +40,8 @@ class User extends Authenticatable
         'facebook_email',
         'microsoft_uid',
         'microsoft_email',
+        'github_uid',
+        'github_email',
         'auth_provider',
     ];
 
@@ -51,6 +53,7 @@ class User extends Authenticatable
         'google_uid',
         'facebook_uid',
         'microsoft_uid',
+        'github_uid',
     ];
 
     protected function casts(): array

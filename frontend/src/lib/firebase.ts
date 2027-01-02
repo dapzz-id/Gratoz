@@ -4,6 +4,7 @@ import { apiRequest } from '../api/client';
 import {
   type AuthProvider,
   FacebookAuthProvider,
+  GithubAuthProvider,
   GoogleAuthProvider,
   OAuthProvider,
   getAuth,
@@ -46,13 +47,18 @@ async function signInWithFirebaseProviderPopup(provider: AuthProvider): Promise<
   const result = await signInWithPopup(auth, provider);
   const idToken = await result.user.getIdToken(true);
   const fbCredential = FacebookAuthProvider.credentialFromResult(result);
+  const githubCredential = GithubAuthProvider.credentialFromResult(result);
   const oauthCredential = OAuthProvider.credentialFromResult(result);
 
   return {
     idToken,
     email: result.user.email,
     name: result.user.displayName,
-    oauthAccessToken: fbCredential?.accessToken ?? oauthCredential?.accessToken ?? null,
+    oauthAccessToken:
+      fbCredential?.accessToken ??
+      githubCredential?.accessToken ??
+      oauthCredential?.accessToken ??
+      null,
   };
 }
 
@@ -76,6 +82,13 @@ export async function signInWithMicrosoftAndGetFirebaseToken() {
   provider.addScope('email');
   provider.addScope('User.Read');
   provider.setCustomParameters({ prompt: 'select_account' });
+  return signInWithFirebaseProviderPopup(provider);
+}
+
+export async function signInWithGithubAndGetFirebaseToken() {
+  const provider = new GithubAuthProvider();
+  provider.addScope('read:user');
+  provider.addScope('user:email');
   return signInWithFirebaseProviderPopup(provider);
 }
 

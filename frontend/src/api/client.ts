@@ -52,6 +52,8 @@ const SKIP_REFRESH_PREFIXES = [
   '/auth/firebase-google',
   '/auth/firebase-facebook',
   '/auth/firebase-microsoft',
+  '/auth/firebase-github',
+  '/auth/github/exchange',
   '/auth/refresh',
   '/auth/password/',
 ];

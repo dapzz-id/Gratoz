@@ -96,6 +96,8 @@ export interface User {
   facebook_email?: string | null;
   microsoft_linked?: boolean;
   microsoft_email?: string | null;
+  github_linked?: boolean;
+  github_email?: string | null;
   account_status?: 'active' | 'restricted' | 'suspended';
   wallet_balance?: number;
   privacy_consent_at?: string | null;

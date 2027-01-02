@@ -38,16 +38,25 @@ Route::prefix('v1')->group(function () {
             'client_id' => trim((string) config('services.microsoft.client_id', '')),
             'tenant_id' => trim((string) config('services.microsoft.tenant_id', 'common')) ?: 'common',
         ],
+        'github' => [
+            'enabled' => trim((string) config('services.github.client_id', '')) !== '',
+            'client_id' => trim((string) config('services.github.client_id', '')),
+            'mobile_popup_ready' => trim((string) config('services.github.client_id', '')) !== ''
+                && trim((string) config('services.github.client_secret', '')) !== '',
+            'redirect_uri' => trim((string) config('services.github.redirect_uri', '')),
+        ],
     ]))->middleware('throttle:120,1');
 
     Route::post('/security/play-integrity/challenge', [AuthController::class, 'playIntegrityChallenge'])
         ->middleware('throttle:120,1');
 
-    // Auth (password login + Firebase Google/Facebook/Microsoft + anti-enumeration reset + partner registration)
+    // Auth (password login + Firebase Google/Facebook/Microsoft/GitHub + anti-enumeration reset + partner registration)
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-google', [AuthController::class, 'firebaseGoogle'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-facebook', [AuthController::class, 'firebaseFacebook'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-microsoft', [AuthController::class, 'firebaseMicrosoft'])->middleware('throttle:auth-login');
+    Route::post('/auth/firebase-github', [AuthController::class, 'firebaseGithub'])->middleware('throttle:auth-login');
+    Route::post('/auth/github/exchange', [AuthController::class, 'exchangeGithubCode'])->middleware('throttle:auth-login');
     Route::post('/auth/firebase-mobile-handoff', [AuthController::class, 'firebaseMobileHandoff'])->middleware('throttle:auth-login');
     Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:auth-refresh');
     Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-otp-request');

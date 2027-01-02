@@ -110,7 +110,7 @@ class FirebaseAuthService
         }
 
         $provider = (string) ($payload['firebase']['sign_in_provider'] ?? '');
-        $defaultAllowedProviders = ['google.com', 'facebook.com', 'microsoft.com'];
+        $defaultAllowedProviders = ['google.com', 'facebook.com', 'microsoft.com', 'github.com'];
         $allowedProviders = config('services.firebase.allowed_providers', $defaultAllowedProviders);
         if (
             ! in_array($provider, is_array($allowedProviders) ? $allowedProviders : $defaultAllowedProviders, true)

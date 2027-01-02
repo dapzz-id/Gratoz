@@ -45,6 +45,7 @@ import { useToast } from '../context/ToastContext';
 import {
   mapFirebaseAuthError,
   signInWithFacebookAndGetFirebaseToken,
+  signInWithGithubAndGetFirebaseToken,
   signInWithGoogleAndGetFirebaseToken,
   signInWithMicrosoftAndGetFirebaseToken,
   useWebMicrosoftEnabled,
@@ -89,7 +90,7 @@ export function AccountPage() {
   const [name, setName] = useState(user?.name || '');
   const [city, setCity] = useState(user?.city || 'Bekasi');
   const [saving, setSaving] = useState(false);
-  const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | 'microsoft' | null>(null);
+  const [bindingProvider, setBindingProvider] = useState<'google' | 'facebook' | 'microsoft' | 'github' | null>(null);
   const microsoftEnabled = useWebMicrosoftEnabled();
 
   const [stats, setStats] = useState({
@@ -387,8 +388,15 @@ export function AccountPage() {
     location: 'Alamat & Lokasi',
   };
 
-  const handleBindSocial = async (provider: 'google' | 'facebook' | 'microsoft') => {
-    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
+  const handleBindSocial = async (provider: 'google' | 'facebook' | 'microsoft' | 'github') => {
+    const label =
+      provider === 'facebook'
+        ? 'Facebook'
+        : provider === 'microsoft'
+        ? 'Microsoft'
+        : provider === 'github'
+        ? 'GitHub'
+        : 'Google';
     setBindingProvider(provider);
     try {
       const socialRes =
@@ -396,6 +404,8 @@ export function AccountPage() {
           ? await signInWithFacebookAndGetFirebaseToken()
           : provider === 'microsoft'
           ? await signInWithMicrosoftAndGetFirebaseToken()
+          : provider === 'github'
+          ? await signInWithGithubAndGetFirebaseToken()
           : await signInWithGoogleAndGetFirebaseToken();
       await linkSocialAccount({
         provider,
@@ -411,8 +421,15 @@ export function AccountPage() {
     }
   };
 
-  const handleUnbindSocial = async (provider: 'google' | 'facebook' | 'microsoft') => {
-    const label = provider === 'facebook' ? 'Facebook' : provider === 'microsoft' ? 'Microsoft' : 'Google';
+  const handleUnbindSocial = async (provider: 'google' | 'facebook' | 'microsoft' | 'github') => {
+    const label =
+      provider === 'facebook'
+        ? 'Facebook'
+        : provider === 'microsoft'
+        ? 'Microsoft'
+        : provider === 'github'
+        ? 'GitHub'
+        : 'Google';
     const agreed = await confirm({
       title: `Putuskan Tautan ${label}?`,
       description: `Anda tidak akan bisa masuk menggunakan akun ${label} ini sampai menautkannya kembali.`,
@@ -567,8 +584,8 @@ export function AccountPage() {
               <p className="font-extrabold text-slate-900">Tautkan Akun Sosial</p>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {microsoftEnabled
-                  ? 'Hubungkan Google, Facebook, dan/atau Microsoft untuk masuk lebih cepat ke akun yang sama.'
-                  : 'Hubungkan Google dan/atau Facebook untuk masuk lebih cepat ke akun yang sama.'}
+                  ? 'Hubungkan Google, Facebook, GitHub, dan/atau Microsoft untuk masuk lebih cepat ke akun yang sama.'
+                  : 'Hubungkan Google, Facebook, dan/atau GitHub untuk masuk lebih cepat ke akun yang sama.'}
               </p>
             </div>
             {[
@@ -583,6 +600,12 @@ export function AccountPage() {
                 label: 'Facebook',
                 linked: Boolean(user.facebook_linked),
                 detail: user.facebook_email || 'Masuk & sinkronisasi foto profil Facebook',
+              },
+              {
+                key: 'github' as const,
+                label: 'GitHub',
+                linked: Boolean(user.github_linked),
+                detail: user.github_email || 'Masuk cepat via akun GitHub',
               },
               ...(microsoftEnabled || user.microsoft_linked
                 ? [
@@ -636,7 +659,7 @@ export function AccountPage() {
           </div>
 
           <p className="text-slate-600 leading-relaxed">
-            GRATOZ mendukung masuk aman menggunakan Email, Google, atau Facebook serta QR sekali pakai saat penukaran voucher.
+            GRATOZ mendukung masuk aman menggunakan Email, Google, Facebook, atau GitHub serta QR sekali pakai saat penukaran voucher.
           </p>
           <Link
             to="/login"

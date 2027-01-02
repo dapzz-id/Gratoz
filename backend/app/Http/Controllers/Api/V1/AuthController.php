@@ -160,6 +160,89 @@ class AuthController extends Controller
         );
     }
 
+    public function firebaseGithub(
+        Request $request,
+        FirebaseAuthService $firebase,
+        TurnstileService $turnstile,
+        PlayIntegrityService $playIntegrity,
+        TokenSessionService $sessions,
+    ): JsonResponse {
+        return $this->handleFirebaseSocialAuth(
+            $request,
+            $firebase,
+            $turnstile,
+            $playIntegrity,
+            $sessions,
+            'github.com',
+            'github',
+            'GitHub'
+        );
+    }
+
+    /**
+     * Exchange a short-lived GitHub OAuth authorization code for an access token
+     * server-side so GITHUB_CLIENT_SECRET never ships inside mobile or web bundles.
+     */
+    public function exchangeGithubCode(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:256'],
+            'redirect_uri' => ['nullable', 'url', 'max:255'],
+        ]);
+
+        $clientId = trim((string) config('services.github.client_id', ''));
+        $clientSecret = trim((string) config('services.github.client_secret', ''));
+        if ($clientId === '' || $clientSecret === '') {
+            throw ValidationException::withMessages([
+                'code' => ['Layanan masuk GitHub belum aktif di server.'],
+            ]);
+        }
+
+        $configuredRedirect = trim((string) config('services.github.redirect_uri', ''));
+        $allowedRedirects = array_values(array_filter(array_unique([
+            'https://gratoz.com/__/auth/handler',
+            'https://dev.gratoz.com/__/auth/handler',
+            'https://gratoz.firebaseapp.com/__/auth/handler',
+            $configuredRedirect,
+        ])));
+
+        $redirectUri = trim((string) ($validated['redirect_uri'] ?? ''));
+        if ($redirectUri === '') {
+            $redirectUri = $configuredRedirect !== '' ? $configuredRedirect : 'https://gratoz.com/__/auth/handler';
+        } elseif (! in_array($redirectUri, $allowedRedirects, true)) {
+            throw ValidationException::withMessages([
+                'redirect_uri' => ['Alamat pengalihan GitHub tidak diizinkan.'],
+            ]);
+        }
+
+        try {
+            $res = Http::timeout(10)
+                ->acceptJson()
+                ->asForm()
+                ->post('https://github.com/login/oauth/access_token', [
+                    'client_id' => $clientId,
+                    'client_secret' => $clientSecret,
+                    'code' => $validated['code'],
+                    'redirect_uri' => $redirectUri,
+                ]);
+        } catch (\Throwable) {
+            throw ValidationException::withMessages([
+                'code' => ['Gagal terhubung ke layanan GitHub. Silakan coba lagi.'],
+            ]);
+        }
+
+        $accessToken = is_array($res->json()) ? ($res->json('access_token') ?? null) : null;
+        if (! $res->successful() || ! is_string($accessToken) || trim($accessToken) === '') {
+            throw ValidationException::withMessages([
+                'code' => ['Sesi login GitHub kedaluwarsa atau tidak valid. Silakan ulangi.'],
+            ]);
+        }
+
+        return response()->json([
+            'access_token' => trim($accessToken),
+        ]);
+    }
+
     /**
      * Map social provider key to its Firebase provider ID, display label, and user columns.
      *
@@ -179,6 +262,12 @@ class AuthController extends Controller
                 'label' => 'Microsoft',
                 'uid_col' => 'microsoft_uid',
                 'email_col' => 'microsoft_email',
+            ],
+            'github' => [
+                'expected_provider' => 'github.com',
+                'label' => 'GitHub',
+                'uid_col' => 'github_uid',
+                'email_col' => 'github_email',
             ],
             default => [
                 'expected_provider' => 'google.com',
@@ -215,6 +304,7 @@ class AuthController extends Controller
         $providerName = match ($claims['provider']) {
             'facebook.com' => 'facebook',
             'microsoft.com' => 'microsoft',
+            'github.com' => 'github',
             default => 'google',
         };
 
@@ -230,7 +320,7 @@ class AuthController extends Controller
     ): JsonResponse {
         $user = $request->user();
         $validated = $request->validate([
-            'provider' => ['required', 'in:google,facebook,microsoft'],
+            'provider' => ['required', 'in:google,facebook,microsoft,github'],
             'id_token' => ['nullable', 'string', 'max:8192'],
             'handoff_code' => ['nullable', 'string', 'max:128'],
             'handoff_state' => ['nullable', 'string', 'max:64'],
@@ -331,7 +421,7 @@ class AuthController extends Controller
     {
         $user = $request->user();
         $validated = $request->validate([
-            'provider' => ['required', 'in:google,facebook,microsoft'],
+            'provider' => ['required', 'in:google,facebook,microsoft,github'],
         ]);
 
         $providerKey = $validated['provider'];
@@ -347,7 +437,12 @@ class AuthController extends Controller
         }
 
         $otherSocialProviders = array_filter(
-            ['google' => 'google_uid', 'facebook' => 'facebook_uid', 'microsoft' => 'microsoft_uid'],
+            [
+                'google' => 'google_uid',
+                'facebook' => 'facebook_uid',
+                'microsoft' => 'microsoft_uid',
+                'github' => 'github_uid',
+            ],
             fn (string $col) => $col !== $uidCol
         );
         $remainingProviderKey = null;
@@ -1406,6 +1501,8 @@ class AuthController extends Controller
                 'facebook_email' => null,
                 'microsoft_uid' => null,
                 'microsoft_email' => null,
+                'github_uid' => null,
+                'github_email' => null,
                 'password' => null,
                 'city' => 'Dihapus',
                 'avatar_url' => null,
@@ -1467,6 +1564,8 @@ class AuthController extends Controller
             'facebook_email' => $user->facebook_email,
             'microsoft_linked' => ! empty($user->microsoft_uid),
             'microsoft_email' => $user->microsoft_email,
+            'github_linked' => ! empty($user->github_uid),
+            'github_email' => $user->github_email,
             'account_status' => $user->account_status ?? 'active',
             'privacy_consent_at' => $user->privacy_consent_at,
             'terms_accepted_at' => $user->terms_accepted_at,
